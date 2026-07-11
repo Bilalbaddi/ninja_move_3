@@ -22,7 +22,7 @@ import { CalibrationOverlay } from '@/components/games/calibration-overlay';
 
 type Phase = 'init' | 'loading' | 'calib' | 'playing' | 'done';
 
-const GAME_NAME = 'Chuvadukal Footwork';
+const GAME_NAME = 'Chuvadukal · Level 3';
 
 const TIER_COLORS = ['#3b82f6', '#f59e0b', '#ef4444'];
 

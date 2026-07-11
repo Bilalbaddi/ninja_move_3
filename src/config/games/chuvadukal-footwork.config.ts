@@ -2,9 +2,9 @@ import type { GameConfig } from './types';
 
 export const chuvadukalFootworkConfig: GameConfig = {
   id: 'chuvadukal-footwork',
-  name: 'Chuvadukal Footwork',
+  name: 'Chuvadukal · Level 3',
   category: 'reflex',
-  difficulty: 2,
+  difficulty: 3,
   durationSeconds: 75,
   isKriya360: false,
   isVisible: true,

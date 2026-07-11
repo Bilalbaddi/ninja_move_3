@@ -81,7 +81,7 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
         {/* ── Header ── */}
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#00E5CC] font-heading">
-            Snake Strike · NN8
+            Snake Strike · Level 3 · NN8
           </p>
           <h1 className="text-[22px] font-bold font-heading mt-1">Your Results</h1>
           <p className="text-[12px] text-slate-400 mt-0.5">

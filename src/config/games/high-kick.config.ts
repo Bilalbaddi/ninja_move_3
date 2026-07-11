@@ -2,9 +2,9 @@ import type { GameConfig } from './types';
 
 export const highKickConfig: GameConfig = {
   id: 'high-kick',
-  name: 'High Front Kick',
+  name: 'Great Warrior · Level 3',
   category: 'mobility',
-  difficulty: 2,
+  difficulty: 3,
   durationSeconds: 75,
   isKriya360: true,
   isVisible: true,
@@ -12,8 +12,28 @@ export const highKickConfig: GameConfig = {
   description:
     'Kick each leg up through four orb tiers — waist, chest, shoulder, head — to measure hip flexion ROM. Three kicks per leg, both sides, with automatic leg-switch calibration.',
 
+  basicInfo: {
+    tagline:
+      'Kick as high as you can, one leg at a time, and burst every orb from waist to head height. Walk away with a hip-flexion mobility score plus your mobility Muscle Age.',
+    outcome: 'Mobility score + Muscle Age',
+    heroImage: '/games/high-kick/step-1.png',
+    highlights: [
+      'Standing, full body in frame',
+      'Kick each leg 3 times — both sides',
+      'Four orb tiers: waist → head',
+    ],
+    durationLabel: 'About 75 seconds',
+    posture: 'standing',
+  },
+
+  swipeSlides: [
+    { image: '/games/high-kick/step-1.png', caption: 'Stand tall and steady', stepTag: 'Step 1' },
+    { image: '/games/high-kick/step-2.png', caption: 'Kick ONE leg straight up', stepTag: 'Step 2' },
+    { image: '/games/high-kick/step-3.png', caption: 'Switch legs and repeat', stepTag: 'Step 3' },
+  ],
+
   detailedInstructions: {
-    title: 'High Front Kick — Assessment',
+    title: 'Great Warrior · Level 3 — Assessment',
     subtitle: 'Kick your leg up to burst orbs. Higher kick = more orbs burst = better hip flexion ROM score.',
     quickSteps: [
       'Stand about 2 metres from the camera so your full body — head to feet — is visible.',
@@ -24,14 +44,19 @@ export const highKickConfig: GameConfig = {
       'Your Mobility Age is computed from total orb busts and lean penalties, age-normalised by cohort.',
     ],
     safetyNotice: 'Stop immediately if you feel pain in your hip, knee, or lower back. Ensure clear space around you. Consult a physician before starting if you have any existing joint or mobility issues.',
+    imageSteps: [
+      { image: '/games/high-kick/step-1.png', caption: 'Stand tall and steady', stepTag: 'Step 1' },
+      { image: '/games/high-kick/step-2.png', caption: 'Kick ONE leg straight up', stepTag: 'Step 2' },
+      { image: '/games/high-kick/step-3.png', caption: 'Switch legs and repeat', stepTag: 'Step 3' },
+    ],
   },
 
   instructions: [
-    { image: '', text: 'Stand 2 metres from the camera so your full body is visible — head to feet.' },
-    { image: '', text: 'Keep both feet flat on the floor during calibration. Stay still until the ring fills.' },
-    { image: '', text: 'Kick your front leg straight up — burst the orbs: waist, chest, shoulder, head.' },
-    { image: '', text: 'Keep your trunk upright — leaning sideways gives a lean penalty.' },
-    { image: '', text: 'After 3 kicks, switch legs when prompted. Then kick 3 more reps with the other leg.' },
+    { image: '/games/high-kick/step-1.png', text: 'Stand 2 metres from the camera so your full body is visible — head to feet.' },
+    { image: '/games/high-kick/step-1.png', text: 'Keep both feet flat on the floor during calibration. Stay still until the ring fills.' },
+    { image: '/games/high-kick/step-2.png', text: 'Kick your front leg straight up — burst the orbs: waist, chest, shoulder, head.' },
+    { image: '/games/high-kick/step-2.png', text: 'Keep your trunk upright — leaning sideways gives a lean penalty.' },
+    { image: '/games/high-kick/step-3.png', text: 'After 3 kicks, switch legs when prompted. Then kick 3 more reps with the other leg.' },
   ],
 
   calibration: {

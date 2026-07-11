@@ -2,7 +2,7 @@ import type { GameConfig } from './types';
 
 export const snakeStrikeConfig: GameConfig = {
   id: 'snake-strike',
-  name: 'Snake Strike',
+  name: 'Snake Strike · Level 3',
   category: 'reflex',
   difficulty: 3,
   durationSeconds: 75,
@@ -11,6 +11,26 @@ export const snakeStrikeConfig: GameConfig = {
   sortOrder: 7,
   description:
     'From a low snake coil stance, strike green targets and avoid red traps across three speed tiers (Coil → Strike → Venom) — 18 total targets test upper-limb reaction reflex.',
+
+  basicInfo: {
+    tagline:
+      'Drop into a low snake-coil stance and strike the green targets the instant they appear — recoil fast and never hit red. Walk away with an upper-limb reflex score plus your reflex Muscle Age.',
+    outcome: 'Reflex score + Muscle Age',
+    heroImage: '/games/snake-strike/step-1.png',
+    highlights: [
+      'Standing, full body in frame',
+      'Low coil stance — strike then recoil',
+      'Three speed tiers · 18 targets',
+    ],
+    durationLabel: '75 seconds',
+    posture: 'standing',
+  },
+
+  swipeSlides: [
+    { image: '/games/snake-strike/step-1.png', caption: 'Coil LOW, hands ready', stepTag: 'Step 1' },
+    { image: '/games/snake-strike/step-2.png', caption: 'STRIKE the green target', stepTag: 'Step 2' },
+    { image: '/games/snake-strike/step-3.png', caption: 'Recoil — don’t hit RED', stepTag: 'Step 3' },
+  ],
 
   detailedInstructions: {
     title: 'Snake Strike — Assessment',
@@ -26,14 +46,19 @@ export const snakeStrikeConfig: GameConfig = {
     ],
     safetyNotice:
       'Clear the space around you before striking. Move within a comfortable range; do not over-extend. Skip if you have shoulder, back, hip, or knee pain. Consult a physician before starting.',
+    imageSteps: [
+      { image: '/games/snake-strike/step-1.png', caption: 'Coil LOW, hands ready', stepTag: 'Step 1' },
+      { image: '/games/snake-strike/step-2.png', caption: 'STRIKE the green target', stepTag: 'Step 2' },
+      { image: '/games/snake-strike/step-3.png', caption: 'Recoil — don’t hit RED', stepTag: 'Step 3' },
+    ],
   },
 
   instructions: [
-    { image: '', text: 'Stand so your full body is visible — head to ankles in frame.' },
-    { image: '', text: 'Adopt the snake coil stance: knees bent low, both hands at your sides.' },
-    { image: '', text: 'Strike green discs with your wrist or hand, then recoil immediately.' },
-    { image: '', text: 'Avoid red trap discs — striking them costs you points.' },
-    { image: '', text: '75 seconds, three speed tiers. Stay low and recoil between every strike.' },
+    { image: '/games/snake-strike/step-1.png', text: 'Stand so your full body is visible — head to ankles in frame.' },
+    { image: '/games/snake-strike/step-1.png', text: 'Adopt the snake coil stance: knees bent low, both hands at your sides.' },
+    { image: '/games/snake-strike/step-2.png', text: 'Strike green discs with your wrist or hand, then recoil immediately.' },
+    { image: '/games/snake-strike/step-3.png', text: 'Avoid red trap discs — striking them costs you points.' },
+    { image: '/games/snake-strike/step-1.png', text: '75 seconds, three speed tiers. Stay low and recoil between every strike.' },
   ],
 
   calibration: {

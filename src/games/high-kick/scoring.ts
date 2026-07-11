@@ -1,18 +1,23 @@
-// scoring.ts — FA7 High Front Kick scoring pipeline (PURE — no DOM)
+// scoring.ts — FA7 Great Warrior · Level 3 scoring pipeline (PURE — no DOM)
 // Framework: Excel age-norm 6×5 matrix, 70/30 green/red weighting, 24-orb ceiling
-// Identical to Peacock Stance (BB6) except bandGreenBusts uses 24-ceiling thresholds.
+// Identical to Peacock Stance (BB6) except bandGreenBusts uses a relaxed hit-rate
+// against MAX_ORBS = 24 (manager-approved — hitting the available orbs should score well).
 // Direct port of scoring.js — logic is identical, only TypeScript types added.
-// DO NOT MODIFY SCORING LOGIC.
 
 // Band index 0..4 → percentage fraction (not %)
 const BAND_PCT = [0.61, 0.71, 0.81, 0.91, 1.00];
 
-// X axis: green orb busts (ceiling 24)
+// Great Warrior · Level 3 — relaxed, level-aware scoring. Framework unchanged; only the green band is
+// recalibrated to a hit-rate so hitting the available orbs scores well (manager-approved).
+const MAX_ORBS = 24;   // 4 tiers × 3 reps × 2 legs
+
+// X axis: GREEN orb busts as a fraction of the available orbs (RELAXED — was raw-count ≥22 for top).
 export function bandGreenBusts(g: number): number {
-  if (g >= 22) return 4;
-  if (g >= 17) return 3;
-  if (g >= 12) return 2;
-  if (g >= 6)  return 1;
+  const p = MAX_ORBS > 0 ? g / MAX_ORBS : 0;
+  if (p >= 0.75) return 4;   // hit ~75%+ of the 24 orbs → top band (≈18+)
+  if (p >= 0.55) return 3;   // ≈13+
+  if (p >= 0.38) return 2;   // ≈9+
+  if (p >= 0.20) return 1;   // ≈5+
   return 0;
 }
 

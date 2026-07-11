@@ -12,6 +12,26 @@ export const horseStanceSidebendConfig: GameConfig = {
   description:
     'Hold a wide horse stance while bending sideways to reach two tiered targets — tests lateral spinal flexion ROM across six alternating reps (R-L-R-L-R-L).',
 
+  basicInfo: {
+    tagline:
+      'Hold a wide, low horse stance and bend sideways to reach the tiered targets — six alternating reps, right and left. Walk away with a lateral spine-mobility score plus your mobility Muscle Age.',
+    outcome: 'Mobility score + Muscle Age',
+    heroImage: '/games/horse-stance-sidebend/step-1.png',
+    highlights: [
+      'Standing, full body in frame',
+      'Wide stance, hips stay low',
+      '6 alternating reps (R-L-R-L-R-L)',
+    ],
+    durationLabel: '90 seconds',
+    posture: 'standing',
+  },
+
+  swipeSlides: [
+    { image: '/games/horse-stance-sidebend/step-1.png', caption: 'Set a low HORSE stance', stepTag: 'Step 1' },
+    { image: '/games/horse-stance-sidebend/step-2.png', caption: 'Bend sideways LEFT', stepTag: 'Step 2' },
+    { image: '/games/horse-stance-sidebend/step-3.png', caption: 'Bend sideways RIGHT', stepTag: 'Step 3' },
+  ],
+
   detailedInstructions: {
     title: 'Horse Stance Side Bend — Assessment',
     subtitle: 'Hold a wide horse stance and reach sideways to hit two tiered targets. Six alternating reps, right and left.',
@@ -25,14 +45,19 @@ export const horseStanceSidebendConfig: GameConfig = {
     ],
     safetyNotice:
       'Stop if you feel discomfort in your back, hips, or knees. This assessment requires lateral trunk bending. Consult a physician before starting if you have spinal or hip conditions.',
+    imageSteps: [
+      { image: '/games/horse-stance-sidebend/step-1.png', caption: 'Set a low HORSE stance', stepTag: 'Step 1' },
+      { image: '/games/horse-stance-sidebend/step-2.png', caption: 'Bend sideways LEFT', stepTag: 'Step 2' },
+      { image: '/games/horse-stance-sidebend/step-3.png', caption: 'Bend sideways RIGHT', stepTag: 'Step 3' },
+    ],
   },
 
   instructions: [
-    { image: '', text: 'Stand 2 metres from the camera so your full body is visible.' },
-    { image: '', text: 'Take a wide horse stance — feet apart, knees slightly bent.' },
-    { image: '', text: 'Bend sideways to reach the green T1 then T2 targets. Do not twist forward.' },
-    { image: '', text: 'Keep your hips low — rising out of the stance counts as a compensation.' },
-    { image: '', text: 'Return upright between reps. Six bends total — 90 seconds.' },
+    { image: '/games/horse-stance-sidebend/step-1.png', text: 'Stand 2 metres from the camera so your full body is visible.' },
+    { image: '/games/horse-stance-sidebend/step-1.png', text: 'Take a wide horse stance — feet apart, knees slightly bent.' },
+    { image: '/games/horse-stance-sidebend/step-2.png', text: 'Bend sideways to reach the green T1 then T2 targets. Do not twist forward.' },
+    { image: '/games/horse-stance-sidebend/step-1.png', text: 'Keep your hips low — rising out of the stance counts as a compensation.' },
+    { image: '/games/horse-stance-sidebend/step-3.png', text: 'Return upright between reps. Six bends total — 90 seconds.' },
   ],
 
   calibration: {

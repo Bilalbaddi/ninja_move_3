@@ -28,7 +28,7 @@ const WINDOW_SCHEDULE: Record<number, { spawnInterval: number; pointsPerTap: num
 };
 
 const FISH_RADIUS    = 36;
-const CROSS_SECONDS: Record<number, number> = { 1: 2.2, 2: 1.7, 3: 1.3 };
+const CROSS_SECONDS: Record<number, number> = { 1: 1.3, 2: 1.3, 3: 1.3 };
 const MAX_FRAME_DT   = 0.25;
 const TAP_RADIUS     = 50;
 const POSE_LOST_MS   = 3000;

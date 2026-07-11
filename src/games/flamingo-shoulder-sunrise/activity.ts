@@ -37,10 +37,12 @@ import {
 // Constants
 // ============================================================
 const MAX_REPS_PER_LEG   = 5;
-const TOUCH_RADIUS       = 42;
 const RED_BALL_RADIUS    = 22;
 const GREEN_BALL_RADIUS  = 26;
 const REACH_FACTOR       = 0.85;
+const REACH_MULT         = 1.25;   // overhead reach above the shoulder, as a multiple of the LIVE torso length
+const TOUCH_MULT         = 0.55;   // hit radius as a fraction of shoulder width (body-relative)
+const TOUCH_RADIUS_MIN   = 46;     // px floor
 const POSE_LOST_MS       = 3000;
 const EMA_ALPHA          = 0.30;
 
@@ -225,14 +227,34 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       if (flexR > paaRightArm) paaRightArm = flexR;
     }
 
-    // Green ball positions (dynamic, follow shoulders)
-    const armPx = armLengthNorm * h * REACH_FACTOR;
+    // Green ball positions — BODY-RELATIVE overhead reach.
+    // The offset above the shoulder scales with the person's own torso length in canvas pixels
+    // (shoulder-mid → hip-mid), NOT with raw canvas height, so the ball is reachable on any screen
+    // shape / camera distance. Falls back to the old calibration value only if hips aren't visible.
+    const lHip = landmarks?.[23];
+    const rHip = landmarks?.[24];
+    let reachPx: number;
+    if (lHip && rHip && smLShoulder && smRShoulder
+        && (lHip.visibility ?? 0) > 0.15 && (rHip.visibility ?? 0) > 0.15) {
+      const shoulderMidY = (smLShoulder.y + smRShoulder.y) / 2;   // px
+      const hipMidY      = ((lHip.y + rHip.y) / 2) * h;           // px
+      const torsoPx      = Math.abs(hipMidY - shoulderMidY);
+      reachPx = torsoPx * REACH_MULT;
+    } else {
+      reachPx = armLengthNorm * h * REACH_FACTOR;                 // fallback
+    }
+    const topClamp = GREEN_BALL_RADIUS + 6;
     const greenBallL = smLShoulder
-      ? { x: smLShoulder.x, y: Math.max(8, smLShoulder.y - armPx) }
+      ? { x: smLShoulder.x, y: Math.max(topClamp, smLShoulder.y - reachPx) }
       : null;
     const greenBallR = smRShoulder
-      ? { x: smRShoulder.x, y: Math.max(8, smRShoulder.y - armPx) }
+      ? { x: smRShoulder.x, y: Math.max(topClamp, smRShoulder.y - reachPx) }
       : null;
+
+    // Body-relative hit radius (FIX B) — scales with shoulder width, floored for far-away users.
+    const shoulderWidthPx = (smLShoulder && smRShoulder)
+      ? Math.abs(smLShoulder.x - smRShoulder.x) : 0;
+    const touchRadius = Math.max(TOUCH_RADIUS_MIN, shoulderWidthPx * TOUCH_MULT);
 
     // Red ball position (fixed from calib)
     const liftedSide = legNum === 1 ? leg1LiftedSide : leg2LiftedSide;
@@ -272,7 +294,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
               if (!lm || (lm.visibility ?? 0) < 0.15) continue;
               const dx = lm.x * w - greenBallL.x;
               const dy = lm.y * h - greenBallL.y;
-              if (Math.sqrt(dx * dx + dy * dy) < TOUCH_RADIUS) {
+              if (Math.sqrt(dx * dx + dy * dy) < touchRadius) {
                 leftBallHit = true;
                 addGreenHit();
                 popEffects.push({ x: greenBallL.x, y: greenBallL.y, startTime: now, color: '#22C55E', label: '+5' });
@@ -288,7 +310,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
               if (!lm || (lm.visibility ?? 0) < 0.15) continue;
               const dx = lm.x * w - greenBallR.x;
               const dy = lm.y * h - greenBallR.y;
-              if (Math.sqrt(dx * dx + dy * dy) < TOUCH_RADIUS) {
+              if (Math.sqrt(dx * dx + dy * dy) < touchRadius) {
                 rightBallHit = true;
                 addGreenHit();
                 popEffects.push({ x: greenBallR.x, y: greenBallR.y, startTime: now, color: '#22C55E', label: '+5' });

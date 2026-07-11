@@ -48,6 +48,26 @@ export const GAME_COMPONENTS: Record<string, GameComponents> = {
       { ssr: false },
     ) as ComponentType<ReportViewProps>,
   },
+  'fish-tap-l1': {
+    GameLayer: dynamic(
+      () => import('./fish-tap-l1/game-layer').then(m => ({ default: m.GameLayer })),
+      { ssr: false },
+    ) as ComponentType<GameLayerProps>,
+    ReportView: dynamic(
+      () => import('./fish-tap-l1/report-view').then(m => ({ default: m.ReportView })),
+      { ssr: false },
+    ) as ComponentType<ReportViewProps>,
+  },
+  'fish-tap-l2': {
+    GameLayer: dynamic(
+      () => import('./fish-tap-l2/game-layer').then(m => ({ default: m.GameLayer })),
+      { ssr: false },
+    ) as ComponentType<GameLayerProps>,
+    ReportView: dynamic(
+      () => import('./fish-tap-l2/report-view').then(m => ({ default: m.ReportView })),
+      { ssr: false },
+    ) as ComponentType<ReportViewProps>,
+  },
   'fish-tap': {
     GameLayer: dynamic(
       () => import('./fish-tap/game-layer').then(m => ({ default: m.GameLayer })),
@@ -58,6 +78,16 @@ export const GAME_COMPONENTS: Record<string, GameComponents> = {
       { ssr: false },
     ) as ComponentType<ReportViewProps>,
   },
+  'fish-tap-l4': {
+    GameLayer: dynamic(
+      () => import('./fish-tap-l4/game-layer').then(m => ({ default: m.GameLayer })),
+      { ssr: false },
+    ) as ComponentType<GameLayerProps>,
+    ReportView: dynamic(
+      () => import('./fish-tap-l4/report-view').then(m => ({ default: m.ReportView })),
+      { ssr: false },
+    ) as ComponentType<ReportViewProps>,
+  },
   'flamingo-shoulder-sunrise': {
     GameLayer: dynamic(
       () => import('./flamingo-shoulder-sunrise/game-layer').then(m => ({ default: m.GameLayer })),
@@ -65,6 +95,26 @@ export const GAME_COMPONENTS: Record<string, GameComponents> = {
     ) as ComponentType<GameLayerProps>,
     ReportView: dynamic(
       () => import('./flamingo-shoulder-sunrise/report-view').then(m => ({ default: m.ReportView })),
+      { ssr: false },
+    ) as ComponentType<ReportViewProps>,
+  },
+  'great-warrior-l1': {
+    GameLayer: dynamic(
+      () => import('./great-warrior-l1/game-layer').then(m => ({ default: m.GameLayer })),
+      { ssr: false },
+    ) as ComponentType<GameLayerProps>,
+    ReportView: dynamic(
+      () => import('./great-warrior-l1/report-view').then(m => ({ default: m.ReportView })),
+      { ssr: false },
+    ) as ComponentType<ReportViewProps>,
+  },
+  'great-warrior-l2': {
+    GameLayer: dynamic(
+      () => import('./great-warrior-l2/game-layer').then(m => ({ default: m.GameLayer })),
+      { ssr: false },
+    ) as ComponentType<GameLayerProps>,
+    ReportView: dynamic(
+      () => import('./great-warrior-l2/report-view').then(m => ({ default: m.ReportView })),
       { ssr: false },
     ) as ComponentType<ReportViewProps>,
   },
@@ -98,6 +148,26 @@ export const GAME_COMPONENTS: Record<string, GameComponents> = {
       { ssr: false },
     ) as ComponentType<ReportViewProps>,
   },
+  'chuvadukal-footwork-l1': {
+    GameLayer: dynamic(
+      () => import('./chuvadukal-footwork-l1/game-layer').then(m => ({ default: m.GameLayer })),
+      { ssr: false },
+    ) as ComponentType<GameLayerProps>,
+    ReportView: dynamic(
+      () => import('./chuvadukal-footwork-l1/report-view').then(m => ({ default: m.ReportView })),
+      { ssr: false },
+    ) as ComponentType<ReportViewProps>,
+  },
+  'chuvadukal-footwork-l2': {
+    GameLayer: dynamic(
+      () => import('./chuvadukal-footwork-l2/game-layer').then(m => ({ default: m.GameLayer })),
+      { ssr: false },
+    ) as ComponentType<GameLayerProps>,
+    ReportView: dynamic(
+      () => import('./chuvadukal-footwork-l2/report-view').then(m => ({ default: m.ReportView })),
+      { ssr: false },
+    ) as ComponentType<ReportViewProps>,
+  },
   'chuvadukal-footwork': {
     GameLayer: dynamic(
       () => import('./chuvadukal-footwork/game-layer').then(m => ({ default: m.GameLayer })),
@@ -105,6 +175,26 @@ export const GAME_COMPONENTS: Record<string, GameComponents> = {
     ) as ComponentType<GameLayerProps>,
     ReportView: dynamic(
       () => import('./chuvadukal-footwork/report-view').then(m => ({ default: m.ReportView })),
+      { ssr: false },
+    ) as ComponentType<ReportViewProps>,
+  },
+  'snake-strike-l1': {
+    GameLayer: dynamic(
+      () => import('./snake-strike-l1/game-layer').then(m => ({ default: m.GameLayer })),
+      { ssr: false },
+    ) as ComponentType<GameLayerProps>,
+    ReportView: dynamic(
+      () => import('./snake-strike-l1/report-view').then(m => ({ default: m.ReportView })),
+      { ssr: false },
+    ) as ComponentType<ReportViewProps>,
+  },
+  'snake-strike-l2': {
+    GameLayer: dynamic(
+      () => import('./snake-strike-l2/game-layer').then(m => ({ default: m.GameLayer })),
+      { ssr: false },
+    ) as ComponentType<GameLayerProps>,
+    ReportView: dynamic(
+      () => import('./snake-strike-l2/report-view').then(m => ({ default: m.ReportView })),
       { ssr: false },
     ) as ComponentType<ReportViewProps>,
   },
@@ -175,6 +265,36 @@ export const GAME_COMPONENTS: Record<string, GameComponents> = {
     ) as ComponentType<GameLayerProps>,
     ReportView: dynamic(
       () => import('./cross-body-reach/report-view').then(m => ({ default: m.ReportView })),
+      { ssr: false },
+    ) as ComponentType<ReportViewProps>,
+  },
+  'wave-sweep-l2': {
+    GameLayer: dynamic(
+      () => import('./wave-sweep-l2/game-layer').then(m => ({ default: m.GameLayer })),
+      { ssr: false },
+    ) as ComponentType<GameLayerProps>,
+    ReportView: dynamic(
+      () => import('./wave-sweep-l2/report-view').then(m => ({ default: m.ReportView })),
+      { ssr: false },
+    ) as ComponentType<ReportViewProps>,
+  },
+  'wave-sweep-l3': {
+    GameLayer: dynamic(
+      () => import('./wave-sweep-l3/game-layer').then(m => ({ default: m.GameLayer })),
+      { ssr: false },
+    ) as ComponentType<GameLayerProps>,
+    ReportView: dynamic(
+      () => import('./wave-sweep-l3/report-view').then(m => ({ default: m.ReportView })),
+      { ssr: false },
+    ) as ComponentType<ReportViewProps>,
+  },
+  'wave-sweep-l4': {
+    GameLayer: dynamic(
+      () => import('./wave-sweep-l4/game-layer').then(m => ({ default: m.GameLayer })),
+      { ssr: false },
+    ) as ComponentType<GameLayerProps>,
+    ReportView: dynamic(
+      () => import('./wave-sweep-l4/report-view').then(m => ({ default: m.ReportView })),
       { ssr: false },
     ) as ComponentType<ReportViewProps>,
   },

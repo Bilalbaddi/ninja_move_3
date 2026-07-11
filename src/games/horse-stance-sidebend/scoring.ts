@@ -88,7 +88,15 @@ export function computeCDE(greenBusts: number, redBusts: number, age: number, pe
   const effectivePct   = conditionedPct - (penalPoints || 0);
   const displayScore   = Math.min(100, Math.max(0, effectivePct));   // cap display at 100
   const condFraction   = Math.max(0.01, effectivePct / 100);
-  const musculage      = Math.round(age / condFraction);              // uncapped → best < bio age
+  let musculage         = Math.round(age / condFraction);
+
+  // Cap the muscle age to a sensible band relative to the real age. The Excel framework, conditioned
+  // score, and displayScore are UNCHANGED — this only bounds the final musculage so a low score can
+  // never read as 2–3× the real age.
+  const MUS_MAX = Math.round(age * 1.5);                // never worse than 1.5× real age
+  const MUS_MIN = Math.max(18, Math.round(age * 0.7));  // safety floor (best legit ≈ 0.8× age)
+  musculage = Math.min(MUS_MAX, Math.max(MUS_MIN, musculage));
+
   return {
     xb: pre.xb, yb: pre.yb,
     preCondPct, cohort, factor,

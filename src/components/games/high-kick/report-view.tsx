@@ -71,7 +71,7 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
         {/* ── Header ── */}
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#00E5CC] font-heading">
-            High Front Kick · FA7
+            Great Warrior · Level 3 · FA7
           </p>
           <h1 className="text-[22px] font-bold font-heading mt-1">Your Results</h1>
           <p className="text-[12px] text-slate-400 mt-0.5">
@@ -183,7 +183,7 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
 
         {/* ── Disclaimer ── */}
         <p className="text-[11px] text-slate-600 leading-relaxed">
-          High Front Kick is a wellness assessment, not a diagnostic tool. Mobility Age is a tracking metric,
+          Great Warrior · Level 3 is a wellness assessment, not a diagnostic tool. Mobility Age is a tracking metric,
           not a medical result. Skip if you have hip, knee, or back pain. Consult a physician before starting.
           Clear space around you to avoid injury during kicking.
         </p>

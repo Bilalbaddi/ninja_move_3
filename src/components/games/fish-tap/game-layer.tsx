@@ -13,9 +13,10 @@ import { createCalibrationEngine, type CalibrationEngine } from '@/games/fish-ta
 import { createActivityEngine, type ActivityEngine } from '@/games/fish-tap/activity';
 import { cancelAllSpeech } from '@/games/fish-tap/audio';
 import type {
-  RawGameData, FrameCallback, CalibrationUIState, HUDState, CheckItem,
+  RawGameData, FrameCallback, CalibrationUIState, HUDState,
 } from '@/games/fish-tap/types';
 import type { GameResult } from '@/lib/game/use-game-store';
+import { CalibrationOverlay } from '@/components/games/calibration-overlay';
 
 type Phase = 'init' | 'loading' | 'calib' | 'playing' | 'done';
 
@@ -25,7 +26,7 @@ export interface GameLayerProps {
   onComplete: (result: GameResult) => void;
 }
 
-const RING_C = 2 * Math.PI * 35;
+const GAME_NAME = 'Fish Tap · Level 3';
 
 export function GameLayer({ onComplete }: GameLayerProps) {
   const videoRef  = useRef<HTMLVideoElement>(null);
@@ -249,41 +250,14 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         style={{ transform: 'scaleX(-1)' }} />
 
       {showCalibOverlay && !cameraError && (
-        <div className="absolute inset-0 flex flex-col items-center justify-start pt-8 bg-black/55 gap-5 px-4">
-          <svg viewBox="0 0 80 80" className="w-16 h-16 flex-shrink-0">
-            <circle cx="40" cy="40" r="35" fill="none" stroke="#1E2A45" strokeWidth="5" />
-            <circle cx="40" cy="40" r="35" fill="none" stroke="#00E5CC" strokeWidth="5"
-              strokeLinecap="round" strokeDasharray={RING_C}
-              strokeDashoffset={RING_C * (1 - calibUI.progress)}
-              transform="rotate(-90 40 40)" />
-          </svg>
-          <p className="text-white text-[15px] font-medium text-center max-w-xs drop-shadow">
-            {calibUI.message}
-          </p>
-          {calibUI.checklist.length > 0 && (
-            <div className="bg-black/60 backdrop-blur-sm rounded-xl p-3 space-y-2 w-full max-w-xs">
-              {calibUI.checklist.map((item: CheckItem, i: number) => (
-                <div key={i} className="flex items-center gap-2 text-[13px]">
-                  <span className={item.pass ? 'text-emerald-400' : 'text-slate-500'}>{item.pass ? '✓' : '○'}</span>
-                  <span className={item.pass ? 'text-emerald-300' : 'text-slate-400'}>{item.label}</span>
-                </div>
-              ))}
-            </div>
-          )}
-          {calibUI.timerText ? <p className="text-slate-400 text-[12px]">{calibUI.timerText}</p> : null}
-          {calibUI.showTimeout && (
-            <div className="bg-red-900/70 backdrop-blur-sm rounded-xl p-4 space-y-3 text-center w-full max-w-xs">
-              <p className="text-red-300 text-[13px] leading-relaxed">
-                Calibration timed out. Make sure your upper body and hands are visible.
-              </p>
-              <button type="button"
-                onClick={() => { if (typeof window !== 'undefined') window.location.reload(); }}
-                className="text-accent-teal text-[13px] font-semibold underline underline-offset-2">
-                Retry
-              </button>
-            </div>
-          )}
-        </div>
+        <CalibrationOverlay
+          gameName={GAME_NAME}
+          message={calibUI.message}
+          checklist={calibUI.checklist}
+          progress={calibUI.progress}
+          showTimeout={calibUI.showTimeout}
+          onRetry={() => { if (typeof window !== 'undefined') window.location.reload(); }}
+        />
       )}
 
       {showHUD && (

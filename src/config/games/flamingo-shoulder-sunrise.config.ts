@@ -12,6 +12,26 @@ export const flamingoShoulderSunriseConfig: GameConfig = {
   description:
     'Balance on one leg while sweeping your opposite arm in a sunrise arc — tests single-leg stability and shoulder mobility across six repetitions per side.',
 
+  basicInfo: {
+    tagline:
+      'Balance on one leg and sweep both arms overhead to touch the glowing targets — five reps, then switch legs. Walk away with a balance + shoulder-mobility score plus your mobility Muscle Age.',
+    outcome: 'Mobility score + Muscle Age',
+    heroImage: '/games/flamingo-shoulder-sunrise/step-1.png',
+    highlights: [
+      'Standing, full body in frame',
+      'Keep the lifted foot off the floor',
+      '5 reps per leg — both sides',
+    ],
+    durationLabel: '75 seconds',
+    posture: 'standing',
+  },
+
+  swipeSlides: [
+    { image: '/games/flamingo-shoulder-sunrise/step-1.png', caption: 'Balance on ONE leg', stepTag: 'Step 1' },
+    { image: '/games/flamingo-shoulder-sunrise/step-2.png', caption: 'Reach both arms UP overhead', stepTag: 'Step 2' },
+    { image: '/games/flamingo-shoulder-sunrise/step-3.png', caption: 'Switch legs and repeat', stepTag: 'Step 3' },
+  ],
+
   detailedInstructions: {
     title: 'Flamingo Shoulder Sunrise — Assessment',
     subtitle: 'Balance on one leg and raise both arms overhead to touch the green balls. Five reps per leg — keep your lifted foot off the ground!',
@@ -24,15 +44,20 @@ export const flamingoShoulderSunriseConfig: GameConfig = {
       'After 5 reps on leg 1 you will be prompted to switch to the other leg for 5 more reps.',
     ],
     safetyNotice: 'Stop if you feel ankle or knee pain. Clear a wide space around you. Skip this assessment if you have active balance or joint injuries.',
+    imageSteps: [
+      { image: '/games/flamingo-shoulder-sunrise/step-1.png', caption: 'Balance on ONE leg', stepTag: 'Step 1' },
+      { image: '/games/flamingo-shoulder-sunrise/step-2.png', caption: 'Reach both arms UP overhead', stepTag: 'Step 2' },
+      { image: '/games/flamingo-shoulder-sunrise/step-3.png', caption: 'Switch legs and repeat', stepTag: 'Step 3' },
+    ],
   },
 
   instructions: [
-    { image: '', text: 'Stand 1.5–2 metres from the camera so your full body fits in frame.' },
-    { image: '', text: 'Hold still with arms at your sides for the standing calibration.' },
-    { image: '', text: 'Lift one leg when prompted — hold it raised to confirm.' },
-    { image: '', text: 'Raise both arms overhead to touch the green balls — lower to complete a rep.' },
-    { image: '', text: 'Keep your lifted leg off the floor — touching down costs you penalty points.' },
-    { image: '', text: 'After 5 reps switch legs and repeat for another 5 reps.' },
+    { image: '/games/flamingo-shoulder-sunrise/step-1.png', text: 'Stand 1.5–2 metres from the camera so your full body fits in frame.' },
+    { image: '/games/flamingo-shoulder-sunrise/step-1.png', text: 'Hold still with arms at your sides for the standing calibration.' },
+    { image: '/games/flamingo-shoulder-sunrise/step-1.png', text: 'Lift one leg when prompted — hold it raised to confirm.' },
+    { image: '/games/flamingo-shoulder-sunrise/step-2.png', text: 'Raise both arms overhead to touch the green balls — lower to complete a rep.' },
+    { image: '/games/flamingo-shoulder-sunrise/step-2.png', text: 'Keep your lifted leg off the floor — touching down costs you penalty points.' },
+    { image: '/games/flamingo-shoulder-sunrise/step-3.png', text: 'After 5 reps switch legs and repeat for another 5 reps.' },
   ],
 
   calibration: {

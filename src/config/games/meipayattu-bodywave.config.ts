@@ -12,6 +12,26 @@ export const meipayattuBodywaveConfig: GameConfig = {
   description:
     'Sweep both arms up through five body zones in order (KNEE → HIP → CHEST → SHOULDER → OVERHEAD) — three waves of sequential full-body coordination.',
 
+  basicInfo: {
+    tagline:
+      'Sweep both hands smoothly up through five body zones — knee to overhead — three times in a row. Walk away with a full-body coordination score plus your mobility Muscle Age.',
+    outcome: 'Mobility score + Muscle Age',
+    heroImage: '/games/meipayattu-bodywave/step-1.png',
+    highlights: [
+      'Standing, full body in frame',
+      'Both hands sweep together, in order',
+      'Vertical: knee → overhead · 3 waves',
+    ],
+    durationLabel: '90 seconds',
+    posture: 'standing',
+  },
+
+  swipeSlides: [
+    { image: '/games/meipayattu-bodywave/step-1.png', caption: 'Start LOW, hands down', stepTag: 'Step 1' },
+    { image: '/games/meipayattu-bodywave/step-2.png', caption: 'Sweep both hands UP in order', stepTag: 'Step 2' },
+    { image: '/games/meipayattu-bodywave/step-3.png', caption: 'Finish TALL — reach overhead', stepTag: 'Step 3' },
+  ],
+
   detailedInstructions: {
     title:    'Meipayattu Body Wave — Assessment',
     subtitle: 'Sweep both hands upward through five body zones in order, three times. Score is based on how many zones you activate in sequence and how smoothly you connect them.',
@@ -25,15 +45,20 @@ export const meipayattuBodywaveConfig: GameConfig = {
     ],
     safetyNotice:
       'Stop if you feel shoulder, neck, or back discomfort. Do not force the overhead reach. This assessment involves repeated overhead arm movement.',
+    imageSteps: [
+      { image: '/games/meipayattu-bodywave/step-1.png', caption: 'Start LOW, hands down', stepTag: 'Step 1' },
+      { image: '/games/meipayattu-bodywave/step-2.png', caption: 'Sweep both hands UP in order', stepTag: 'Step 2' },
+      { image: '/games/meipayattu-bodywave/step-3.png', caption: 'Finish TALL — reach overhead', stepTag: 'Step 3' },
+    ],
   },
 
   instructions: [
-    { image: '', text: 'Stand 1.5–2 m from the camera so your full body is visible, head to feet.' },
-    { image: '', text: 'Arms relaxed at your sides during calibration — wrists below your hips.' },
-    { image: '', text: 'On GO, sweep both hands upward: KNEE → HIP → CHEST → SHOULDER → OVERHEAD.' },
-    { image: '', text: 'Keep both wrists close together as you rise through each glowing disc.' },
-    { image: '', text: 'After OVERHEAD, lower arms and start the next wave from KNEE.' },
-    { image: '', text: '3 waves · 90 seconds · smooth, sequential sweeps score highest.' },
+    { image: '/games/meipayattu-bodywave/step-1.png', text: 'Stand 1.5–2 m from the camera so your full body is visible, head to feet.' },
+    { image: '/games/meipayattu-bodywave/step-1.png', text: 'Arms relaxed at your sides during calibration — wrists below your hips.' },
+    { image: '/games/meipayattu-bodywave/step-2.png', text: 'On GO, sweep both hands upward: KNEE → HIP → CHEST → SHOULDER → OVERHEAD.' },
+    { image: '/games/meipayattu-bodywave/step-2.png', text: 'Keep both wrists close together as you rise through each glowing disc.' },
+    { image: '/games/meipayattu-bodywave/step-3.png', text: 'After OVERHEAD, lower arms and start the next wave from KNEE.' },
+    { image: '/games/meipayattu-bodywave/step-3.png', text: '3 waves · 90 seconds · smooth, sequential sweeps score highest.' },
   ],
 
   calibration: {

@@ -44,7 +44,7 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
         {/* ── Header ── */}
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#00E5CC] font-heading">
-            Fish Tap · NN6
+            Fish Tap · Level 3 (Speed) · NN6
           </p>
           <h1 className="text-[22px] font-bold font-heading mt-1">Your Results</h1>
           <p className="text-[12px] text-slate-400 mt-0.5">
@@ -81,9 +81,9 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
           <p className="text-[11px] font-semibold text-slate-400">Window Breakdown</p>
           <div className="grid grid-cols-3 gap-3">
             {[
-              { label: 'W1 (0–10s)', pct: scores.w1Pct, pts: scores.w1Points, taps: rawData.w1Taps, spawned: rawData.spawnedW1, max: 10, color: '#00E5CC' },
-              { label: 'W2 (10–20s)', pct: scores.w2Pct, pts: scores.w2Points, taps: rawData.w2Taps, spawned: rawData.spawnedW2, max: 30, color: '#3b82f6' },
-              { label: 'W3 (20–30s)', pct: scores.w3Pct, pts: scores.w3Points, taps: rawData.w3Taps, spawned: rawData.spawnedW3, max: 60, color: '#FFB547' },
+              { label: '0–10s', pct: scores.w1Pct, pts: scores.w1Points, taps: rawData.w1Taps, spawned: rawData.spawnedW1, max: 10, color: '#00E5CC' },
+              { label: '10–20s', pct: scores.w2Pct, pts: scores.w2Points, taps: rawData.w2Taps, spawned: rawData.spawnedW2, max: 30, color: '#3b82f6' },
+              { label: '20–30s', pct: scores.w3Pct, pts: scores.w3Points, taps: rawData.w3Taps, spawned: rawData.spawnedW3, max: 60, color: '#FFB547' },
             ].map(w => (
               <div key={w.label} className="bg-black/30 rounded-xl p-3 text-center">
                 <p className={`text-[20px] font-bold tabular-nums ${pctColor(w.pct)}`}>{w.pct}%</p>

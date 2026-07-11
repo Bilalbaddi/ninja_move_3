@@ -17,10 +17,61 @@ export interface LauncherCard {
 import type React from 'react';
 
 export const LAUNCHER_CARDS: Record<string, LauncherCard> = {
+  'fish-tap-l1': {
+    badgeLabel: 'NN6-L1',
+    cardDescription: 'Reflex assessment — tap fish as they swim past using your hands. Constant slowest speed for 30 seconds',
+    metaTags: ['Reflex · Neural Ninja', 'slowest · 30s'],
+    iconSvgContent: `
+      <ellipse cx="52" cy="60" rx="26" ry="16" fill="none" stroke="#00E5CC" stroke-width="2.5"/>
+      <polygon points="78,50 98,60 78,70" fill="none" stroke="#00E5CC" stroke-width="2.5" stroke-linejoin="round"/>
+      <circle cx="38" cy="56" r="4" fill="#00E5CC"/>
+      <path d="M50 46 Q60 38 68 50" fill="none" stroke="#FFB547" stroke-width="2" stroke-linecap="round"/>
+      <line x1="20" y1="20" x2="30" y2="40" stroke="#FFB547" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="24" y1="18" x2="34" y2="38" stroke="#FFB547" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+      <circle cx="32" cy="42" r="3" fill="#FFB547" opacity="0.7"/>
+      <circle cx="26" cy="36" r="2" fill="#00E5CC" opacity="0.6"/>
+      <circle cx="38" cy="38" r="2" fill="#00E5CC" opacity="0.5"/>
+    `,
+  },
+
+  'fish-tap-l2': {
+    badgeLabel: 'NN6-L2',
+    cardDescription: 'Reflex assessment — tap fish as they swim past using your hands. Constant medium speed for 30 seconds',
+    metaTags: ['Reflex · Neural Ninja', 'medium · 30s'],
+    iconSvgContent: `
+      <ellipse cx="52" cy="60" rx="26" ry="16" fill="none" stroke="#00E5CC" stroke-width="2.5"/>
+      <polygon points="78,50 98,60 78,70" fill="none" stroke="#00E5CC" stroke-width="2.5" stroke-linejoin="round"/>
+      <circle cx="38" cy="56" r="4" fill="#00E5CC"/>
+      <path d="M50 46 Q60 38 68 50" fill="none" stroke="#FFB547" stroke-width="2" stroke-linecap="round"/>
+      <line x1="20" y1="20" x2="30" y2="40" stroke="#FFB547" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="24" y1="18" x2="34" y2="38" stroke="#FFB547" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+      <circle cx="32" cy="42" r="3" fill="#FFB547" opacity="0.7"/>
+      <circle cx="26" cy="36" r="2" fill="#00E5CC" opacity="0.6"/>
+      <circle cx="38" cy="38" r="2" fill="#00E5CC" opacity="0.5"/>
+    `,
+  },
+
   'fish-tap': {
     badgeLabel: 'NN6',
-    cardDescription: 'Reflex assessment — tap fish as they swim past using your hands',
-    metaTags: ['Reflex · Neural Ninja', '30 seconds'],
+    cardDescription: 'Reflex assessment — tap fish as they swim past using your hands. Constant fast speed · 30s',
+    metaTags: ['Reflex · Neural Ninja', 'constant fast speed · 30s'],
+    iconSvgContent: `
+      <ellipse cx="52" cy="60" rx="26" ry="16" fill="none" stroke="#00E5CC" stroke-width="2.5"/>
+      <polygon points="78,50 98,60 78,70" fill="none" stroke="#00E5CC" stroke-width="2.5" stroke-linejoin="round"/>
+      <circle cx="38" cy="56" r="4" fill="#00E5CC"/>
+      <path d="M50 46 Q60 38 68 50" fill="none" stroke="#FFB547" stroke-width="2" stroke-linecap="round"/>
+      <line x1="20" y1="20" x2="30" y2="40" stroke="#FFB547" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="24" y1="18" x2="34" y2="38" stroke="#FFB547" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+      <circle cx="32" cy="42" r="3" fill="#FFB547" opacity="0.7"/>
+      <circle cx="26" cy="36" r="2" fill="#00E5CC" opacity="0.6"/>
+      <circle cx="38" cy="38" r="2" fill="#00E5CC" opacity="0.5"/>
+    `,
+  },
+
+  'fish-tap-l4': {
+    badgeLabel: 'NN6-L4',
+    cardDescription: 'Reflex assessment — tap fish as they swim past using your hands. Constant fastest speed for 30 seconds',
+    metaTags: ['Reflex · Neural Ninja', 'fastest · 30s'],
     iconSvgContent: `
       <ellipse cx="52" cy="60" rx="26" ry="16" fill="none" stroke="#00E5CC" stroke-width="2.5"/>
       <polygon points="78,50 98,60 78,70" fill="none" stroke="#00E5CC" stroke-width="2.5" stroke-linejoin="round"/>
@@ -55,6 +106,45 @@ export const LAUNCHER_CARDS: Record<string, LauncherCard> = {
       <line x1="48" y1="10" x2="44" y2="5" stroke="#FFB547" stroke-width="1.5" stroke-linecap="round" opacity="0.5"/>
       <line x1="72" y1="10" x2="76" y2="5" stroke="#FFB547" stroke-width="1.5" stroke-linecap="round" opacity="0.5"/>
       <circle cx="60" cy="112" r="5" fill="none" stroke="#FF4D6A" stroke-width="2" opacity="0.7"/>
+    `,
+  },
+
+  'great-warrior-l1': {
+    badgeLabel: 'FA7-L1',
+    badgeStyle: { background: '#22c55e', color: '#fff' },
+    cardDescription: 'Hip-flexion ROM — kick one leg up to burst a single waist-height orb. An easier entry point into the orb ladder',
+    metaTags: ['ROM · Flowfield Arc', '3 reps · 2 legs'],
+    metaTag0Style: { background: 'rgba(34,197,94,0.1)', color: '#22c55e', borderColor: 'rgba(34,197,94,0.2)' },
+    iconSvgContent: `
+      <line x1="52" y1="85" x2="52" y2="108" stroke="#00E5CC" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="52" cy="68" rx="9" ry="14" fill="none" stroke="#00E5CC" stroke-width="2.5"/>
+      <circle cx="52" cy="48" r="9" fill="none" stroke="#00E5CC" stroke-width="2.5"/>
+      <line x1="45" y1="63" x2="35" y2="73" stroke="#FFB547" stroke-width="2" stroke-linecap="round"/>
+      <line x1="59" y1="63" x2="69" y2="73" stroke="#FFB547" stroke-width="2" stroke-linecap="round"/>
+      <line x1="52" y1="85" x2="52" y2="30" stroke="#F472B6" stroke-width="3" stroke-linecap="round"/>
+      <line x1="46" y1="30" x2="58" y2="30" stroke="#F472B6" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="88" cy="80" r="7.5" fill="none" stroke="#22C55E" stroke-width="2.5"/>
+      <circle cx="88" cy="80" r="3" fill="#22C55E" opacity="0.7"/>
+    `,
+  },
+
+  'great-warrior-l2': {
+    badgeLabel: 'FA7-L2',
+    badgeStyle: { background: '#22c55e', color: '#fff' },
+    cardDescription: 'Hip-flexion ROM — kick one leg up to burst two orbs, waist then chest, on the orb ladder',
+    metaTags: ['ROM · Flowfield Arc', '3 reps · 2 legs'],
+    metaTag0Style: { background: 'rgba(34,197,94,0.1)', color: '#22c55e', borderColor: 'rgba(34,197,94,0.2)' },
+    iconSvgContent: `
+      <line x1="52" y1="85" x2="52" y2="108" stroke="#00E5CC" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="52" cy="68" rx="9" ry="14" fill="none" stroke="#00E5CC" stroke-width="2.5"/>
+      <circle cx="52" cy="48" r="9" fill="none" stroke="#00E5CC" stroke-width="2.5"/>
+      <line x1="45" y1="63" x2="35" y2="73" stroke="#FFB547" stroke-width="2" stroke-linecap="round"/>
+      <line x1="59" y1="63" x2="69" y2="73" stroke="#FFB547" stroke-width="2" stroke-linecap="round"/>
+      <line x1="52" y1="85" x2="52" y2="30" stroke="#F472B6" stroke-width="3" stroke-linecap="round"/>
+      <line x1="46" y1="30" x2="58" y2="30" stroke="#F472B6" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="88" cy="80" r="6" fill="none" stroke="#22C55E" stroke-width="2" opacity="0.75"/>
+      <circle cx="88" cy="64" r="7.5" fill="none" stroke="#22C55E" stroke-width="2.5"/>
+      <circle cx="88" cy="64" r="3" fill="#22C55E" opacity="0.7"/>
     `,
   },
 
@@ -127,10 +217,60 @@ export const LAUNCHER_CARDS: Record<string, LauncherCard> = {
     `,
   },
 
-  'chuvadukal-footwork': {
-    badgeLabel: 'NN7',
+  'chuvadukal-footwork-l1': {
+    badgeLabel: 'NN7-L1',
     badgeStyle: { background: '#10b981', color: '#fff' },
-    cardDescription: 'Step on green floor targets before the ring closes — avoid red traps. Tempo rises through three tiers',
+    cardDescription: 'Step on green floor targets before the ring closes — avoid red traps. Slowest tempo · easiest — 24 targets · 3 tiers',
+    metaTags: ['Step Patterns · Neural Ninja', '24 targets · 3 tiers'],
+    metaTag0Style: { background: 'rgba(16,185,129,0.1)', color: '#10b981', borderColor: 'rgba(16,185,129,0.2)' },
+    iconSvgContent: `
+      <ellipse cx="60" cy="52" rx="10" ry="16" fill="none" stroke="#00E5CC" stroke-width="2.5"/>
+      <circle cx="60" cy="28" r="10" fill="none" stroke="#00E5CC" stroke-width="2.5"/>
+      <line x1="52" y1="46" x2="38" y2="58" stroke="#FFB547" stroke-width="2" stroke-linecap="round"/>
+      <line x1="68" y1="46" x2="82" y2="58" stroke="#FFB547" stroke-width="2" stroke-linecap="round"/>
+      <line x1="56" y1="68" x2="48" y2="95" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="64" y1="68" x2="72" y2="95" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="40" y1="95" x2="56" y2="95" stroke="#00E5CC" stroke-width="2" stroke-linecap="round"/>
+      <line x1="64" y1="95" x2="80" y2="95" stroke="#00E5CC" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="22" cy="100" r="9" fill="none" stroke="#22C55E" stroke-width="2.5"/>
+      <circle cx="22" cy="100" r="3.5" fill="#22C55E" opacity="0.7"/>
+      <circle cx="98" cy="100" r="9" fill="none" stroke="#22C55E" stroke-width="2.5"/>
+      <circle cx="98" cy="100" r="3.5" fill="#22C55E" opacity="0.7"/>
+      <circle cx="60" cy="112" r="7" fill="none" stroke="#22C55E" stroke-width="2"/>
+      <circle cx="98" cy="78" r="7" fill="none" stroke="#ef4444" stroke-width="2" opacity="0.7" stroke-dasharray="4 3"/>
+      <circle cx="22" cy="100" r="16" fill="none" stroke="#22C55E" stroke-width="1.5" opacity="0.35" stroke-dasharray="20 60"/>
+    `,
+  },
+
+  'chuvadukal-footwork-l2': {
+    badgeLabel: 'NN7-L2',
+    badgeStyle: { background: '#10b981', color: '#fff' },
+    cardDescription: 'Step on green floor targets before the ring closes — avoid red traps. Medium tempo — 24 targets · 3 tiers',
+    metaTags: ['Step Patterns · Neural Ninja', '24 targets · 3 tiers'],
+    metaTag0Style: { background: 'rgba(16,185,129,0.1)', color: '#10b981', borderColor: 'rgba(16,185,129,0.2)' },
+    iconSvgContent: `
+      <ellipse cx="60" cy="52" rx="10" ry="16" fill="none" stroke="#00E5CC" stroke-width="2.5"/>
+      <circle cx="60" cy="28" r="10" fill="none" stroke="#00E5CC" stroke-width="2.5"/>
+      <line x1="52" y1="46" x2="38" y2="58" stroke="#FFB547" stroke-width="2" stroke-linecap="round"/>
+      <line x1="68" y1="46" x2="82" y2="58" stroke="#FFB547" stroke-width="2" stroke-linecap="round"/>
+      <line x1="56" y1="68" x2="48" y2="95" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="64" y1="68" x2="72" y2="95" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="40" y1="95" x2="56" y2="95" stroke="#00E5CC" stroke-width="2" stroke-linecap="round"/>
+      <line x1="64" y1="95" x2="80" y2="95" stroke="#00E5CC" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="22" cy="100" r="9" fill="none" stroke="#22C55E" stroke-width="2.5"/>
+      <circle cx="22" cy="100" r="3.5" fill="#22C55E" opacity="0.7"/>
+      <circle cx="98" cy="100" r="9" fill="none" stroke="#22C55E" stroke-width="2.5"/>
+      <circle cx="98" cy="100" r="3.5" fill="#22C55E" opacity="0.7"/>
+      <circle cx="60" cy="112" r="7" fill="none" stroke="#22C55E" stroke-width="2"/>
+      <circle cx="98" cy="78" r="7" fill="none" stroke="#ef4444" stroke-width="2" opacity="0.7" stroke-dasharray="4 3"/>
+      <circle cx="22" cy="100" r="14.5" fill="none" stroke="#22C55E" stroke-width="1.5" opacity="0.35" stroke-dasharray="20 60"/>
+    `,
+  },
+
+  'chuvadukal-footwork': {
+    badgeLabel: 'NN7-L3',
+    badgeStyle: { background: '#10b981', color: '#fff' },
+    cardDescription: 'Step on green floor targets before the ring closes — avoid red traps. Fastest tempo — tempo rises through three tiers',
     metaTags: ['Step Patterns · Neural Ninja', '24 targets · 3 tiers'],
     metaTag0Style: { background: 'rgba(16,185,129,0.1)', color: '#10b981', borderColor: 'rgba(16,185,129,0.2)' },
     iconSvgContent: `
@@ -152,8 +292,53 @@ export const LAUNCHER_CARDS: Record<string, LauncherCard> = {
     `,
   },
 
+  'snake-strike-l1': {
+    badgeLabel: 'NN8-L1',
+    badgeStyle: { background: '#d97706', color: '#fff' },
+    cardDescription: 'Strike reflex — burst 5 green targets from a low coil stance, recoiling between each hit. A single slow Coil tier. An easier entry point into the strike ladder',
+    metaTags: ['Strike Reflex · Neural Ninja', '5 targets · 15s'],
+    metaTag0Style: { background: 'rgba(217,119,6,0.1)', color: '#d97706', borderColor: 'rgba(217,119,6,0.2)' },
+    iconSvgContent: `
+      <line x1="16" y1="100" x2="24" y2="72" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="104" y1="96" x2="94" y2="70" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="36" y1="62" x2="84" y2="62" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="36" y1="62" x2="24" y2="72" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="84" y1="62" x2="94" y2="70" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="60" y1="62" x2="60" y2="38" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="60" cy="28" r="10" fill="none" stroke="#00E5CC" stroke-width="2.5"/>
+      <line x1="54" y1="46" x2="38" y2="56" stroke="#FFB547" stroke-width="2" stroke-linecap="round"/>
+      <line x1="66" y1="46" x2="98" y2="28" stroke="#F472B6" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="106" cy="24" r="8" fill="none" stroke="#22C55E" stroke-width="2.5"/>
+      <circle cx="106" cy="24" r="3.5" fill="#22C55E" opacity="0.7"/>
+    `,
+  },
+
+  'snake-strike-l2': {
+    badgeLabel: 'NN8-L2',
+    badgeStyle: { background: '#d97706', color: '#fff' },
+    cardDescription: 'Strike reflex — burst 8 green targets from a low coil stance, recoiling between each hit. Tiers accelerate from Coil to Strike',
+    metaTags: ['Strike Reflex · Neural Ninja', '8 targets · 2 tiers'],
+    metaTag0Style: { background: 'rgba(217,119,6,0.1)', color: '#d97706', borderColor: 'rgba(217,119,6,0.2)' },
+    iconSvgContent: `
+      <line x1="16" y1="100" x2="24" y2="72" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="104" y1="96" x2="94" y2="70" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="36" y1="62" x2="84" y2="62" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="36" y1="62" x2="24" y2="72" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="84" y1="62" x2="94" y2="70" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="60" y1="62" x2="60" y2="38" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="60" cy="28" r="10" fill="none" stroke="#00E5CC" stroke-width="2.5"/>
+      <line x1="54" y1="46" x2="38" y2="56" stroke="#FFB547" stroke-width="2" stroke-linecap="round"/>
+      <line x1="66" y1="46" x2="98" y2="28" stroke="#F472B6" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="106" cy="24" r="8" fill="none" stroke="#22C55E" stroke-width="2.5"/>
+      <circle cx="106" cy="24" r="3.5" fill="#22C55E" opacity="0.7"/>
+      <circle cx="18" cy="54" r="5" fill="none" stroke="#FF4D6A" stroke-width="1.5" stroke-dasharray="3 2" opacity="0.75"/>
+      <line x1="15" y1="51" x2="21" y2="57" stroke="#FF4D6A" stroke-width="1.5" stroke-linecap="round" opacity="0.75"/>
+      <line x1="21" y1="51" x2="15" y2="57" stroke="#FF4D6A" stroke-width="1.5" stroke-linecap="round" opacity="0.75"/>
+    `,
+  },
+
   'snake-strike': {
-    badgeLabel: 'NN8',
+    badgeLabel: 'NN8-L3',
     badgeStyle: { background: '#d97706', color: '#fff' },
     cardDescription: 'Strike reflex — burst 18 green targets from a low coil stance, recoiling between each hit. Tiers accelerate from Coil to Venom',
     metaTags: ['Strike Reflex · Neural Ninja', '18 targets · 3 tiers'],
@@ -196,6 +381,76 @@ export const LAUNCHER_CARDS: Record<string, LauncherCard> = {
       <circle cx="98" cy="31" r="7" fill="none" stroke="#22C55E" stroke-width="2.5"/>
       <circle cx="98" cy="31" r="2.8" fill="#22C55E" opacity="0.8"/>
       <line x1="98" y1="38" x2="98" y2="100" stroke="#22C55E" stroke-width="1" stroke-dasharray="3 3" opacity="0.35"/>
+    `,
+  },
+
+  'wave-sweep-l2': {
+    badgeLabel: 'KS5-L2',
+    badgeStyle: { background: '#0d9488', color: '#fff' },
+    cardDescription: 'Horizontal wave sweep — sweep both hands left↔right through 5 points in order, direction flips each wave; smoothness + sequencing scored',
+    metaTags: ['Wave Sweep · Level 2', '3 waves · 5 zones'],
+    metaTag0Style: { background: 'rgba(13,148,136,0.1)', color: '#0d9488', borderColor: 'rgba(13,148,136,0.25)' },
+    iconSvgContent: `
+      <ellipse cx="60" cy="68" rx="9" ry="14" fill="none" stroke="#00E5CC" stroke-width="2.5"/>
+      <circle cx="60" cy="46" r="9" fill="none" stroke="#00E5CC" stroke-width="2.5"/>
+      <line x1="55" y1="82" x2="50" y2="104" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="65" y1="82" x2="70" y2="104" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="53" y1="62" x2="34" y2="30" stroke="#FFB547" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="67" y1="62" x2="86" y2="30" stroke="#FFB547" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="98" cy="96" r="5" fill="none" stroke="#22C55E" stroke-width="1.8" opacity="0.4"/>
+      <circle cx="98" cy="80" r="5" fill="none" stroke="#22C55E" stroke-width="1.8" opacity="0.55"/>
+      <circle cx="98" cy="63" r="5.5" fill="none" stroke="#22C55E" stroke-width="2" opacity="0.72"/>
+      <circle cx="98" cy="47" r="6" fill="none" stroke="#22C55E" stroke-width="2" opacity="0.88"/>
+      <circle cx="98" cy="31" r="7" fill="none" stroke="#22C55E" stroke-width="2.5"/>
+      <circle cx="98" cy="31" r="2.8" fill="#22C55E" opacity="0.8"/>
+      <line x1="98" y1="38" x2="98" y2="100" stroke="#22C55E" stroke-width="1" stroke-dasharray="3 3" opacity="0.35"/>
+    `,
+  },
+
+  'wave-sweep-l3': {
+    badgeLabel: 'KS5-L3',
+    badgeStyle: { background: '#0d9488', color: '#fff' },
+    cardDescription: 'Rising & falling sweep — sweep both hands up then down through 5 zones in order, direction flips each wave (↑↓); smoothness + sequencing scored',
+    metaTags: ['Wave Sweep · Level 3', '3 waves · 5 zones'],
+    metaTag0Style: { background: 'rgba(13,148,136,0.1)', color: '#0d9488', borderColor: 'rgba(13,148,136,0.25)' },
+    iconSvgContent: `
+      <ellipse cx="60" cy="68" rx="9" ry="14" fill="none" stroke="#00E5CC" stroke-width="2.5"/>
+      <circle cx="60" cy="46" r="9" fill="none" stroke="#00E5CC" stroke-width="2.5"/>
+      <line x1="55" y1="82" x2="50" y2="104" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="65" y1="82" x2="70" y2="104" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="53" y1="62" x2="34" y2="30" stroke="#FFB547" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="67" y1="62" x2="86" y2="30" stroke="#FFB547" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="98" cy="96" r="5" fill="none" stroke="#22C55E" stroke-width="1.8" opacity="0.4"/>
+      <circle cx="98" cy="80" r="5" fill="none" stroke="#22C55E" stroke-width="1.8" opacity="0.55"/>
+      <circle cx="98" cy="63" r="5.5" fill="none" stroke="#22C55E" stroke-width="2" opacity="0.72"/>
+      <circle cx="98" cy="47" r="6" fill="none" stroke="#22C55E" stroke-width="2" opacity="0.88"/>
+      <circle cx="98" cy="31" r="7" fill="none" stroke="#22C55E" stroke-width="2.5"/>
+      <circle cx="98" cy="31" r="2.8" fill="#22C55E" opacity="0.8"/>
+      <line x1="98" y1="38" x2="98" y2="100" stroke="#22C55E" stroke-width="1" stroke-dasharray="3 3" opacity="0.35"/>
+      <path d="M108 88 l0 -14 m-4 4 l4 -4 l4 4" fill="none" stroke="#FFB547" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+      <path d="M108 40 l0 14 m-4 -4 l4 4 l4 -4" fill="none" stroke="#FFB547" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+    `,
+  },
+
+  'wave-sweep-l4': {
+    badgeLabel: 'KS5-L4',
+    badgeStyle: { background: '#0d9488', color: '#fff' },
+    cardDescription: 'Compass sweep — four passes through 5 points each: down, across, up, across back. The axis switches every wave; smoothness + sequencing scored',
+    metaTags: ['Wave Sweep · Level 4', '4 waves · 5 zones'],
+    metaTag0Style: { background: 'rgba(13,148,136,0.1)', color: '#0d9488', borderColor: 'rgba(13,148,136,0.25)' },
+    iconSvgContent: `
+      <ellipse cx="60" cy="68" rx="9" ry="14" fill="none" stroke="#00E5CC" stroke-width="2.5"/>
+      <circle cx="60" cy="46" r="9" fill="none" stroke="#00E5CC" stroke-width="2.5"/>
+      <line x1="55" y1="82" x2="50" y2="104" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="65" y1="82" x2="70" y2="104" stroke="#00E5CC" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="53" y1="62" x2="34" y2="30" stroke="#FFB547" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="67" y1="62" x2="86" y2="30" stroke="#FFB547" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="98" cy="63" r="18" fill="none" stroke="#22C55E" stroke-width="1.5" opacity="0.3"/>
+      <circle cx="98" cy="63" r="3.5" fill="#22C55E" opacity="0.85"/>
+      <path d="M98 63 l0 -15 m-4 4 l4 -4 l4 4" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M98 63 l0 15 m-4 -4 l4 4 l4 -4" fill="none" stroke="#FFB547" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+      <path d="M98 63 l15 0 m-4 -4 l4 4 l-4 4" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+      <path d="M98 63 l-15 0 m4 -4 l-4 4 l4 4" fill="none" stroke="#FFB547" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
     `,
   },
 
