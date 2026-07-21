@@ -140,18 +140,18 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
 
         {/* ── Scoring pipeline ── */}
         <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-2">
-          <p className="text-[11px] font-semibold text-slate-400">Scoring Pipeline (CDE)</p>
+          <p className="text-[11px] font-semibold text-slate-400">How Your Score Was Calculated (Scoring Pipeline · CDE)</p>
           <div className="space-y-1.5 text-[12px]">
             {([
-              { label: 'Green busts (X-axis, 70%)', value: `${rawData.greenBusts} / 18 → Band ${cde.xb} (${BAND_PCT_LABELS[cde.xb]})`, colour: 'text-emerald-400' },
-              { label: 'Red busts (Y-axis, 30%)',   value: `${rawData.redBusts} → Band ${cde.yb} (${BAND_PCT_LABELS[cde.yb]})`,        colour: 'text-red-400' },
-              { label: 'Pre-conditioned score',     value: `${cde.preCondPct.toFixed(1)}%`,                                            colour: 'text-white' },
-              { label: 'Age cohort',                value: `${AGE_COHORTS[cde.cohort]}`,                                               colour: 'text-white' },
-              { label: 'Age-norm factor',           value: `× ${cde.factor.toFixed(2)}`,                                              colour: 'text-purple-300' },
-              { label: 'Conditioned score',         value: `${cde.conditionedPct.toFixed(1)}%${cde.conditionedPct > 100 ? ' (capped)' : ''}`, colour: 'text-white' },
-              { label: 'Penal deductions',          value: (rawData.penalL3Points ?? 0) > 0 ? `−${rawData.penalL3Points} pts` : 'None', colour: 'text-red-400' },
-              { label: 'Effective score',           value: `${cde.effectivePct.toFixed(1)}%`,                                         colour: 'text-white' },
-              { label: 'Display score (≤ 100)',     value: `${Math.round(cde.displayScore)}`,                                         colour: 'text-purple-400' },
+              { label: 'Green targets hit (Green busts, X-axis, 70%)', value: `${rawData.greenBusts} / 18 → Band ${cde.xb} (${BAND_PCT_LABELS[cde.xb]})`, colour: 'text-emerald-400' },
+              { label: 'Red targets hit by mistake (Red busts, Y-axis, 30%)',   value: `${rawData.redBusts} → Band ${cde.yb} (${BAND_PCT_LABELS[cde.yb]})`,        colour: 'text-red-400' },
+              { label: 'Score before age adjustment (Pre-conditioned score)',     value: `${cde.preCondPct.toFixed(1)}%`,                                            colour: 'text-white' },
+              { label: 'Your age group (Age cohort)',                value: `${AGE_COHORTS[cde.cohort]}`,                                               colour: 'text-white' },
+              { label: 'Adjustment made for your age (Age-norm factor)',           value: `× ${cde.factor.toFixed(2)}`,                                              colour: 'text-purple-300' },
+              { label: 'Score after age adjustment (Conditioned score)',         value: `${cde.conditionedPct.toFixed(1)}%${cde.conditionedPct > 100 ? ' (capped)' : ''}`, colour: 'text-white' },
+              { label: 'Points lost for form mistakes (Penal deductions)',          value: (rawData.penalL3Points ?? 0) > 0 ? `−${rawData.penalL3Points} pts` : 'None', colour: 'text-red-400' },
+              { label: 'Score after penalties (Effective score)',           value: `${cde.effectivePct.toFixed(1)}%`,                                         colour: 'text-white' },
+              { label: 'Your final score, out of 100 (Display score)',     value: `${Math.round(cde.displayScore)}`,                                         colour: 'text-purple-400' },
             ] as const).map(({ label, value, colour }) => (
               <div key={label} className="flex justify-between">
                 <span className="text-slate-500">{label}</span>

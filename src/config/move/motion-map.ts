@@ -6,33 +6,36 @@ import type { GameCategory, PoseMotion } from '@/components/move/pose-figure';
  * their category's default motion.
  */
 const GAME_MOTION_MAP: Record<string, PoseMotion> = {
-  // Balance (BB)
-  'balance-1': 'oneLeg',
-  'balance-2': 'oneLeg',
-  'balance-3': 'twinLeg',
-  'balance-4': 'blindfold',
-  // Reflex (NN)
-  'reflex-1': 'catch',
-  'reflex-2': 'catch',
-  'reflex-3': 'catch',
-  'reflex-4': 'tap',
-  'reflex-5': 'crossTap',
-  // ROM (FA)
-  'shoulder-sunrise': 'shoulder',
-  'backstitch': 'reach',
-  'neck-compass': 'neck',
-  'hip-hinge-arc': 'hinge',
-  'windmill-reach': 'reach',
-  'hand-swings': 'shoulder',
-  // Mobility (KS)
-  'mobility-1': 'reach',
-  'mobility-2': 'hip',
-  'mobility-3': 'hinge',
-  'mobility-4': 'reach',
-  'mobility-5': 'hip',
-  'mobility-6': 'hip',
-  // Posture
-  'posture-1': 'posture',
+  // Reflex
+  'fish-tap-l1': 'fishTapL1',
+  'fish-tap-l2': 'fishTapL2',
+  'fish-tap': 'fishTapL3',
+  'fish-tap-l4': 'fishTapL4',
+  'chuvadukal-footwork-l1': 'stepTargetL1',
+  'chuvadukal-footwork-l2': 'stepTargetL2',
+  'chuvadukal-footwork': 'stepTargetL3',
+  'snake-strike-l1': 'snakeStrikeL1',
+  'snake-strike-l2': 'snakeStrikeL2',
+  'snake-strike': 'snakeStrikeL3',
+  // Balance
+  'cat-stance': 'catStance',
+  'peacock-stance': 'peacockStance',
+  // Mobility
+  'flamingo-shoulder-sunrise': 'flamingoSunrise',
+  'great-warrior-l1': 'warriorKickL1',
+  'great-warrior-l2': 'warriorKickL2',
+  'high-kick': 'warriorKickL3',
+  'horse-stance-sidebend': 'horseSideBend',
+  'elephant-stance': 'elephantStance',
+  'meipayattu-bodywave': 'bodyWaveVertical',
+  'wave-sweep-l2': 'waveSweepH',
+  'wave-sweep-l3': 'waveSweepUD',
+  'wave-sweep-l4': 'waveSweepCompass',
+  'snake-coil': 'spinalCoil',
+  'ankle-rocker': 'ankleRocker',
+  'standing-hip-opener': 'hipAbduction',
+  'reach-and-rise': 'reachRise',
+  'cross-body-reach': 'crossBodyReach',
 };
 
 const CATEGORY_DEFAULT_MOTION: Record<GameCategory, PoseMotion> = {

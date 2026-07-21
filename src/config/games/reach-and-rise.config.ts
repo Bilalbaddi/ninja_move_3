@@ -12,6 +12,26 @@ export const reachAndRiseConfig: GameConfig = {
   description:
     'Reach forward-and-down, then rise up-and-gently-back — measures sagittal spinal reach (flexion and extension) and your flexion/extension balance, up to 10 reaches per direction.',
 
+  basicInfo: {
+    tagline:
+      'Reach forward-and-down toward the floor, then sweep up and reach tall with a gentle backward lean — up to 10 reaches each way. Walk away with a spinal flexion/extension score plus your mobility Muscle Age.',
+    outcome: 'Mobility score + Muscle Age',
+    heroImage: '/games/reach-and-rise/step-1.png',
+    highlights: [
+      'Standing, full body in frame',
+      'Knees mostly straight on the way down',
+      'Up to 10 reaches per direction',
+    ],
+    durationLabel: '120 seconds',
+    posture: 'standing',
+  },
+
+  swipeSlides: [
+    { image: '/games/reach-and-rise/step-1.png', caption: 'Stand tall, arms relaxed', stepTag: 'Step 1' },
+    { image: '/games/reach-and-rise/step-2.png', caption: 'Reach DOWN toward the floor', stepTag: 'Step 2' },
+    { image: '/games/reach-and-rise/step-3.png', caption: 'Rise UP and reach tall', stepTag: 'Step 3' },
+  ],
+
   detailedInstructions: {
     title: 'Reach & Rise — Assessment',
     subtitle: 'Reach forward-and-down, then rise up-and-gently-back. Up to 10 reaches per direction.',
@@ -25,14 +45,19 @@ export const reachAndRiseConfig: GameConfig = {
     ],
     safetyNotice:
       'Move slowly and only within a comfortable range — never force the backward reach. Bend your knees slightly if reaching down feels tight. Stop if you feel any back pain or dizziness. This is a wellness check, not a medical diagnosis.',
+    imageSteps: [
+      { image: '/games/reach-and-rise/step-1.png', caption: 'Stand tall, arms relaxed', stepTag: 'Step 1' },
+      { image: '/games/reach-and-rise/step-2.png', caption: 'Reach DOWN toward the floor', stepTag: 'Step 2' },
+      { image: '/games/reach-and-rise/step-3.png', caption: 'Rise UP and reach tall', stepTag: 'Step 3' },
+    ],
   },
 
   instructions: [
-    { image: '', text: 'Stand 2–3 metres from the camera, facing it, so you are visible from head to feet.' },
-    { image: '', text: 'Stand tall, feet hip-width apart, arms relaxed by your sides.' },
-    { image: '', text: 'Reach both hands down toward your shins or the floor — hold 2 seconds. Up to 10 reps.' },
-    { image: '', text: 'Short changeover pause while your stance is re-checked.' },
-    { image: '', text: 'Reach up tall overhead with a gentle backward lean — hold 2 seconds. Up to 10 reps. Never force it.' },
+    { image: '/games/reach-and-rise/step-1.png', text: 'Stand 2–3 metres from the camera, facing it, so you are visible from head to feet.' },
+    { image: '/games/reach-and-rise/step-1.png', text: 'Stand tall, feet hip-width apart, arms relaxed by your sides.' },
+    { image: '/games/reach-and-rise/step-2.png', text: 'Reach both hands down toward your shins or the floor — hold 2 seconds. Up to 10 reps.' },
+    { image: '/games/reach-and-rise/step-2.png', text: 'Short changeover pause while your stance is re-checked.' },
+    { image: '/games/reach-and-rise/step-3.png', text: 'Reach up tall overhead with a gentle backward lean — hold 2 seconds. Up to 10 reps. Never force it.' },
   ],
 
   calibration: {

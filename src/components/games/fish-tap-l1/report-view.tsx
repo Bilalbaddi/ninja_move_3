@@ -111,15 +111,15 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
 
         {/* ── Scoring pipeline ── */}
         <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-2">
-          <p className="text-[11px] font-semibold text-slate-400">Scoring Pipeline</p>
+          <p className="text-[11px] font-semibold text-slate-400">How Your Score Was Calculated (Scoring Pipeline)</p>
           <div className="space-y-1.5 text-[12px]">
             {([
-              { label: 'RCS (reflex capacity)',   value: `${scores.rcs} → Band ${scores.yBand}`,  colour: 'text-emerald-400' },
-              { label: 'SRI (W3 sustain)',         value: `${scores.sri}% → Band ${scores.xBand}`, colour: 'text-yellow-400' },
-              { label: 'Pre-conditioned (60/40)',  value: `${scores.preConditioned}`,              colour: 'text-white' },
-              { label: 'Age band',                 value: scores.ageBand,                          colour: 'text-white' },
-              { label: 'Age-norm factor',          value: `× ${scores.ageNormFactor?.toFixed(2)}`, colour: 'text-[#00E5CC]' },
-              { label: 'Conditioned score',        value: `${scores.conditioned}`,                 colour: 'text-white' },
+              { label: 'Reflex capacity (RCS)',   value: `${scores.rcs} → Band ${scores.yBand}`,  colour: 'text-emerald-400' },
+              { label: 'Staying sharp in the fastest phase (SRI, W3 sustain)',         value: `${scores.sri}% → Band ${scores.xBand}`, colour: 'text-yellow-400' },
+              { label: 'Score before age adjustment (Pre-conditioned, 60/40)',  value: `${scores.preConditioned}`,              colour: 'text-white' },
+              { label: 'Your age group (Age band)',                 value: scores.ageBand,                          colour: 'text-white' },
+              { label: 'Adjustment made for your age (Age-norm factor)',          value: `× ${scores.ageNormFactor?.toFixed(2)}`, colour: 'text-[#00E5CC]' },
+              { label: 'Score after age adjustment (Conditioned score)',        value: `${scores.conditioned}`,                 colour: 'text-white' },
               { label: 'Reflex Age',               value: `${scores.musculage}`,                  colour: heroColor },
             ] as const).map(({ label, value, colour }) => (
               <div key={label} className="flex justify-between">

@@ -12,6 +12,26 @@ export const elephantStanceConfig: GameConfig = {
   description:
     'Deep squat assessment: push both knees out over the feet and hold hip depth for 3 cycles — evaluates compound hip, ankle, and knee mobility.',
 
+  basicInfo: {
+    tagline:
+      'Drop into a wide, deep squat and push both knees out over your feet — hold the bottom, then rise, for 3 cycles. Walk away with a compound hip, knee and ankle mobility score plus your mobility Muscle Age.',
+    outcome: 'Mobility score + Muscle Age',
+    heroImage: '/games/elephant-stance/step-1.png',
+    highlights: [
+      'Standing, full body in frame',
+      'Feet 1.5× shoulder width, toes out',
+      '3 deep-squat cycles',
+    ],
+    durationLabel: '75 seconds',
+    posture: 'standing',
+  },
+
+  swipeSlides: [
+    { image: '/games/elephant-stance/step-1.png', caption: 'Feet WIDE, toes turned out', stepTag: 'Step 1' },
+    { image: '/games/elephant-stance/step-2.png', caption: 'Squat DEEP — push knees out', stepTag: 'Step 2' },
+    { image: '/games/elephant-stance/step-3.png', caption: 'Hold, then rise FULLY', stepTag: 'Step 3' },
+  ],
+
   detailedInstructions: {
     title: 'Elephant Stance — Assessment',
     subtitle: 'A wide deep-squat test that measures compound hip, ankle, and knee mobility across 3 cycles.',
@@ -26,15 +46,20 @@ export const elephantStanceConfig: GameConfig = {
     ],
     safetyNotice:
       'Stop immediately if you feel pain in your knees, hips, or ankles. Warm up thoroughly. Not suitable for acute lower-limb injuries. Consult a physiotherapist if unsure.',
+    imageSteps: [
+      { image: '/games/elephant-stance/step-1.png', caption: 'Feet WIDE, toes turned out', stepTag: 'Step 1' },
+      { image: '/games/elephant-stance/step-2.png', caption: 'Squat DEEP — push knees out', stepTag: 'Step 2' },
+      { image: '/games/elephant-stance/step-3.png', caption: 'Hold, then rise FULLY', stepTag: 'Step 3' },
+    ],
   },
 
   instructions: [
-    { image: '', text: 'Stand 1.5 metres from the camera — full body visible.' },
-    { image: '', text: 'Feet 1.5× shoulder width, toes slightly turned out.' },
-    { image: '', text: 'Wait for calibration then squat as deep as you can.' },
-    { image: '', text: 'Push both knees out over your feet at the bottom.' },
-    { image: '', text: 'Hold the deep position for 2 seconds to score the hip ball.' },
-    { image: '', text: 'Rise fully between cycles — 3 cycles total.' },
+    { image: '/games/elephant-stance/step-1.png', text: 'Stand 1.5 metres from the camera — full body visible.' },
+    { image: '/games/elephant-stance/step-1.png', text: 'Feet 1.5× shoulder width, toes slightly turned out.' },
+    { image: '/games/elephant-stance/step-2.png', text: 'Wait for calibration then squat as deep as you can.' },
+    { image: '/games/elephant-stance/step-2.png', text: 'Push both knees out over your feet at the bottom.' },
+    { image: '/games/elephant-stance/step-2.png', text: 'Hold the deep position for 2 seconds to score the hip ball.' },
+    { image: '/games/elephant-stance/step-3.png', text: 'Rise fully between cycles — 3 cycles total.' },
   ],
 
   calibration: {

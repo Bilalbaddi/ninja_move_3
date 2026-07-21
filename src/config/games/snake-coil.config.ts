@@ -12,6 +12,26 @@ export const snakeCoilConfig: GameConfig = {
   description:
     'From a wide low snake coil stance, twist the thorax left and right through 12 alternating reps — tests isolated thoracic rotation with hip-square and stance-low compensation guards.',
 
+  basicInfo: {
+    tagline:
+      'Hold a wide, low coil stance and twist your upper back left and right to reach the target balls — 12 alternating reps, hips square and stance low. Walk away with a thoracic-rotation score plus your mobility Muscle Age.',
+    outcome: 'Mobility score + Muscle Age',
+    heroImage: '/games/snake-coil/step-1.png',
+    highlights: [
+      'Standing, full body and wrists in frame',
+      'Wide low stance — hips stay square and low',
+      '12 alternating reps (6 left, 6 right)',
+    ],
+    durationLabel: '90 seconds',
+    posture: 'standing',
+  },
+
+  swipeSlides: [
+    { image: '/games/snake-coil/step-1.png', caption: 'Wide LOW coil stance', stepTag: 'Step 1' },
+    { image: '/games/snake-coil/step-2.png', caption: 'Twist and reach LEFT', stepTag: 'Step 2' },
+    { image: '/games/snake-coil/step-3.png', caption: 'Twist and reach RIGHT', stepTag: 'Step 3' },
+  ],
+
   detailedInstructions: {
     title:    'Snake Coil — Assessment',
     subtitle: 'Hold a wide low stance and coil your thorax left and right through 12 alternating reps. Hip-square and stance-low guards detect compensation.',
@@ -26,15 +46,20 @@ export const snakeCoilConfig: GameConfig = {
     ],
     safetyNotice:
       'Rotate only within a comfortable, pain-free range. Skip if you have back, hip, or knee pain. Never force the twist. Consult a physician before starting if unsure.',
+    imageSteps: [
+      { image: '/games/snake-coil/step-1.png', caption: 'Wide LOW coil stance', stepTag: 'Step 1' },
+      { image: '/games/snake-coil/step-2.png', caption: 'Twist and reach LEFT', stepTag: 'Step 2' },
+      { image: '/games/snake-coil/step-3.png', caption: 'Twist and reach RIGHT', stepTag: 'Step 3' },
+    ],
   },
 
   instructions: [
-    { image: '', text: 'Stand 1.5–2 metres from the camera — full body must be visible.' },
-    { image: '', text: 'Wide low stance: feet 1.4× shoulder width, hips lowered into a partial squat.' },
-    { image: '', text: 'Face the camera squarely during calibration — hold still until the ring fills.' },
-    { image: '', text: 'When the coloured ball appears, rotate your thorax and reach it with your wrist.' },
-    { image: '', text: 'Keep hips square and stay low. Return to centre before the next ball appears.' },
-    { image: '', text: '90 seconds total — 12 alternating reps (6 left, 6 right).' },
+    { image: '/games/snake-coil/step-1.png', text: 'Stand 1.5–2 metres from the camera — full body must be visible.' },
+    { image: '/games/snake-coil/step-1.png', text: 'Wide low stance: feet 1.4× shoulder width, hips lowered into a partial squat.' },
+    { image: '/games/snake-coil/step-1.png', text: 'Face the camera squarely during calibration — hold still until the ring fills.' },
+    { image: '/games/snake-coil/step-2.png', text: 'When the coloured ball appears, rotate your thorax and reach it with your wrist.' },
+    { image: '/games/snake-coil/step-3.png', text: 'Keep hips square and stay low. Return to centre before the next ball appears.' },
+    { image: '/games/snake-coil/step-1.png', text: '90 seconds total — 12 alternating reps (6 left, 6 right).' },
   ],
 
   calibration: {

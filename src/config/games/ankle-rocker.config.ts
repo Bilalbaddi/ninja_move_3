@@ -12,6 +12,26 @@ export const ankleRockerConfig: GameConfig = {
   description:
     'Rise onto your toes and rock back onto your heels — measures ankle dorsiflexion and plantarflexion mobility with up to 10 heel-raises and 10 toe-raises.',
 
+  basicInfo: {
+    tagline:
+      'Rise onto your toes, then rock back onto your heels — up to 10 reps each way. Walk away with an ankle-mobility score plus your mobility Muscle Age.',
+    outcome: 'Mobility score + Muscle Age',
+    heroImage: '/games/ankle-rocker/step-1.png',
+    highlights: [
+      'Standing, full body and feet in frame',
+      'Knees straight — movement comes from the ankles',
+      'Up to 10 heel-raises + 10 toe-raises',
+    ],
+    durationLabel: '120 seconds',
+    posture: 'standing',
+  },
+
+  swipeSlides: [
+    { image: '/games/ankle-rocker/step-1.png', caption: 'Stand tall, feet hip-width', stepTag: 'Step 1' },
+    { image: '/games/ankle-rocker/step-2.png', caption: 'Rise onto your TOES', stepTag: 'Step 2' },
+    { image: '/games/ankle-rocker/step-3.png', caption: 'Rock back onto your HEELS', stepTag: 'Step 3' },
+  ],
+
   detailedInstructions: {
     title: 'Ankle Rocker — Assessment',
     subtitle: 'Rise onto your toes, then rock back onto your heels. Up to 10 reps each way.',
@@ -25,14 +45,19 @@ export const ankleRockerConfig: GameConfig = {
     ],
     safetyNotice:
       'Stand tall near a wall or sturdy chair you can lightly touch only if you lose balance. Rise and rock slowly and with control. Stop if you feel pain or cramp. This is a wellness check, not a medical diagnosis.',
+    imageSteps: [
+      { image: '/games/ankle-rocker/step-1.png', caption: 'Stand tall, feet hip-width', stepTag: 'Step 1' },
+      { image: '/games/ankle-rocker/step-2.png', caption: 'Rise onto your TOES', stepTag: 'Step 2' },
+      { image: '/games/ankle-rocker/step-3.png', caption: 'Rock back onto your HEELS', stepTag: 'Step 3' },
+    ],
   },
 
   instructions: [
-    { image: '', text: 'Stand 2–3 metres from the camera so your feet are fully visible.' },
-    { image: '', text: 'Stand tall, feet hip-width apart, knees straight but soft.' },
-    { image: '', text: 'Rise onto your toes — both heels lift — hold 2 seconds. Up to 10 reps.' },
-    { image: '', text: 'Short changeover pause while your stance is re-checked.' },
-    { image: '', text: 'Keep heels down, lift your toes — hold 2 seconds. Up to 10 reps.' },
+    { image: '/games/ankle-rocker/step-1.png', text: 'Stand 2–3 metres from the camera so your feet are fully visible.' },
+    { image: '/games/ankle-rocker/step-1.png', text: 'Stand tall, feet hip-width apart, knees straight but soft.' },
+    { image: '/games/ankle-rocker/step-2.png', text: 'Rise onto your toes — both heels lift — hold 2 seconds. Up to 10 reps.' },
+    { image: '/games/ankle-rocker/step-2.png', text: 'Short changeover pause while your stance is re-checked.' },
+    { image: '/games/ankle-rocker/step-3.png', text: 'Keep heels down, lift your toes — hold 2 seconds. Up to 10 reps.' },
   ],
 
   calibration: {

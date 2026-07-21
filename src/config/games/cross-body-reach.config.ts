@@ -12,6 +12,26 @@ export const crossBodyReachConfig: GameConfig = {
   description:
     'Sweep each arm across your chest toward the opposite shoulder — measures shoulder horizontal-adduction mobility and left/right symmetry, up to 10 reaches per arm.',
 
+  basicInfo: {
+    tagline:
+      'Sweep each arm across your chest toward the opposite shoulder, one at a time — up to 10 reaches per arm. Walk away with a shoulder-mobility and left/right symmetry score plus your mobility Muscle Age.',
+    outcome: 'Mobility score + Muscle Age',
+    heroImage: '/games/cross-body-reach/step-1.png',
+    highlights: [
+      'Standing, head to hips in frame',
+      'Shoulders square — no twisting or shrugging',
+      'Up to 10 reaches per arm',
+    ],
+    durationLabel: '120 seconds',
+    posture: 'standing',
+  },
+
+  swipeSlides: [
+    { image: '/games/cross-body-reach/step-1.png', caption: 'Stand tall, shoulders square', stepTag: 'Step 1' },
+    { image: '/games/cross-body-reach/step-2.png', caption: 'Reach LEFT arm across', stepTag: 'Step 2' },
+    { image: '/games/cross-body-reach/step-3.png', caption: 'Reach RIGHT arm across', stepTag: 'Step 3' },
+  ],
+
   detailedInstructions: {
     title: 'Cross-Body Reach — Assessment',
     subtitle: 'Sweep each arm across your chest, one at a time, with control. Up to 10 reaches per arm.',
@@ -25,14 +45,19 @@ export const crossBodyReachConfig: GameConfig = {
     ],
     safetyNotice:
       'Sweep your arm across your chest slowly and only within a comfortable range — never force or bounce it. Stop if you feel any shoulder or neck pain. This is a wellness check, not a medical diagnosis.',
+    imageSteps: [
+      { image: '/games/cross-body-reach/step-1.png', caption: 'Stand tall, shoulders square', stepTag: 'Step 1' },
+      { image: '/games/cross-body-reach/step-2.png', caption: 'Reach LEFT arm across', stepTag: 'Step 2' },
+      { image: '/games/cross-body-reach/step-3.png', caption: 'Reach RIGHT arm across', stepTag: 'Step 3' },
+    ],
   },
 
   instructions: [
-    { image: '', text: 'Stand about 2 metres from the camera, facing it, so your head, shoulders and both arms are visible.' },
-    { image: '', text: 'Stand tall, shoulders square and relaxed, arms down.' },
-    { image: '', text: 'Reach your left arm across your chest toward your right shoulder — hold 2 seconds. Up to 10 reps.' },
-    { image: '', text: 'Short changeover pause while your stance is re-checked.' },
-    { image: '', text: 'Reach your right arm across your chest toward your left shoulder — hold 2 seconds. Up to 10 reps.' },
+    { image: '/games/cross-body-reach/step-1.png', text: 'Stand about 2 metres from the camera, facing it, so your head, shoulders and both arms are visible.' },
+    { image: '/games/cross-body-reach/step-1.png', text: 'Stand tall, shoulders square and relaxed, arms down.' },
+    { image: '/games/cross-body-reach/step-2.png', text: 'Reach your left arm across your chest toward your right shoulder — hold 2 seconds. Up to 10 reps.' },
+    { image: '/games/cross-body-reach/step-2.png', text: 'Short changeover pause while your stance is re-checked.' },
+    { image: '/games/cross-body-reach/step-3.png', text: 'Reach your right arm across your chest toward your left shoulder — hold 2 seconds. Up to 10 reps.' },
   ],
 
   calibration: {

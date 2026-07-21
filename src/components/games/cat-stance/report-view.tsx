@@ -194,15 +194,15 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
 
         {/* ── CDE pipeline ── */}
         <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-2">
-          <p className="text-[11px] font-semibold text-slate-400">Score Pipeline (CDE)</p>
+          <p className="text-[11px] font-semibold text-slate-400">How Your Score Was Calculated (Score Pipeline · CDE)</p>
           <div className="space-y-1.5 text-[12px]">
             {([
-              { label: 'Clean taps', value: `${rawData.totalCleanTaps} / 12 → band ${cde.xb}`, colour: 'text-emerald-400' },
-              { label: 'Comp hits',  value: `${rawData.totalCompHits} → band ${cde.yb}`,       colour: 'text-red-400' },
-              { label: 'Pre-conditioned', value: `${Math.round(cde.preCondPct)}%`,              colour: 'text-white' },
-              { label: 'Age cohort', value: `${AGE_COHORTS[cde.cohort]} ×${cde.factor.toFixed(2)}`, colour: 'text-white' },
-              { label: 'Conditioned', value: `${Math.round(cde.conditionedPct)}%`,              colour: 'text-white' },
-              { label: 'Display score', value: `${Math.round(cde.displayScore)}`,               colour: 'text-accent-teal' },
+              { label: 'Correct toe taps (Clean taps)', value: `${rawData.totalCleanTaps} / 12 → band ${cde.xb}`, colour: 'text-emerald-400' },
+              { label: 'Balance slips detected (Comp hits)',  value: `${rawData.totalCompHits} → band ${cde.yb}`,       colour: 'text-red-400' },
+              { label: 'Score before age adjustment (Pre-conditioned)', value: `${Math.round(cde.preCondPct)}%`,              colour: 'text-white' },
+              { label: 'Your age group (Age cohort)', value: `${AGE_COHORTS[cde.cohort]} ×${cde.factor.toFixed(2)}`, colour: 'text-white' },
+              { label: 'Score after age adjustment (Conditioned)', value: `${Math.round(cde.conditionedPct)}%`,              colour: 'text-white' },
+              { label: 'Your final score (Display score)', value: `${Math.round(cde.displayScore)}`,               colour: 'text-accent-teal' },
             ] as const).map(({ label, value, colour }) => (
               <div key={label} className="flex justify-between">
                 <span className="text-slate-500">{label}</span>

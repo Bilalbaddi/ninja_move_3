@@ -135,16 +135,16 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
 
         {/* ── Scoring pipeline ── */}
         <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-2">
-          <p className="text-[11px] font-semibold text-slate-400">Scoring Pipeline</p>
+          <p className="text-[11px] font-semibold text-slate-400">How Your Score Was Calculated (Scoring Pipeline)</p>
           <div className="space-y-1.5 text-[12px]">
             {([
-              { label: 'PAA avg (shoulder reach)', value: `${scores.paaAvg}°  → Band ${scores.yBand}`, colour: 'text-emerald-400' },
-              { label: 'Symmetry Index (L/R)',     value: `${scores.symmetryIndex}% → Band ${scores.xBand}`, colour: 'text-yellow-400' },
-              { label: 'ROM matrix (60/40)',        value: `${scores.preConditioned}`,                colour: 'text-white' },
-              { label: 'Balance Stability Factor', value: `× ${scores.balanceStabilityFactor} (${scores.totalBreaches} drops)`, colour: 'text-[#00E5CC]' },
-              { label: 'Age band',                 value: scores.ageBand,                              colour: 'text-white' },
-              { label: 'Age-norm factor',          value: `× ${scores.ageNormFactor?.toFixed(2)}`,     colour: 'text-[#00E5CC]' },
-              { label: 'Conditioned score',        value: `${scores.conditioned}`,                     colour: 'text-white' },
+              { label: 'Average shoulder reach angle (PAA avg)', value: `${scores.paaAvg}°  → Band ${scores.yBand}`, colour: 'text-emerald-400' },
+              { label: 'Left vs right evenness (Symmetry Index)',     value: `${scores.symmetryIndex}% → Band ${scores.xBand}`, colour: 'text-yellow-400' },
+              { label: 'Combined flexibility score (ROM matrix, 60/40)',        value: `${scores.preConditioned}`,                colour: 'text-white' },
+              { label: 'Steadiness while balancing (Balance Stability Factor)', value: `× ${scores.balanceStabilityFactor} (${scores.totalBreaches} drops)`, colour: 'text-[#00E5CC]' },
+              { label: 'Your age group (Age band)',                 value: scores.ageBand,                              colour: 'text-white' },
+              { label: 'Adjustment made for your age (Age-norm factor)',          value: `× ${scores.ageNormFactor?.toFixed(2)}`,     colour: 'text-[#00E5CC]' },
+              { label: 'Score after age adjustment (Conditioned score)',        value: `${scores.conditioned}`,                     colour: 'text-white' },
               { label: 'Mobility Age',             value: `${scores.musculage}`,                      colour: heroColor },
             ] as const).map(({ label, value, colour }) => (
               <div key={label} className="flex justify-between">

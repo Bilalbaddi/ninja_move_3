@@ -190,16 +190,16 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
 
         {/* ── Scoring pipeline ── */}
         <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-2">
-          <p className="text-[11px] font-semibold text-slate-400">Scoring Pipeline</p>
+          <p className="text-[11px] font-semibold text-slate-400">How Your Score Was Calculated (Scoring Pipeline)</p>
           <div className="space-y-1.5 text-[12px]">
             {[
-              { label: 'Green busts',                value: `${rawData.greenBusts ?? 0}/9 → Green band: ${scores.xb}`,    colour: 'text-emerald-400' },
-              { label: 'Form faults',                value: `${rawData.redBusts ?? 0} → Red band: ${scores.yb}`,          colour: 'text-red-400' },
-              { label: 'Pre-conditioned (70/30)',     value: `${scores.preCondPct.toFixed(1)}%`,                            colour: 'text-white' },
-              { label: 'Age cohort',                 value: AGE_COHORTS[scores.cohort],                                    colour: 'text-white' },
-              { label: 'Age-norm factor',            value: `× ${scores.factor}`,                                          colour: 'text-[#00E5CC]' },
-              { label: `Conditioned${cappedNote}`,   value: `${scores.conditionedPct.toFixed(1)}%`,                        colour: 'text-white' },
-              { label: 'Display score',              value: `${Math.round(scores.displayScore)}/100`,                      colour: 'text-white' },
+              { label: 'Green targets hit (Green busts)',                value: `${rawData.greenBusts ?? 0}/9 → Green band: ${scores.xb}`,    colour: 'text-emerald-400' },
+              { label: 'Form mistakes (Form faults)',                value: `${rawData.redBusts ?? 0} → Red band: ${scores.yb}`,          colour: 'text-red-400' },
+              { label: 'Score before age adjustment (Pre-conditioned, 70/30)',     value: `${scores.preCondPct.toFixed(1)}%`,                            colour: 'text-white' },
+              { label: 'Your age group (Age cohort)',                 value: AGE_COHORTS[scores.cohort],                                    colour: 'text-white' },
+              { label: 'Adjustment made for your age (Age-norm factor)',            value: `× ${scores.factor}`,                                          colour: 'text-[#00E5CC]' },
+              { label: `Score after age adjustment (Conditioned)${cappedNote}`,   value: `${scores.conditionedPct.toFixed(1)}%`,                        colour: 'text-white' },
+              { label: 'Your final score (Display score)',              value: `${Math.round(scores.displayScore)}/100`,                      colour: 'text-white' },
               { label: 'Mobility Age',               value: `${scores.musculage} yrs`,                                    colour: heroColor },
             ].map(({ label, value, colour }) => (
               <div key={label} className="flex justify-between">

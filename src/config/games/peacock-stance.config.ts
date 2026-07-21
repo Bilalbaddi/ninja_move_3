@@ -12,6 +12,26 @@ export const peacockStanceConfig: GameConfig = {
   description:
     'Single-leg balance — lift one leg and hit green arm targets while keeping standing posture.',
 
+  basicInfo: {
+    tagline:
+      'Balance on one leg, spread both arms wide to hit the green side balls, then raise your wrists to tap the overhead target. Walk away with a single-leg balance score plus your balance Muscle Age.',
+    outcome: 'Balance score + Muscle Age',
+    heroImage: '/games/peacock-stance/step-1.png',
+    highlights: [
+      'Standing, full body in frame',
+      'Keep the lifted leg raised throughout',
+      'Standing knee and trunk stay straight',
+    ],
+    durationLabel: '75 seconds',
+    posture: 'standing',
+  },
+
+  swipeSlides: [
+    { image: '/games/peacock-stance/step-1.png', caption: 'Balance on ONE leg', stepTag: 'Step 1' },
+    { image: '/games/peacock-stance/step-2.png', caption: 'Spread both arms WIDE', stepTag: 'Step 2' },
+    { image: '/games/peacock-stance/step-3.png', caption: 'Raise both wrists OVERHEAD', stepTag: 'Step 3' },
+  ],
+
   detailedInstructions: {
     title: 'Peacock Stance — Lateral Arm Balance',
     subtitle: 'Stand on one leg, lift the other, and reach both arms to hit the green balls.',
@@ -23,14 +43,19 @@ export const peacockStanceConfig: GameConfig = {
       'Keep your standing knee and trunk straight — avoid collapsing.',
     ],
     safetyNotice: 'Stop immediately if you feel dizzy, off-balance, or have ankle/knee pain.',
+    imageSteps: [
+      { image: '/games/peacock-stance/step-1.png', caption: 'Balance on ONE leg', stepTag: 'Step 1' },
+      { image: '/games/peacock-stance/step-2.png', caption: 'Spread both arms WIDE', stepTag: 'Step 2' },
+      { image: '/games/peacock-stance/step-3.png', caption: 'Raise both wrists OVERHEAD', stepTag: 'Step 3' },
+    ],
   },
 
   instructions: [
-    { image: '', text: 'Stand 2 metres from the camera so head, shoulders, and feet are all visible.' },
-    { image: '', text: 'Lift one leg and hold it off the floor.' },
-    { image: '', text: 'Spread both arms wide at shoulder height to hit the two green side balls.' },
-    { image: '', text: 'Once both side balls are hit, raise both wrists to tap the purple head target.' },
-    { image: '', text: 'Keep your standing leg straight and trunk upright — no crouching.' },
+    { image: '/games/peacock-stance/step-1.png', text: 'Stand 2 metres from the camera so head, shoulders, and feet are all visible.' },
+    { image: '/games/peacock-stance/step-1.png', text: 'Lift one leg and hold it off the floor.' },
+    { image: '/games/peacock-stance/step-2.png', text: 'Spread both arms wide at shoulder height to hit the two green side balls.' },
+    { image: '/games/peacock-stance/step-3.png', text: 'Once both side balls are hit, raise both wrists to tap the purple head target.' },
+    { image: '/games/peacock-stance/step-1.png', text: 'Keep your standing leg straight and trunk upright — no crouching.' },
   ],
 
   calibration: {
