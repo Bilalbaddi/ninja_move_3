@@ -78,6 +78,28 @@ export function playCountdownTick(): void {
   playTone(900, 70, 'sine', 0.2);
 }
 
+export function playSangamSwell(): void {
+  try {
+    const ctx = getCtx();
+    const osc = ctx.createOscillator();
+    const g   = ctx.createGain();
+    const durationMs = 1200;
+    osc.type  = 'sine';
+    osc.frequency.setValueAtTime(55, ctx.currentTime);
+    osc.frequency.linearRampToValueAtTime(110, ctx.currentTime + durationMs / 1000);
+    const endTime = ctx.currentTime + durationMs / 1000;
+    g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + durationMs / 2000);
+    g.gain.exponentialRampToValueAtTime(0.001, endTime);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(ctx.currentTime);
+    osc.stop(endTime);
+  } catch (e) {
+    console.warn('[FishTap][AUDIO] sangam swell failed:', (e as Error).message);
+  }
+}
+
 // ── Speech ────────────────────────────────────────────────────
 let speechQueue: string[]             = [];
 let isSpeaking                        = false;

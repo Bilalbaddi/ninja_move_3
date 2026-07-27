@@ -135,13 +135,14 @@ export function drawFish(
   cy: number,
   radius: number,
   alpha = 1,
-  isMiss = false,
+  body = '#00E5CC',
+  tail = '#00B3A0',
 ): void {
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
 
-  const bodyColor = isMiss ? '#FF4D6A' : '#00E5CC';
-  const tailColor = isMiss ? '#cc3355' : '#00B3A0';
+  const bodyColor = body;
+  const tailColor = tail;
 
   const bw = radius * 1.5;
   const bh = radius * 0.9;
@@ -172,6 +173,100 @@ export function drawFish(
   ctx.ellipse(cx - bw * 0.1, cy - bh * 0.4, bw * 0.35, bh * 0.25, -0.3, 0, Math.PI * 2);
   ctx.fill();
 
+  ctx.restore();
+}
+
+export function drawBlackFish(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  alpha = 1,
+): void {
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+
+  const bodyColor = '#12161C';
+  const tailColor = '#05070A';
+  const rimColor  = '#3A4450';
+
+  const bw = radius * 1.5;
+  const bh = radius * 0.9;
+
+  ctx.fillStyle = bodyColor;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, bw, bh, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = rimColor;
+  ctx.lineWidth   = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#0A0E17';
+  const eyeX = cx - bw * 0.5;
+  const eyeY = cy - bh * 0.2;
+  ctx.beginPath();
+  ctx.arc(eyeX, eyeY, radius * 0.12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = rimColor;
+  ctx.lineWidth   = 1;
+  ctx.stroke();
+
+  const tailTipX = cx + bw * 1.0;
+  ctx.fillStyle  = tailColor;
+  ctx.beginPath();
+  ctx.moveTo(cx + bw * 0.7, cy - bh * 0.7);
+  ctx.lineTo(tailTipX, cy);
+  ctx.lineTo(cx + bw * 0.7, cy + bh * 0.7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = rimColor;
+  ctx.lineWidth   = 1.5;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+export function drawPearl(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  alpha = 1,
+): void {
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+
+  const grd = ctx.createRadialGradient(
+    cx - radius * 0.3, cy - radius * 0.3, radius * 0.1,
+    cx, cy, radius,
+  );
+  grd.addColorStop(0, '#FFFFFF');
+  grd.addColorStop(0.55, '#CFE9FF');
+  grd.addColorStop(1, '#8FB6D9');
+
+  ctx.fillStyle = grd;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.beginPath();
+  ctx.ellipse(cx - radius * 0.35, cy - radius * 0.35, radius * 0.22, radius * 0.14, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+export function drawSangamTint(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  alpha: number,
+): void {
+  if (alpha <= 0) return;
+  ctx.save();
+  ctx.fillStyle = `rgba(107,79,42,${Math.max(0, Math.min(0.28, alpha))})`;
+  ctx.fillRect(0, 0, w, h);
   ctx.restore();
 }
 

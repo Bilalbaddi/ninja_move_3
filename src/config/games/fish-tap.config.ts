@@ -2,7 +2,7 @@ import type { GameConfig } from './types';
 
 export const fishTapConfig: GameConfig = {
   id: 'fish-tap',
-  name: 'Fish Tap · Level 3 (Speed)',
+  name: 'Pearl Spot Hunt · Level 3',
   category: 'reflex',
   difficulty: 3,
   durationSeconds: 30,
@@ -10,17 +10,17 @@ export const fishTapConfig: GameConfig = {
   isVisible: true,
   sortOrder: 1,
   description:
-    'Tap swimming fish with your hands as they pass — constant fast speed for 30 seconds (Level 3) tests your reflex speed.',
+    'Fish dart in from all four sides in six colours — tap them with your hands, catch double-value grey fish, and collect pearls. Between 15s and 25s, three black fish appear that must be popped with your head, not your hands.',
 
   basicInfo: {
     tagline:
-      'Fish swim across the screen — reach out and tap every one before it escapes. A constant fast pace for 30 seconds. Walk away with an upper-limb reflex score plus your reflex Muscle Age.',
+      'Fish swim in from every side of the screen in six colours — reach out and tap each one before it escapes. Large grey fish are worth double. Five fish of one colour, or three large fish, releases a pearl. Midway through, three black fish appear — pop those with your head, not your hands. Walk away with an upper-limb reflex score plus your reflex Muscle Age.',
     outcome: 'Reflex score + Muscle Age',
     heroImage: '/games/fish-tap/step-1.png',
     highlights: [
-      'Upper body and both hands in frame',
-      'Tap with either hand — reach wide',
-      'Constant FAST pace',
+      'Upper body, both hands, and head in frame',
+      'Fish enter from all four sides',
+      'Three black fish (15s–25s): pop with your head only',
     ],
     durationLabel: '30 seconds',
     posture: 'any',
@@ -33,16 +33,17 @@ export const fishTapConfig: GameConfig = {
   ],
 
   detailedInstructions: {
-    title: 'Fish Tap · Level 3 (Speed) — Reflex Assessment',
-    subtitle: 'Tap the fish with your hands as they swim across the screen. Constant fast speed for 30 seconds (Level 3).',
+    title: 'Pearl Spot Hunt · Level 3 — Reflex Assessment',
+    subtitle: 'Tap fish entering from all four sides with your hands. Between 15s and 25s, pop three black fish with your head instead.',
     quickSteps: [
-      'Stand about 1.5 metres from the camera so your upper body and both arms are visible.',
+      'Stand about 1.5 metres from the camera so your upper body, both arms, and your head are visible.',
       'Hold both arms out slightly so your hands are in frame.',
-      'When the fish appear, tap them with your hands or fingers before they swim off-screen.',
-      'Fish swim at a constant fast speed for the full 30 seconds.',
+      'Fish enter from any of the four edges of the screen in six colours — tap each one with your hands before it swims off-screen.',
+      'Large grey fish are worth double points. Tapping 5 fish of one colour, or 3 large fish, releases a pearl — tap the pearl to collect it.',
+      'Between 15 and 25 seconds, three black fish appear — pop these with your head, not your hands, for a big pearl bonus.',
       'Each tap earns points — more points for catching fish later in the round.',
     ],
-    safetyNotice: 'Stop if you feel discomfort. This assessment requires rapid arm movements.',
+    safetyNotice: 'Stop if you feel discomfort. This assessment requires rapid arm movements. The head-pop sequence (15–25s) requires a controlled head movement — skip it if you have neck pain or a neck condition.',
     imageSteps: [
       { image: '/games/fish-tap/step-1.png', caption: 'Sit tall and get ready', stepTag: 'Step 1' },
       { image: '/games/fish-tap/step-2.png', caption: 'Reach out and TAP each fish', stepTag: 'Step 2' },
