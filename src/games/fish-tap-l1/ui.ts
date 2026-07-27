@@ -134,14 +134,15 @@ export function drawFish(
   cx: number,
   cy: number,
   radius: number,
-  alpha = 1,
-  isMiss = false,
+  alpha: number,
+  body: string,
+  tail: string,
 ): void {
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
 
-  const bodyColor = isMiss ? '#FF4D6A' : '#00E5CC';
-  const tailColor = isMiss ? '#cc3355' : '#00B3A0';
+  const bodyColor = body;
+  const tailColor = tail;
 
   const bw = radius * 1.5;
   const bh = radius * 0.9;
@@ -170,6 +171,37 @@ export function drawFish(
   ctx.fillStyle = 'rgba(255,255,255,0.2)';
   ctx.beginPath();
   ctx.ellipse(cx - bw * 0.1, cy - bh * 0.4, bw * 0.35, bh * 0.25, -0.3, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+export function drawPearl(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  alpha = 1,
+): void {
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+
+  const grd = ctx.createRadialGradient(
+    cx - radius * 0.3, cy - radius * 0.3, radius * 0.1,
+    cx, cy, radius,
+  );
+  grd.addColorStop(0, '#FFFFFF');
+  grd.addColorStop(0.55, '#CFE9FF');
+  grd.addColorStop(1, '#8FB6D9');
+
+  ctx.fillStyle = grd;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.beginPath();
+  ctx.ellipse(cx - radius * 0.35, cy - radius * 0.35, radius * 0.22, radius * 0.14, -0.5, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();

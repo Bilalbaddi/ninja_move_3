@@ -9,6 +9,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { Vault } from 'lucide-react';
 import { createCalibrationEngine, type CalibrationEngine } from '@/games/fish-tap-l1/calibration';
 import { createActivityEngine, type ActivityEngine } from '@/games/fish-tap-l1/activity';
 import { cancelAllSpeech } from '@/games/fish-tap-l1/audio';
@@ -26,7 +27,7 @@ export interface GameLayerProps {
   onComplete: (result: GameResult) => void;
 }
 
-const GAME_NAME = 'Fish Tap · Level 1';
+const GAME_NAME = 'Pearl Spot Hunt · Level 1';
 
 export function GameLayer({ onComplete }: GameLayerProps) {
   const videoRef  = useRef<HTMLVideoElement>(null);
@@ -43,7 +44,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     timerText:   '',
     showTimeout: false,
   });
-  const [hud, setHud] = useState<HUDState>({ totalPoints: 0, remaining: 30, gameWindow: 1, hits: 0 });
+  const [hud, setHud] = useState<HUDState>({ totalPoints: 0, remaining: 30, gameWindow: 1, hits: 0, pearls: 0 });
   const [poseLost, setPoseLost] = useState(false);
 
   useEffect(() => {
@@ -274,6 +275,13 @@ export function GameLayer({ onComplete }: GameLayerProps) {
           <div className="absolute top-3 right-4 text-right pointer-events-none">
             <p className="text-[9px] text-slate-400 uppercase tracking-wider">SCORE</p>
             <p className="text-white font-bold text-[17px] tabular-nums">{Math.round(hud.totalPoints)}</p>
+          </div>
+          {/* Kosha (pearls) */}
+          <div className="absolute top-14 right-4 pointer-events-none">
+            <div className="flex items-center gap-2 bg-black/50 backdrop-blur-sm rounded-lg px-2.5 py-1.5">
+              <Vault size={14} className="text-[#D9A800]" />
+              <span className="text-[#FFD84D] font-bold text-[14px] tabular-nums">{hud.pearls}</span>
+            </div>
           </div>
           {/* Taps */}
           <div className="absolute bottom-5 left-4 pointer-events-none">

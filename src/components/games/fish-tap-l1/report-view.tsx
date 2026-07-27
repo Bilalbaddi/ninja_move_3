@@ -44,7 +44,7 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
         {/* ── Header ── */}
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#00E5CC] font-heading">
-            Fish Tap · Level 1 · NN6
+            Pearl Spot Hunt · Level 1 · Shallow Backwaters
           </p>
           <h1 className="text-[22px] font-bold font-heading mt-1">Your Results</h1>
           <p className="text-[12px] text-slate-400 mt-0.5">
@@ -107,6 +107,31 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
               <p className="text-[10px] text-slate-500 mt-0.5">{label}</p>
             </div>
           ))}
+        </div>
+
+        {/* ── Pearl bounty ── */}
+        <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-3">
+          <p className="text-[11px] font-semibold text-slate-400">Pearl Bounty</p>
+          <div className="grid grid-cols-3 gap-3 text-center">
+            <div>
+              <p className="text-[20px] font-bold text-[#FFD84D] tabular-nums">{rawData.pearlsCollected}</p>
+              <p className="text-[10px] text-slate-500 mt-0.5">Pearls Collected</p>
+            </div>
+            <div>
+              <p className="text-[20px] font-bold text-white tabular-nums">
+                {rawData.basePoints}
+                <span className="text-[12px] text-slate-500 font-normal">/{rawData.baseCeiling}</span>
+              </p>
+              <p className="text-[10px] text-slate-500 mt-0.5">Base Points</p>
+            </div>
+            <div>
+              <p className="text-[20px] font-bold text-[#00E5CC] tabular-nums">
+                {rawData.bonusPoints}
+                <span className="text-[12px] text-slate-500 font-normal">/{rawData.bonusCeiling}</span>
+              </p>
+              <p className="text-[10px] text-slate-500 mt-0.5">Bonus Points</p>
+            </div>
+          </div>
         </div>
 
         {/* ── Scoring pipeline ── */}

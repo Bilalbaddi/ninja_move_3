@@ -10,8 +10,8 @@
 //   W2 (10-20s): 2 fish/s  · 1.5 pt/tap · max 20
 //   W3 (20-30s): 3 fish/s  · 2.0 pt/tap · max 30   Total max = 100
 
-import type { NormalizedLandmark, CalibrationData, RawGameData, HUDState, FrameCallback, Fish, PopEffect } from './types';
-import { drawSkeleton, drawFish, drawHandGlow } from './ui';
+import type { NormalizedLandmark, CalibrationData, RawGameData, HUDState, FrameCallback, Fish, FishColor, Pearl, PopEffect } from './types';
+import { drawSkeleton, drawFish, drawPearl, drawHandGlow } from './ui';
 import { playFishPop, playWindowChime, playCompleteChime, playCountdownTick, speak, cancelAllSpeech } from './audio';
 
 const GAME_DURATION     = 30000;
@@ -22,16 +22,41 @@ const SPAWN_TAIL_BUFFER = 2500;
 void SPAWN_TAIL_BUFFER; // used in original for comment reference only
 
 const WINDOW_SCHEDULE: Record<number, { spawnInterval: number; pointsPerTap: number; maxFish: number }> = {
-  1: { spawnInterval: 750,  pointsPerTap: 1.0, maxFish: 10 },
-  2: { spawnInterval: 375,  pointsPerTap: 1.5, maxFish: 20 },
-  3: { spawnInterval: 250,  pointsPerTap: 2.0, maxFish: 30 },
+  1: { spawnInterval: 1000,     pointsPerTap: 1.0, maxFish: 10 },
+  2: { spawnInterval: 500,      pointsPerTap: 1.5, maxFish: 20 },
+  3: { spawnInterval: 1000 / 3, pointsPerTap: 2.0, maxFish: 30 },
 };
 
 const FISH_RADIUS    = 36;
-const CROSS_SECONDS: Record<number, number> = { 1: 2.2, 2: 2.2, 3: 2.2 };
+const CROSS_SECONDS: Record<number, number> = { 1: 6, 2: 4, 3: 2 };
 const MAX_FRAME_DT   = 0.25;
 const TAP_RADIUS     = 50;
 const POSE_LOST_MS   = 3000;
+
+const L1_COLORS: FishColor[] = ['yellow', 'green', 'orange'];
+const FISH_COLOR_HEX: Record<FishColor, { body: string; tail: string }> = {
+  yellow: { body: '#FFD84D', tail: '#D9A800' },
+  green:  { body: '#4DE38A', tail: '#22A85E' },
+  orange: { body: '#FF9A3D', tail: '#D96A11' },
+};
+
+const BASE_POINTS_PER_FISH = 2;
+const PEARL_POINTS         = 5;
+const PEARL_TRIGGER_COLOR  = 5;
+const PEARL_RADIUS         = 26;
+const PEARL_LIFE_MS        = 3000;
+
+function _buildColorPool(): FishColor[] {
+  const pool: FishColor[] = [];
+  for (const color of L1_COLORS) {
+    for (let i = 0; i < 20; i++) pool.push(color);
+  }
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool;
+}
 
 export interface ActivityCallbacks {
   startDetectionLoop: (cb: FrameCallback) => void;
@@ -70,6 +95,17 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   let lastFishUpdate  = 0;
   let spawnedW1 = 0, spawnedW2 = 0, spawnedW3 = 0;
 
+  let colorPool: FishColor[] = [];
+  let colorSpawnIndex = 0;
+  let colorTapCount: Record<FishColor, number> = { yellow: 0, green: 0, orange: 0 };
+
+  let activePearls: Pearl[] = [];
+  let nextPearlId     = 0;
+  let basePoints      = 0;
+  let bonusPoints     = 0;
+  let pearlsCollected = 0;
+  let pearlsSpawned   = 0;
+
   let isPoseLost        = false;
   let lastPoseTime      = 0;
   let lastCountdownTick = -1;
@@ -83,17 +119,55 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     const cx  = w + FISH_RADIUS;
     const cy  = h * 0.18 + Math.random() * h * 0.64;
     const spd = (w + FISH_RADIUS) / CROSS_SECONDS[gameWindow];
+    const color = colorPool[colorSpawnIndex % colorPool.length];
+    colorSpawnIndex++;
 
     activeFish.push({
       id: nextFishId++, cx, cy,
       radius: FISH_RADIUS,
       tapped: false, alpha: 1, fadeStart: 0,
       window: gameWindow, speed: spd,
+      color,
     });
 
     if (gameWindow === 1) spawnedW1++;
     else if (gameWindow === 2) spawnedW2++;
     else spawnedW3++;
+  }
+
+  const EDGES = ['top', 'right', 'bottom', 'left'] as const;
+
+  function _edgePoint(edge: typeof EDGES[number], w: number, h: number): { x: number; y: number } {
+    const margin = PEARL_RADIUS + 10;
+    switch (edge) {
+      case 'top':    return { x: Math.random() * w, y: -margin };
+      case 'bottom': return { x: Math.random() * w, y: h + margin };
+      case 'left':   return { x: -margin, y: Math.random() * h };
+      case 'right':  return { x: w + margin, y: Math.random() * h };
+    }
+  }
+
+  function _spawnPearl(now: number, w: number, h: number): void {
+    const entryIdx = Math.floor(Math.random() * EDGES.length);
+    let exitIdx = Math.floor(Math.random() * (EDGES.length - 1));
+    if (exitIdx >= entryIdx) exitIdx++;
+
+    const p0 = _edgePoint(EDGES[entryIdx], w, h);
+    const p1 = _edgePoint(EDGES[exitIdx], w, h);
+    const ctrlX = w * 0.15 + Math.random() * w * 0.7;
+    const ctrlY = h * 0.15 + Math.random() * h * 0.7;
+
+    activePearls.push({
+      id: nextPearlId++,
+      x0: p0.x, y0: p0.y,
+      cxCtrl: ctrlX, cyCtrl: ctrlY,
+      x1: p1.x, y1: p1.y,
+      spawnTime: now,
+      radius: PEARL_RADIUS,
+      tapped: false, alpha: 1, fadeStart: 0,
+      cx: p0.x, cy: p0.y,
+    });
+    pearlsSpawned++;
   }
 
   function _spawnFish(now: number, w: number, h: number): void {
@@ -124,7 +198,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     return pts;
   }
 
-  function _updateFish(now: number, handPoints: Array<{ x: number; y: number; active: boolean }>): void {
+  function _updateFish(now: number, handPoints: Array<{ x: number; y: number; active: boolean }>, w: number, h: number): void {
     let dt = (now - lastFishUpdate) / 1000;
     lastFishUpdate = now;
     if (dt > MAX_FRAME_DT) dt = MAX_FRAME_DT;
@@ -163,6 +237,13 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
           const pts = WINDOW_SCHEDULE[fish.window].pointsPerTap;
           _registerTap(fish.window, pts);
+          basePoints += BASE_POINTS_PER_FISH;
+
+          colorTapCount[fish.color]++;
+          if (colorTapCount[fish.color] % PEARL_TRIGGER_COLOR === 0) {
+            _spawnPearl(now, w, h);
+          }
+
           popEffects.push({ cx: fish.cx, cy: fish.cy, radius: fish.radius, startTime: now });
           playFishPop();
           break;
@@ -173,6 +254,49 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     if (toRemove.length > 0) {
       const rm = new Set(toRemove);
       activeFish = activeFish.filter(f => !rm.has(f.id));
+    }
+  }
+
+  function _updatePearls(now: number, handPoints: Array<{ x: number; y: number; active: boolean }>): void {
+    const toRemove: number[] = [];
+
+    for (const pearl of activePearls) {
+      if (pearl.tapped) {
+        const age  = now - pearl.fadeStart;
+        pearl.alpha = Math.max(0, 1 - age / 350);
+        if (pearl.alpha <= 0) toRemove.push(pearl.id);
+        continue;
+      }
+
+      const t = (now - pearl.spawnTime) / PEARL_LIFE_MS;
+      if (t >= 1) { toRemove.push(pearl.id); continue; }
+
+      const mt = 1 - t;
+      pearl.cx = mt * mt * pearl.x0 + 2 * mt * t * pearl.cxCtrl + t * t * pearl.x1;
+      pearl.cy = mt * mt * pearl.y0 + 2 * mt * t * pearl.cyCtrl + t * t * pearl.y1;
+
+      for (const pt of handPoints) {
+        const dx   = pt.x - pearl.cx;
+        const dy   = pt.y - pearl.cy;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        if (dist < pearl.radius + TAP_RADIUS) {
+          pearl.tapped    = true;
+          pearl.fadeStart = now;
+          pt.active       = true;
+
+          pearlsCollected++;
+          bonusPoints += PEARL_POINTS;
+          popEffects.push({ cx: pearl.cx, cy: pearl.cy, radius: pearl.radius, startTime: now });
+          playFishPop();
+          break;
+        }
+      }
+    }
+
+    if (toRemove.length > 0) {
+      const rm = new Set(toRemove);
+      activePearls = activePearls.filter(p => !rm.has(p.id));
     }
   }
 
@@ -230,6 +354,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       }
     }
     activeFish = [];
+    activePearls = [];
 
     const rawData: RawGameData = {
       testId: 'NN6',
@@ -243,6 +368,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       totalPoints: guardNaN(Math.round(totalPoints * 10) / 10, 0),
       hits, misses, missW1, missW2, missW3,
       elapsed: Math.round(elapsed),
+      basePoints, bonusPoints, pearlsCollected, pearlsSpawned,
+      baseCeiling: 120, bonusCeiling: 60,
     };
 
     speak('Well done! Your results are ready.');
@@ -293,12 +420,19 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     if (!isPoseLost) _spawnFish(now, w, h);
 
     const handPoints = _getHandPoints(landmarks, w, h);
-    _updateFish(now, handPoints);
+    _updateFish(now, handPoints, w, h);
+    _updatePearls(now, handPoints);
 
     ctx.clearRect(0, 0, w, h);
     if (landmarks) drawSkeleton(landmarks, ctx, w, h);
     for (const fish of activeFish) {
-      if (fish.alpha > 0) drawFish(ctx, fish.cx, fish.cy, fish.radius, fish.alpha);
+      if (fish.alpha > 0) {
+        const hex = FISH_COLOR_HEX[fish.color];
+        drawFish(ctx, fish.cx, fish.cy, fish.radius, fish.alpha, hex.body, hex.tail);
+      }
+    }
+    for (const pearl of activePearls) {
+      if (pearl.alpha > 0) drawPearl(ctx, pearl.cx, pearl.cy, pearl.radius, pearl.alpha);
     }
     _drawPopEffects(ctx, now);
     for (const pt of handPoints) drawHandGlow(ctx, pt.x, pt.y, pt.active);
@@ -308,6 +442,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       remaining:   remaining / 1000,
       gameWindow,
       hits,
+      pearls: pearlsCollected,
     });
   }
 
@@ -328,6 +463,13 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       spawnedW1 = spawnedW2 = spawnedW3 = 0;
       isPoseLost = false; lastPoseTime = performance.now();
       lastCountdownTick = -1; lastWindowAlerted = 0;
+
+      colorPool = _buildColorPool();
+      colorSpawnIndex = 0;
+      colorTapCount = { yellow: 0, green: 0, orange: 0 };
+      activePearls = [];
+      nextPearlId = 0;
+      basePoints = 0; bonusPoints = 0; pearlsCollected = 0; pearlsSpawned = 0;
 
       speak('Go! Tap the fish with your hands!', 'high');
       callbacks.startDetectionLoop(_onFrame);

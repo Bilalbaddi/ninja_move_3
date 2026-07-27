@@ -2,7 +2,7 @@ import type { GameConfig } from './types';
 
 export const fishTapL1Config: GameConfig = {
   id: 'fish-tap-l1',
-  name: 'Fish Tap · Level 1',
+  name: 'Pearl Spot Hunt · Level 1',
   category: 'reflex',
   difficulty: 1,
   durationSeconds: 30,
@@ -10,11 +10,11 @@ export const fishTapL1Config: GameConfig = {
   isVisible: true,
   sortOrder: 0.33,
   description:
-    'Tap swimming fish with your hands — constant slow speed for 30 seconds — Level 1.',
+    'Tap yellow, green and orange fish with your hands — feed five of one colour to release a pearl, then tap the pearl before it drifts away. 30 seconds, Level 1.',
 
   basicInfo: {
     tagline:
-      'Fish swim across the screen — reach out and tap every one before it escapes. A constant slow pace makes this the gentlest level. Walk away with an upper-limb reflex score plus your reflex Muscle Age.',
+      'Fish in three colours swim across the screen at a gentle, constant pace — tap every one before it escapes. Feed five of the same colour and a pearl floats in for you to catch. Walk away with an upper-limb reflex score plus your reflex Muscle Age.',
     outcome: 'Reflex score + Muscle Age',
     heroImage: '/games/fish-tap-l1/step-1.png',
     highlights: [
@@ -33,12 +33,13 @@ export const fishTapL1Config: GameConfig = {
   ],
 
   detailedInstructions: {
-    title: 'Fish Tap · Level 1 — Reflex Assessment',
+    title: 'Pearl Spot Hunt · Level 1 — Reflex Assessment',
     subtitle: 'Tap the fish with your hands as they swim across the screen at a constant slow speed.',
     quickSteps: [
       'Stand about 1.5 metres from the camera so your upper body and both arms are visible.',
       'Hold both arms out slightly so your hands are in frame.',
       'When the fish appear, tap them with your hands or fingers before they swim off-screen.',
+      'Tap five fish of the same colour (yellow, green or orange) and a pearl floats in — catch it before it drifts away.',
       'Fish swim at a constant slow speed for the full 30 seconds.',
       'Each tap earns points based on when it appeared in the 30-second run.',
     ],
