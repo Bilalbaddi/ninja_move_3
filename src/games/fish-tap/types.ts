@@ -21,6 +21,9 @@ export interface CheckItem {
   pass: boolean;
 }
 
+export type FishColor = 'yellow' | 'green' | 'purple' | 'pink' | 'red' | 'orange';
+export type Edge = 'top' | 'right' | 'bottom' | 'left';
+
 export interface Fish {
   id: number;
   cx: number;
@@ -30,7 +33,50 @@ export interface Fish {
   alpha: number;
   fadeStart: number;
   window: number;
-  speed: number;
+  vx: number;
+  vy: number;
+  color: FishColor;
+}
+
+export interface LargeFish {
+  id: number;
+  cx: number;
+  cy: number;
+  radius: number;
+  tapped: boolean;
+  alpha: number;
+  fadeStart: number;
+  vx: number;
+  vy: number;
+}
+
+export interface BlackFish {
+  id: number;
+  cx: number;
+  cy: number;
+  radius: number;
+  popped: boolean;
+  alpha: number;
+  fadeStart: number;
+  vx: number;
+  vy: number;
+}
+
+export interface Pearl {
+  id: number;
+  x0: number;
+  y0: number;
+  cxCtrl: number;
+  cyCtrl: number;
+  x1: number;
+  y1: number;
+  spawnTime: number;
+  radius: number;
+  tapped: boolean;
+  alpha: number;
+  fadeStart: number;
+  cx: number;
+  cy: number;
 }
 
 export interface PopEffect {
@@ -45,6 +91,8 @@ export interface HUDState {
   remaining: number;
   gameWindow: number;
   hits: number;
+  pearls: number;
+  sangamActive: boolean;
 }
 
 export interface RawGameData {
@@ -67,6 +115,17 @@ export interface RawGameData {
   missW2: number;
   missW3: number;
   elapsed: number;
+  basePoints: number;
+  bonusPoints: number;
+  pearlsCollected: number;
+  pearlsSpawned: number;
+  largeFishSpawned: number;
+  largeFishTapped: number;
+  largeFishMissed: number;
+  blackFishSpawned: number;
+  headPops: number;
+  baseCeiling: number;
+  bonusCeiling: number;
 }
 
 export interface CalibrationUIState {

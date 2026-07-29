@@ -44,7 +44,7 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
         {/* ── Header ── */}
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#00E5CC] font-heading">
-            Fish Tap · Level 2 · NN6
+            Pearl Spot Hunt · Level 2 · The Mangrove Roots
           </p>
           <h1 className="text-[22px] font-bold font-heading mt-1">Your Results</h1>
           <p className="text-[12px] text-slate-400 mt-0.5">
@@ -107,6 +107,31 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
               <p className="text-[10px] text-slate-500 mt-0.5">{label}</p>
             </div>
           ))}
+        </div>
+
+        {/* ── Mission layer (base/bonus, additive — not part of the clinical pipeline) ── */}
+        <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-3">
+          <p className="text-[11px] font-semibold text-slate-400">Mangrove Mission</p>
+          <div className="grid grid-cols-2 gap-3 text-center">
+            <div>
+              <p className="text-[20px] font-bold text-[#C9A24B]">{rawData.pearlsCollected ?? 0}</p>
+              <p className="text-[10px] text-slate-500 mt-0.5">Pearls Collected</p>
+            </div>
+            <div>
+              <p className="text-[20px] font-bold text-slate-200">{rawData.largeFishTapped ?? 0}</p>
+              <p className="text-[10px] text-slate-500 mt-0.5">Large Fish Tapped</p>
+            </div>
+          </div>
+          <div className="pt-2 border-t border-white/10 space-y-1.5 text-[12px]">
+            <div className="flex justify-between">
+              <span className="text-slate-500">Base points</span>
+              <span className="font-medium text-white">{rawData.basePoints ?? 0} / {rawData.baseCeiling ?? 120}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Bonus points (pearls)</span>
+              <span className="font-medium text-[#C9A24B]">{rawData.bonusPoints ?? 0} / {rawData.bonusCeiling ?? 110}</span>
+            </div>
+          </div>
         </div>
 
         {/* ── Scoring pipeline ── */}

@@ -26,7 +26,7 @@ export interface GameLayerProps {
   onComplete: (result: GameResult) => void;
 }
 
-const GAME_NAME = 'Fish Tap · Level 3';
+const GAME_NAME = 'Pearl Spot Hunt · Level 3';
 
 export function GameLayer({ onComplete }: GameLayerProps) {
   const videoRef  = useRef<HTMLVideoElement>(null);
@@ -43,7 +43,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     timerText:   '',
     showTimeout: false,
   });
-  const [hud, setHud] = useState<HUDState>({ totalPoints: 0, remaining: 30, gameWindow: 1, hits: 0 });
+  const [hud, setHud] = useState<HUDState>({ totalPoints: 0, remaining: 30, gameWindow: 1, hits: 0, pearls: 0, sangamActive: false });
   const [poseLost, setPoseLost] = useState(false);
 
   useEffect(() => {
@@ -275,6 +275,13 @@ export function GameLayer({ onComplete }: GameLayerProps) {
             <p className="text-[9px] text-slate-400 uppercase tracking-wider">SCORE</p>
             <p className="text-white font-bold text-[17px] tabular-nums">{Math.round(hud.totalPoints)}</p>
           </div>
+          {/* Kosha (pearls) */}
+          <div className="absolute top-14 right-4 pointer-events-none">
+            <div className="flex items-center gap-2 bg-black/50 backdrop-blur-sm rounded-lg px-2.5 py-1.5">
+              <span className="text-[9px] text-slate-400 uppercase tracking-wider">KOSHA</span>
+              <span className="text-[#CFE9FF] font-bold text-[14px] tabular-nums">{hud.pearls}</span>
+            </div>
+          </div>
           {/* Taps */}
           <div className="absolute bottom-5 left-4 pointer-events-none">
             <div className="flex items-center gap-2 bg-black/50 backdrop-blur-sm rounded-lg px-2.5 py-1.5">
@@ -288,6 +295,12 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       {poseLost && (
         <div className="absolute bottom-20 left-1/2 -translate-x-1/2 bg-red-600/90 backdrop-blur-sm text-white text-[14px] font-bold px-4 py-2 rounded-lg shadow-lg pointer-events-none">
           Get back in frame!
+        </div>
+      )}
+
+      {showHUD && hud.sangamActive && (
+        <div className="absolute top-20 left-1/2 -translate-x-1/2 bg-[#6B4F2A]/90 backdrop-blur-sm text-white text-[13px] font-bold px-4 py-2 rounded-lg shadow-lg pointer-events-none text-center max-w-[85%]">
+          THE SANGAM — POP THE BLACK FISH WITH YOUR HEAD
         </div>
       )}
     </div>

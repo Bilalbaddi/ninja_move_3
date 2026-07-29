@@ -2,7 +2,7 @@ import type { GameConfig } from './types';
 
 export const fishTapL2Config: GameConfig = {
   id: 'fish-tap-l2',
-  name: 'Fish Tap · Level 2',
+  name: 'Pearl Spot Hunt · Level 2',
   category: 'reflex',
   difficulty: 2,
   durationSeconds: 30,
@@ -10,11 +10,11 @@ export const fishTapL2Config: GameConfig = {
   isVisible: true,
   sortOrder: 0.66,
   description:
-    'Tap swimming fish with your hands — constant medium speed for 30 seconds — Level 2.',
+    'Tap swimming fish with your hands — fish enter from both sides, large grey fish are worth double points, and collecting five of one colour or three large fish releases a bonus pearl. 30 seconds — Level 2.',
 
   basicInfo: {
     tagline:
-      'Fish swim across the screen — reach out and tap every one before it escapes. A constant medium pace. Walk away with an upper-limb reflex score plus your reflex Muscle Age.',
+      'Fish now swim in from both sides — reach out and tap every one before it slips past. Large grey fish are worth double points, and stacking taps on one colour or on large fish releases pearls. Walk away with an upper-limb reflex score plus your reflex Muscle Age.',
     outcome: 'Reflex score + Muscle Age',
     heroImage: '/games/fish-tap-l2/step-1.png',
     highlights: [
@@ -33,14 +33,15 @@ export const fishTapL2Config: GameConfig = {
   ],
 
   detailedInstructions: {
-    title: 'Fish Tap · Level 2 — Reflex Assessment',
+    title: 'Pearl Spot Hunt · Level 2 — Reflex Assessment',
     subtitle: 'Tap the fish with your hands as they swim across the screen at a constant medium speed.',
     quickSteps: [
       'Stand about 1.5 metres from the camera so your upper body and both arms are visible.',
       'Hold both arms out slightly so your hands are in frame.',
-      'When the fish appear, tap them with your hands or fingers before they swim off-screen.',
-      'Fish swim at a constant medium speed for the full 30 seconds.',
-      'Each tap earns points based on when it appeared in the 30-second run.',
+      'Small fish enter from either side — tap yellow, green, and orange fish before they swim off-screen.',
+      'Large grey fish enter once every second and are worth double points — tap them too.',
+      'Tap 5 fish of one colour, or 3 large fish, to release a bonus pearl.',
+      '30 seconds total, in three windows that speed up as you go.',
     ],
     safetyNotice: 'Stop if you feel discomfort. This assessment requires rapid arm movements.',
     imageSteps: [
