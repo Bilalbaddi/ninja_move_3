@@ -51,10 +51,13 @@ function recText(pct: number): string {
 export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: ReportViewProps) {
   const rawData = rawDataRec as unknown as RawGameData;
 
-  const scores = useMemo(
-    () => computeCDE(rawData.greenBusts, rawData.redBusts, profile.age, 0),
-    [rawData.greenBusts, rawData.redBusts, profile.age],
-  );
+  const scores = useMemo(() => {
+    // The frozen NN7 pipeline is banded against a 24-target ceiling.
+    // This level now presents 60 targets, so hits are rescaled to the
+    // calibrated scale before banding. Proportion is preserved exactly.
+    const greenBustsScaled = Math.round((rawData.greenBusts / rawData.targetsPresented) * 24);
+    return computeCDE(greenBustsScaled, rawData.redBusts, profile.age, 0);
+  }, [rawData.greenBusts, rawData.targetsPresented, rawData.redBusts, profile.age]);
 
   const ageDiff    = scores.musculage - profile.age;
   const hColor     = heroColor(ageDiff);
@@ -66,7 +69,8 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
   const leftFoot     = rawData.leftFootHits   ?? 0;
   const rightFoot    = rawData.rightFootHits  ?? 0;
   const missCount    = rawData.misses         ?? 0;
-  const trapCount    = rawData.redBusts       ?? 0;
+  const orbsCollected = rawData.orbsCollected ?? 0;
+  const bestStreak    = rawData.bestStreak    ?? 0;
 
   const fatigue  = firstHalf > 0 && secondHalf < firstHalf * 0.7 ? ' (fatigue drop detected)' : '';
   const footBal  = leftFoot === 0 && rightFoot === 0 ? '—'
@@ -82,7 +86,7 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
         {/* Header */}
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#00E5CC] font-heading">
-            Chuvadukal · Level 1 · NN7
+            Boots on Ground · Level 1 · Vatta Chuvadu
           </p>
           <h1 className="text-[22px] font-bold font-heading mt-1">Your Results</h1>
           <p className="text-[12px] text-slate-400 mt-0.5">
@@ -118,8 +122,8 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
         {/* Key metrics */}
         <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 grid grid-cols-3 gap-3 text-center">
           {([
-            { label: 'Steps Hit', value: `${rawData.greenBusts}/24`, color: 'text-emerald-400' },
-            { label: 'Trap Steps', value: String(trapCount), color: 'text-red-400' },
+            { label: 'Steps Hit', value: `${rawData.greenBusts}/${rawData.targetsPresented}`, color: 'text-emerald-400' },
+            { label: 'Titanium Orbs', value: `${orbsCollected}/12`, color: 'text-[#C9A227]' },
             { label: 'Misses', value: String(missCount), color: 'text-slate-400' },
             { label: 'Avg Reaction', value: rxDisplay, color: 'text-yellow-400' },
             { label: 'Left Foot', value: String(leftFoot), color: 'text-[#00E5CC]' },
@@ -138,9 +142,9 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
           <div className="space-y-1 text-[12px] text-slate-300 leading-relaxed">
             <div><span className="text-slate-500">Avg reaction time: </span>{rxDisplay}</div>
             <div>
-              <span className="text-slate-500">First-half hits (1–12): </span>{firstHalf}
+              <span className="text-slate-500">First-half hits (1–30): </span>{firstHalf}
               <span className="text-slate-600 mx-2">|</span>
-              <span className="text-slate-500">Second-half hits (13–24): </span>{secondHalf}{fatigue}
+              <span className="text-slate-500">Second-half hits (31–60): </span>{secondHalf}{fatigue}
             </div>
             <div>
               <span className="text-slate-500">Left-foot hits: </span>{leftFoot}
@@ -152,8 +156,24 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
             <div>
               <span className="text-slate-500">Misses: </span>{missCount}
               <span className="text-slate-600 mx-2">|</span>
-              <span className="text-slate-500">Traps stepped: </span>{trapCount}
-              <span className="text-[11px] text-slate-600"> (priced into red band — not deducted twice)</span>
+              <span className="text-slate-500">Best streak: </span>{bestStreak}
+              <span className="text-slate-600 mx-2">|</span>
+              <span className="text-slate-500">Titanium orbs collected: </span>{orbsCollected}/12
+            </div>
+          </div>
+        </div>
+
+        {/* Base / bonus score breakdown */}
+        <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-2">
+          <p className="text-[11px] font-semibold text-slate-400">Score Breakdown</p>
+          <div className="space-y-1.5 text-[12px]">
+            <div className="flex justify-between">
+              <span className="text-slate-500">Base (60 greens × 2 pts)</span>
+              <span className="font-medium text-emerald-400">{rawData.basePoints}/{rawData.baseCeiling}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Bonus (titanium orbs × 5 pts)</span>
+              <span className="font-medium" style={{ color: '#C9A227' }}>{rawData.bonusPoints}/{rawData.bonusCeiling}</span>
             </div>
           </div>
         </div>
@@ -163,8 +183,8 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
           <p className="text-[11px] font-semibold text-slate-400">How Your Score Was Calculated (Scoring Pipeline)</p>
           <div className="space-y-1.5 text-[12px]">
             {([
-              { label: 'Correct steps landed (Steps hit, X-axis)',                    value: `${rawData.greenBusts}/24 → Green band: ${scores.xb}`,   colour: 'text-emerald-400' },
-              { label: 'Steps on red traps (Trap steps, Y-axis)',                   value: `${rawData.redBusts} → Red band: ${scores.yb}`,          colour: 'text-red-400' },
+              { label: 'Correct steps landed (Steps hit, X-axis)',                    value: `${rawData.greenBusts}/${rawData.targetsPresented} → Green band: ${scores.xb}`,   colour: 'text-emerald-400' },
+              { label: 'Red-trap band (Y-axis — Level 1 has no traps, fixed)',        value: `${rawData.redBusts} → Red band: ${scores.yb} (fixed)`, colour: 'text-red-400' },
               { label: 'Score before age adjustment (Pre-conditioned: 70% green / 30% red)', value: `${scores.preCondPct.toFixed(1)}%`,                 colour: 'text-white' },
               { label: 'Your age group (Age cohort)',                       value: AGE_COHORTS[scores.cohort],                              colour: 'text-white' },
               { label: 'Adjustment made for your age (Age-norm factor)',                  value: `× ${scores.factor}`,                                    colour: 'text-[#00E5CC]' },
@@ -178,7 +198,7 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
               </div>
             ))}
             <div className="text-[11px] text-slate-600 pt-1">
-              Trap steps are priced into the red band — not deducted twice (penal = 0)
+              Level 1 has no red traps — the red band is fixed at its top value (penal = 0)
             </div>
           </div>
         </div>
@@ -191,7 +211,7 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
 
         {/* Safety disclaimer */}
         <p className="text-[11px] text-slate-600 leading-relaxed">
-          Chuvadukal · Level 1 is a wellness assessment, not a diagnostic tool. Reflex Age is a tracking metric,
+          Boots on Ground · Level 1 is a wellness assessment, not a diagnostic tool. Reflex Age is a tracking metric,
           not a medical result. Ensure a clear, non-slip floor with space to step in all directions.
           Skip if you have balance impairment, dizziness, or lower-limb injury. Consult a physician before starting.
         </p>

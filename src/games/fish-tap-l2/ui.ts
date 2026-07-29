@@ -137,9 +137,19 @@ export function drawFish(
   alpha = 1,
   body: string = TEAL,
   tail: string = '#00B3A0',
+  dir: 1 | -1 = -1,
+  phase = 0,
 ): void {
+  const clampedAlpha = Math.max(0, Math.min(1, alpha));
+
   ctx.save();
-  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.globalAlpha = clampedAlpha;
+
+  // dir -1 reproduces the original (pre-mirror-fix) geometry exactly; dir +1 mirrors about (cx, cy).
+  ctx.translate(cx, cy);
+  ctx.scale(dir === -1 ? 1 : -1, 1);
+  ctx.rotate(Math.sin(phase) * 0.06); // body roll
+  ctx.translate(-cx, -cy);
 
   const bodyColor = body;
   const tailColor = tail;
@@ -159,14 +169,35 @@ export function drawFish(
   ctx.arc(eyeX, eyeY, radius * 0.12, 0, Math.PI * 2);
   ctx.fill();
 
-  const tailTipX = cx + bw * 1.0;
-  ctx.fillStyle  = tailColor;
+  // pectoral fin — flaps about its root
+  const finRootX = cx - bw * 0.05;
+  const finRootY = cy + bh * 0.55;
+  ctx.save();
+  ctx.translate(finRootX, finRootY);
+  ctx.rotate(Math.sin(phase + 0.8) * 0.5);
+  ctx.globalAlpha = clampedAlpha * 0.85;
+  ctx.fillStyle   = tailColor;
   ctx.beginPath();
-  ctx.moveTo(cx + bw * 0.7, cy - bh * 0.7);
-  ctx.lineTo(tailTipX, cy);
-  ctx.lineTo(cx + bw * 0.7, cy + bh * 0.7);
+  ctx.moveTo(0, 0);
+  ctx.lineTo(bw * 0.28, bh * 0.35);
+  ctx.lineTo(-bw * 0.05, bh * 0.4);
   ctx.closePath();
   ctx.fill();
+  ctx.restore();
+
+  // tail — wags about its root (cx + bw * 0.7, cy); wag = 0 reproduces original triangle exactly
+  const tailRootX = cx + bw * 0.7;
+  ctx.save();
+  ctx.translate(tailRootX, cy);
+  ctx.rotate(Math.sin(phase) * 0.35);
+  ctx.fillStyle = tailColor;
+  ctx.beginPath();
+  ctx.moveTo(0, -bh * 0.7);
+  ctx.lineTo(bw * 0.3, 0);
+  ctx.lineTo(0, bh * 0.7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 
   ctx.fillStyle = 'rgba(255,255,255,0.2)';
   ctx.beginPath();
@@ -259,5 +290,56 @@ export function drawHandGlow(
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
+}
+
+export function drawDeepWater(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  now: number,
+): void {
+  ctx.save();
+
+  // depth wash — deeper, blue-green vs L1's shallower brown-green
+  const wash = ctx.createLinearGradient(0, 0, 0, h);
+  wash.addColorStop(0, 'rgba(30, 58, 62, 0.20)');
+  wash.addColorStop(1, 'rgba(14, 34, 42, 0.30)');
+  ctx.fillStyle = wash;
+  ctx.fillRect(0, 0, w, h);
+
+  // light bands — 3 steep, dim shafts (less light reaches this depth than L1)
+  const BAND_COUNT = 3;
+  const BAND_ANGLE = (6 * Math.PI) / 180;
+  for (let i = 0; i < BAND_COUNT; i++) {
+    const bx = w * ((i + 1) / (BAND_COUNT + 1));
+    const bandW = w * 0.05;
+    const band = ctx.createLinearGradient(bx, 0, bx + Math.tan(BAND_ANGLE) * h, h);
+    band.addColorStop(0, 'rgba(190, 225, 220, 0.07)');
+    band.addColorStop(1, 'rgba(190, 225, 220, 0)');
+    ctx.fillStyle = band;
+    ctx.beginPath();
+    ctx.moveTo(bx - bandW, 0);
+    ctx.lineTo(bx + bandW, 0);
+    ctx.lineTo(bx + bandW + Math.tan(BAND_ANGLE) * h, h);
+    ctx.lineTo(bx - bandW + Math.tan(BAND_ANGLE) * h, h);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // drifting motes — slow, upward, wrapping
+  const MOTE_COUNT = 20;
+  ctx.fillStyle = 'rgba(180, 210, 200, 0.10)';
+  for (let i = 0; i < MOTE_COUNT; i++) {
+    const seedX  = (i * 137.5) % 100 / 100;
+    const speed  = 12 + (i % 5) * 4;
+    const y = h - ((now / 1000) * speed + i * 53) % (h + 20);
+    const x = seedX * w + Math.sin(now / 1000 * 0.3 + i) * (w * 0.02);
+    const r = 1 + (i % 2);
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   ctx.restore();
 }

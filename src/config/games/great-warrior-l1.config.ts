@@ -2,27 +2,27 @@ import type { GameConfig } from './types';
 
 export const greatWarriorL1Config: GameConfig = {
   id: 'great-warrior-l1',
-  name: 'Great Warrior · Level 1',
+  name: 'Smash of a Soldier · Level 1',
   category: 'mobility',
   difficulty: 1,
-  durationSeconds: 75,
+  durationSeconds: 20,
   isKriya360: true,
   isVisible: true,
   sortOrder: 2.33,
   description:
-    'Kick each leg up to burst the single waist-height orb — an easier entry point into hip flexion ROM training. Three kicks per leg, both sides, with automatic leg-switch calibration.',
+    'Kick each leg up through four jelly balls stacked from knee to belly height — 10 seconds per leg, kick as many times as you need. Clear all four on one leg with no wasted kick to open the Ayudhashala and claim a Titanium Greave.',
 
   basicInfo: {
     tagline:
-      'Kick one leg up to burst the waist-height orb — the easiest tier and a great warm-up for hip-flexion mobility. Walk away with a mobility score plus your mobility Muscle Age.',
+      'Four jelly balls, knee to belly height, 10 seconds per leg. Clear the ladder clean and the Ayudhashala armoury opens — smash the descending greave before it withdraws. Walk away with a mobility score plus your mobility Muscle Age.',
     outcome: 'Mobility score + Muscle Age',
     heroImage: '/games/great-warrior-l1/step-1.png',
     highlights: [
       'Standing, full body in frame',
-      'Kick each leg 3 times — both sides',
-      'Single waist-height orb (easiest tier)',
+      '10 seconds per leg — four orbs, knee to belly',
+      'Clean ladder, no wasted kicks, unlocks a Titanium Greave',
     ],
-    durationLabel: 'About 75 seconds',
+    durationLabel: 'About 20 seconds',
     posture: 'standing',
   },
 
@@ -33,14 +33,16 @@ export const greatWarriorL1Config: GameConfig = {
   ],
 
   detailedInstructions: {
-    title: 'Great Warrior · Level 1 — Assessment',
-    subtitle: 'Kick your leg up to burst the waist-height orb. This is the easiest tier — a great warm-up for hip flexion ROM.',
+    title: 'Smash of a Soldier · Level 1 — ROM Assessment',
+    subtitle: 'Kick your leg up through four jelly balls stacked knee to belly height. Clear all four on one leg with no wasted kick to open the armoury.',
     quickSteps: [
       'Stand about 2 metres from the camera so your full body — head to feet — is visible.',
       'Keep both feet flat on the floor during calibration. The system locks your shoulder width as your body scale reference.',
-      'When play begins, kick your front leg straight up to burst the waist-height orb (3 pts).',
+      'When play begins, kick your front leg up through the four jelly balls — knee height to belly height (10/10/20/20 points).',
+      'You have 10 seconds per leg. Kick as many times as you need — an orb once burst stays burst.',
       'Keep your trunk upright — leaning sideways triggers a lean penalty and subtracts points.',
-      'After 3 kicks on your first leg, a switch prompt appears. Stand level, then kick with your other leg for 3 more reps.',
+      'Clear all four orbs on a leg with zero wasted kicks and the Ayudhashala armoury opens — smash the descending Titanium Greave within 3 seconds to claim it.',
+      'After your first leg, a switch prompt appears. Stand level, then kick with your other leg for another 10-second window.',
       'Your Mobility Age is computed from total orb busts and lean penalties, age-normalised by cohort.',
     ],
     safetyNotice: 'Stop immediately if you feel pain in your hip, knee, or lower back. Ensure clear space around you. Consult a physician before starting if you have any existing joint or mobility issues.',

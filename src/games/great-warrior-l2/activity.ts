@@ -1,57 +1,70 @@
-// activity.ts — Great Warrior · Level 2 game engine (two-orb variant of FA7 High Front Kick)
+// activity.ts — Great Warrior · Level 2 game engine (Kolthari — four-orb, time-boxed variant)
 // Factory pattern — no DOM coupling, all UI updates via callbacks.
 //
-// Phase machine: leg1_play → switch_prompt → leg2_calib → leg2_play → complete
+// Phase machine: leg1_play → switch_prompt → leg2_calib → leg2_play → [ayudhashala] → complete
+// The 'ayudhashala' phase is entered from _endLeg only when that leg's ladder was clean.
 //
 // Clinical channels:
-//   greenBusts (X-axis, ceiling MAX_ORBS): orb busts count; higher kick = more orbs = higher X
+//   greenBusts (X-axis, ceiling MAX_ORBS in scoring.ts): orb busts count
 //   redBusts   (Y-axis):                   lean penalties; fewer = better Y
 //
-// Level 2: waist + chest orbs (tiers 0,1) are active — ACTIVE_TIERS = 2.
+// Level 2: all four tiers (thigh → chest) are active, four orbs per leg, eight per level.
+// Each leg is a 10-second window (LEG_DURATION_MS), ending early once all four orbs burst.
 //
 // Policy: CSS scaleX(-1) on canvas; draw landmark raw coords (lm.x * w, lm.y * h). No JS flip.
 
-import type { NormalizedLandmark, CalibrationData, RawGameData, HUDState, FrameCallback, PopEffect, PerLegData } from './types';
+import type { NormalizedLandmark, CalibrationData, RawGameData, HUDState, FrameCallback, PopEffect, PerLegData, GearDrop } from './types';
 import type { CheckItem } from './types';
 import {
   drawSkeleton, drawOrb, drawRedZone, drawRedZoneLabel,
   drawBallPop, drawScoreLabel, drawCalibrationInstruction,
-  drawStandingGhost, drawKickGauge,
+  drawStandingGhost, drawKickGauge, drawKalariTint, drawGearDrop, drawAyudhashalaBanner,
+  drawArmouryDoors,
   type OrbTarget,
 } from './ui';
 import {
   playGreen, playRed, playRepComplete,
   playLegSwitch, playCompleteChime, playCalibrationBeep,
-  playRisingTone, playCountdownTick, speak, cancelAllSpeech,
+  playRisingTone, playCountdownTick, playAyudhashalaBell, speak, cancelAllSpeech,
 } from './audio';
 
 // ============================================================
-// Constants (from spec Part A1 — use verbatim)
+// Constants
 // ============================================================
 const LM = {
   NOSE:0, L_SH:11, R_SH:12, L_EL:13, R_EL:14, L_WR:15, R_WR:16,
   L_HIP:23, R_HIP:24, L_KN:25, R_KN:26, L_ANK:27, R_ANK:28, L_FOOT:31, R_FOOT:32
 };
 
+// Level 2 (Kolthari) point ladder — corrected weighting per the document's Appendix
+// (the original 10/15/20/25 summed to 140/level, 17% over the 120 ceiling every other
+// mission respects). 8 + 12 + 18 + 22 = 60/leg × 2 legs = 120.
 const TIERS = [
-  { key:'waist',    pts:3, label:'Waist' },
-  { key:'chest',    pts:4, label:'Chest' },
-  { key:'shoulder', pts:5, label:'Shoulder' },
-  { key:'head',     pts:6, label:'Head' },
+  { key:'thigh', pts: 8, label:'Thigh' },
+  { key:'low',   pts:12, label:'Low'   },
+  { key:'mid',   pts:18, label:'Mid'   },
+  { key:'chest', pts:22, label:'Chest' },
 ];
 
-// Level 2: the two lowest tiers (waist, chest) are presented.
-const ACTIVE_TIERS = 2;
-
 const GAME = {
-  REPS_PER_LEG:    3,
   LEGS:            2,
-  DURATION_S:      75,
   BALL_RADIUS_K:   0.55,
   LADDER_OFFSET_K: 0.0,
   FOOT_DOWN_NORM:  0.12,
   LEAN_THRESHOLD:  0.55,
 };
+
+const LEG_DURATION_MS    = 10000;   // per-leg time-box
+const ORBS_PER_LEG       = 4;
+const TOTAL_ORBS         = 8;       // 4 orbs × 2 legs
+const GEAR_WINDOW_MS     = 3000;    // Ayudhashala hit window, additional time (not leg time)
+const GEAR_SETTLE_MS     = 400;     // rope descent duration
+const DOOR_OPEN_MS       = 400;     // Ayudhashala doors slide open in lockstep with the rope descent
+const GEAR_POINTS        = 5;
+const GEAR_LABEL         = 'Titanium Cuirass';
+const PERFECT_GAME_BONUS = 30;      // 4 orbs on BOTH legs — independent of clean-ladder gate
+const BASE_CEILING       = 120;
+const BONUS_CEILING      = 40;
 
 const EMA_ALPHA    = 0.4;    // kick EMA smoothing
 const POSE_LOST_MS = 3000;
@@ -84,7 +97,7 @@ function midpt(a: { x: number; y: number }, b: { x: number; y: number }): { x: n
 // ============================================================
 // Callback interfaces
 // ============================================================
-export type GamePhase = 'idle' | 'leg1_play' | 'switch_prompt' | 'leg2_calib' | 'leg2_play' | 'complete';
+export type GamePhase = 'idle' | 'leg1_play' | 'switch_prompt' | 'leg2_calib' | 'leg2_play' | 'ayudhashala' | 'complete';
 
 export interface ActivityCallbacks {
   startDetectionLoop: (cb: FrameCallback) => void;
@@ -113,6 +126,9 @@ interface State {
   greenBusts: number;
   redBusts:   number;
   hudScore:   number;
+  basePoints:  number;   // orb points only — never reduced by lean penalty, ceiling 120
+  bonusPoints: number;   // gear × 5, plus perfect-game 30 — ceiling 40
+  gearCollected: number;
   perLeg:     [PerLegData, PerLegData];
   legIndex:   number;
 
@@ -120,7 +136,7 @@ interface State {
   repBusted:     [boolean, boolean, boolean, boolean];
   repPeak:       number;
   repInProgress: boolean;
-  repsOnLeg:     [number, number];
+  burstsThisAttempt: number;
 
   // Kick detection
   kickEMA: number;
@@ -131,7 +147,7 @@ interface State {
   // Body scale (from calibration)
   baseShoulderW: number;
 
-  // Timer (active time only — excludes switch + calib pauses)
+  // Timer (active time only — excludes switch + calib + gear-window pauses)
   legStartTime:      number;
   activeAccMs:       number;
   activeElapsedSec:  number;
@@ -150,6 +166,10 @@ interface State {
   leg2SmoothYR:     number | null;
   leg2EwmaW:        number;
 
+  // Ayudhashala (gear drop)
+  gearData:     GearDrop | null;
+  gearPhaseLeg: number;
+
   // Pose lost
   isPoseLost:   boolean;
   lastPoseTime: number;
@@ -157,8 +177,9 @@ interface State {
   // Pop effects
   popEffects: PopEffect[];
 
-  // Last computed targets (for gauge display)
-  lastTargets: OrbTarget[] | null;
+  // Last computed targets (for gauge display + gear anchor)
+  lastTargets:     OrbTarget[] | null;
+  lastRadiusNorm:  number;
 }
 
 // ============================================================
@@ -166,18 +187,25 @@ interface State {
 // ============================================================
 export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngine {
 
+  function _freshLeg(): PerLegData {
+    return { g:0, r:0, peak:-1, orbsBurst:0, attempts:0, missedAttempts:0, cleanLadder:false, side:null, gearClaimed:false };
+  }
+
   const S: State = {
     running: false,
     phase: 'idle',
     greenBusts: 0,
     redBusts: 0,
     hudScore: 0,
-    perLeg: [{ g:0, r:0, peak:-1 }, { g:0, r:0, peak:-1 }],
+    basePoints: 0,
+    bonusPoints: 0,
+    gearCollected: 0,
+    perLeg: [_freshLeg(), _freshLeg()],
     legIndex: 0,
     repBusted: [false, false, false, false],
     repPeak: -1,
     repInProgress: false,
-    repsOnLeg: [0, 0],
+    burstsThisAttempt: 0,
     kickEMA: 0,
     redArmed: true,
     baseShoulderW: 0,
@@ -194,10 +222,13 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     leg2SmoothYL: null,
     leg2SmoothYR: null,
     leg2EwmaW: 0,
+    gearData: null,
+    gearPhaseLeg: 0,
     isPoseLost: false,
     lastPoseTime: 0,
     popEffects: [],
     lastTargets: null,
+    lastRadiusNorm: 0.06,
   };
 
   // ============================================================
@@ -216,22 +247,35 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   function _computeTargets(lm: NormalizedLandmark[]) {
     const sc     = _bodyScale(lm);
     const baseW  = S.baseShoulderW || sc.shoulderW;
-    const radius = sc.shoulderW * GAME.BALL_RADIUS_K;
     const cx     = sc.shoulderMid.x + baseW * GAME.LADDER_OFFSET_K;
 
-    const hipY   = sc.hipMid.y;
-    const shY    = sc.shoulderMid.y;
-    const noseY  = lm[LM.NOSE].y;
-    const chestY = (shY + hipY) / 2;
+    // Level 2 (Kolthari): thigh height → chest height
+    const lk = lm[LM.L_KN], rk = lm[LM.R_KN];
+    const kneeVis = !!(lk && rk && (lk.visibility ?? 0) >= 0.2 && (rk.visibility ?? 0) >= 0.2);
+    let lowY: number;
+    if (kneeVis) {
+      const kneeY = midpt(lk, rk).y;
+      lowY = (kneeY + sc.hipMid.y) / 2;              // bottom orb ≈ thigh (midway knee–hip)
+    } else {
+      // Knees not visible — fall back to a hip-relative estimate rather than skip the frame.
+      lowY = sc.hipMid.y + 0.28 * sc.torso;
+    }
+    const highY = (sc.shoulderMid.y + sc.hipMid.y) / 2; // top orb ≈ chest (midway shoulder–hip)
 
-    const orbs: OrbTarget[] = ([
-      { x:cx, y:hipY,   tier:0 },
-      { x:cx, y:chestY, tier:1 },
-      { x:cx, y:shY,    tier:2 },
-      { x:cx, y:noseY,  tier:3 },
-    ] as OrbTarget[]).slice(0, ACTIVE_TIERS);
+    // Four evenly spaced orbs. Screen Y is inverted: smaller y = higher on screen,
+    // so highY < lowY and tier 0 (bottom/thigh) sits at lowY, tier 3 (top/chest) at highY.
+    const orbs: OrbTarget[] = [0, 1, 2, 3].map(i => ({
+      x: cx,
+      y: lowY + (highY - lowY) * (i / 3),
+      tier: i,
+    }));
+
+    // Gap guarantee — clamp radius so adjacent orbs never overlap.
+    const spacing = Math.abs(orbs[1].y - orbs[0].y);
+    const radius  = Math.min(sc.shoulderW * GAME.BALL_RADIUS_K, spacing / 2.2);
 
     // Red lean zone: standing-leg side at head height
+    const noseY = lm[LM.NOSE].y;
     const la = lm[LM.L_ANK], ra = lm[LM.R_ANK];
     const standingLeft = la.y >= ra.y;
     const sideSign     = standingLeft ? +1 : -1;
@@ -240,18 +284,40 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     return { orbs, redZone, radius, sc, standingLeft };
   }
 
+  // Shared kick-reach computation — used identically for orb busting and the gear hit test.
+  function _computeKickReach(landmarks: NormalizedLandmark[], sc: ReturnType<typeof _bodyScale>): { reachX: number; reachY: number; kickNorm: number } {
+    const la = landmarks[LM.L_ANK], ra = landmarks[LM.R_ANK];
+    const kickAnkle  = la.y < ra.y ? la : ra;
+    const standAnkle = la.y < ra.y ? ra : la;
+    const kickFoot   = la.y < ra.y ? landmarks[LM.L_FOOT] : landmarks[LM.R_FOOT];
+
+    const legLen   = Math.max(0.05, dist(sc.hipMid, { x: standAnkle.x, y: standAnkle.y }));
+    const kickNorm = clamp((standAnkle.y - kickAnkle.y) / legLen, 0, 1.3);
+    S.kickEMA = ema(kickNorm, S.kickEMA, EMA_ALPHA);
+
+    const footOk  = kickFoot && (kickFoot.visibility ?? 0) >= 0.2;
+    const reachPt = (footOk && kickFoot.y < kickAnkle.y) ? kickFoot : kickAnkle;
+    return { reachX: reachPt.x, reachY: reachPt.y, kickNorm: S.kickEMA };
+  }
+
   // ============================================================
   // HUD update
   // ============================================================
-  function _updateHUD(): void {
+  function _updateHUD(now: number = performance.now()): void {
     const leg = S.legIndex;
+    let legRemainMs = 0;
+    if (S.phase === 'leg1_play' || S.phase === 'leg2_play') {
+      legRemainMs = Math.max(0, LEG_DURATION_MS - (now - S.legStartTime));
+    }
     callbacks.onHUDUpdate({
-      hudScore:   S.hudScore,
-      legLabel:   'Leg ' + (leg + 1),
-      repsDone:   S.repsOnLeg[leg],
-      repsTotal:  GAME.REPS_PER_LEG,
-      greenBusts: S.greenBusts,
-      redBusts:   S.redBusts,
+      hudScore:    S.hudScore,
+      legLabel:    'Leg ' + (leg + 1),
+      orbsBurst:   S.perLeg[leg].orbsBurst,
+      orbsTotal:   ORBS_PER_LEG,
+      greenBusts:  S.greenBusts,
+      redBusts:    S.redBusts,
+      gear:        S.gearCollected,
+      legRemainMs,
     });
   }
 
@@ -275,11 +341,15 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   // ============================================================
   // Register green/red
   // ============================================================
-  function _registerGreen(tier: number, px: number, py: number, now: number): void {
+  function _registerGreen(tier: number, px: number, py: number, now: number, side: 'L' | 'R'): void {
     const leg = S.legIndex;
     S.greenBusts++;
     S.perLeg[leg].g++;
-    S.hudScore += TIERS[tier].pts;
+    S.perLeg[leg].orbsBurst++;
+    S.burstsThisAttempt++;
+    S.basePoints += TIERS[tier].pts;
+    S.hudScore   += TIERS[tier].pts;
+    if (S.perLeg[leg].side === null) S.perLeg[leg].side = side;
     S.popEffects.push({ x: px, y: py, startTime: now, color: '#22C55E', label: '+' + TIERS[tier].pts });
     playGreen(tier);
   }
@@ -292,28 +362,6 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     S.popEffects.push({ x: px, y: py, startTime: now, color: '#FF4D6A', label: 'LEAN!' });
     playRed();
     speak('Trunk upright — keep your torso straight!');
-  }
-
-  // ============================================================
-  // Advance rep
-  // ============================================================
-  function _advanceRep(now: number): void {
-    const leg = S.legIndex;
-    S.repsOnLeg[leg]++;
-    playRepComplete();
-    _updateHUD();
-
-    if (S.repsOnLeg[leg] >= GAME.REPS_PER_LEG) {
-      if (leg === 0) {
-        // Accumulate active time from leg 1
-        S.activeAccMs += now - S.legStartTime;
-        _transitionToSwitchPrompt(now);
-      } else {
-        S.activeAccMs += now - S.legStartTime;
-        S.phase = 'complete';
-        callbacks.onPhaseChange('complete');
-      }
-    }
   }
 
   // ============================================================
@@ -367,12 +415,13 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     S.leg2EwmaW        = 0;
 
     // Reset per-rep state for leg 2
-    S.repBusted     = [false, false, false, false];
-    S.repPeak       = -1;
-    S.repInProgress = false;
-    S.kickEMA       = 0;
-    S.redArmed      = true;
-    S.legIndex      = 1;
+    S.repBusted         = [false, false, false, false];
+    S.repPeak           = -1;
+    S.repInProgress      = false;
+    S.burstsThisAttempt = 0;
+    S.kickEMA            = 0;
+    S.redArmed            = true;
+    S.legIndex            = 1;
 
     callbacks.onPhaseChange('leg2_calib');
     callbacks.onLeg2CalibUpdate(
@@ -487,7 +536,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     S.phase        = 'leg2_play';
     S.legStartTime = now;
     callbacks.onPhaseChange('leg2_play');
-    _updateHUD();
+    _updateHUD(now);
     speak('Leg 2 — go! Kick your other leg up through the orbs!', 'high');
   }
 
@@ -495,7 +544,9 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   // Play phase (shared for both legs)
   // ============================================================
   function _handlePlay(landmarks: NormalizedLandmark[] | null, ctx: CanvasRenderingContext2D, w: number, h: number, now: number): void {
+    const leg = S.legIndex;
     let T: ReturnType<typeof _computeTargets> | null = null;
+    let legEnding = false;
 
     if (landmarks && !S.isPoseLost) {
       const ls = landmarks[LM.L_SH], rs = landmarks[LM.R_SH];
@@ -507,53 +558,47 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
           (la.visibility ?? 0) >= 0.2 && (ra.visibility ?? 0) >= 0.2) {
 
         T = _computeTargets(landmarks);
-        S.lastTargets = T.orbs;   // for gauge display
+        S.lastTargets    = T.orbs;   // for gauge display + gear anchor
+        S.lastRadiusNorm = T.radius;
 
-        const rNorm = T.radius;
-
-        // Kicking ankle = higher (smaller Y); standing = lower
-        const kickAnkle  = la.y < ra.y ? la : ra;
-        const standAnkle = la.y < ra.y ? ra : la;
-        const kickFoot   = la.y < ra.y ? landmarks[LM.L_FOOT] : landmarks[LM.R_FOOT];
-
-        const legLen  = Math.max(0.05, dist(T.sc.hipMid, { x: standAnkle.x, y: standAnkle.y }));
-        const kickNorm = clamp((standAnkle.y - kickAnkle.y) / legLen, 0, 1.3);
-        S.kickEMA = ema(kickNorm, S.kickEMA, EMA_ALPHA);
+        const rNorm  = T.radius;
+        const reach  = _computeKickReach(landmarks, T.sc);
 
         // --- Orb busting (height-threshold: bust every orb the foot has risen to/above,
         //     while the foot is roughly in front of the body. Robust to side-offset kicks,
         //     fast motion, and frame skips — and measures true hip-flexion ROM.) ---
-        if (S.kickEMA > GAME.FOOT_DOWN_NORM) {
+        if (reach.kickNorm > GAME.FOOT_DOWN_NORM) {
           S.repInProgress = true;
 
-          // Reach point = the higher (smaller-Y) of foot/ankle; foot can be low-visibility mid-kick.
-          const footOk  = kickFoot && (kickFoot.visibility ?? 0) >= 0.2;
-          const reachPt = (footOk && kickFoot.y < kickAnkle.y) ? kickFoot : kickAnkle;
-          const reachY  = reachPt.y;                 // smaller = higher on screen
-          const reachX  = reachPt.x;
           const X_WINDOW = rNorm * 2.8;              // generous: a roughly-centred front kick counts
           const Y_TOL    = rNorm * 0.5;              // small tolerance so the foot needn't pass orb centre
+          const kickSide: 'L' | 'R' = T.standingLeft ? 'R' : 'L';
 
           for (const orb of T.orbs) {
             if (S.repBusted[orb.tier]) continue;
-            const reachedHeight = reachY <= orb.y + Y_TOL;            // foot rose to/above this orb
-            const inFront       = Math.abs(reachX - orb.x) < X_WINDOW; // foot roughly in front of body
+            const reachedHeight = reach.reachY <= orb.y + Y_TOL;            // foot rose to/above this orb
+            const inFront       = Math.abs(reach.reachX - orb.x) < X_WINDOW; // foot roughly in front of body
             if (reachedHeight && inFront) {
               S.repBusted[orb.tier] = true;
               S.repPeak = Math.max(S.repPeak, orb.tier);
-              _registerGreen(orb.tier, orb.x * w, orb.y * h, now);
+              _registerGreen(orb.tier, orb.x * w, orb.y * h, now, kickSide);
             }
           }
+
+          if (S.perLeg[leg].orbsBurst >= ORBS_PER_LEG) legEnding = true;
         } else if (S.repInProgress) {
-          // Foot returned down — rep complete
-          const leg = S.legIndex;
+          // Foot returned down — one attempt complete
           if (S.repPeak >= 0) {
             S.perLeg[leg].peak = Math.max(S.perLeg[leg].peak, S.repPeak);
           }
-          S.repBusted     = [false, false, false, false];
           S.repPeak       = -1;
           S.repInProgress = false;
-          _advanceRep(now);
+
+          S.perLeg[leg].attempts++;
+          if (S.burstsThisAttempt === 0) S.perLeg[leg].missedAttempts++;
+          S.burstsThisAttempt = 0;
+
+          playRepComplete();
         }
 
         // --- Red lean penalty ---
@@ -570,15 +615,18 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       }
     }
 
+    if (!legEnding && (now - S.legStartTime) >= LEG_DURATION_MS) legEnding = true;
+
     // --- Render ---
     ctx.clearRect(0, 0, w, h);
+    drawKalariTint(ctx, w, h);
 
     if (landmarks) drawSkeleton(landmarks, ctx, w, h);
 
     if (T) {
-      // Orb ladder — draw from bottom (waist) to top (head) so higher orbs render on top
+      // Orb ladder — draw from bottom (thigh) to top (chest) so higher orbs render on top
       for (const orb of T.orbs) {
-        drawOrb(ctx, orb.x * w, orb.y * h, T.radius * w, S.repBusted[orb.tier], orb.tier);
+        drawOrb(ctx, orb.x * w, orb.y * h, T.radius * w, S.repBusted[orb.tier], orb.tier, 'wood');
       }
       // Red lean zone
       drawRedZone(ctx, T.redZone.x * w, T.redZone.y * h, T.radius * w);
@@ -589,7 +637,125 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
     // Pop effects
     _renderPops(ctx, now);
-    _updateHUD();
+    _updateHUD(now);
+
+    if (legEnding) _endLeg(now);
+  }
+
+  // ============================================================
+  // Leg completion — single path for timer-expiry and all-four-burst
+  // ============================================================
+  function _endLeg(now: number): void {
+    const leg = S.legIndex;
+    S.activeAccMs += now - S.legStartTime;
+
+    S.perLeg[leg].cleanLadder = (S.perLeg[leg].orbsBurst === ORBS_PER_LEG) && (S.perLeg[leg].missedAttempts === 0);
+
+    _updateHUD(now);
+
+    if (S.perLeg[leg].cleanLadder) {
+      _startAyudhashala(now, leg);
+    } else {
+      _afterLegResolved(leg, now);
+    }
+  }
+
+  function _afterLegResolved(leg: number, now: number): void {
+    if (leg === 0) {
+      _transitionToSwitchPrompt(now);
+    } else {
+      S.phase = 'complete';
+      callbacks.onPhaseChange('complete');
+    }
+  }
+
+  // ============================================================
+  // The Ayudhashala — clean-ladder bonus: one titanium cuirass drop at chest height
+  // ============================================================
+  function _startAyudhashala(now: number, leg: number): void {
+    S.phase        = 'ayudhashala';
+    S.gearPhaseLeg = leg;
+    callbacks.onPhaseChange('ayudhashala');
+
+    playAyudhashalaBell();
+    speak('The Ayudhashala opens — claim your cuirass!', 'high');
+
+    // Drops to chest height — the SAME anchor as the top orb (tier 3), not the bottom.
+    const topOrb = S.lastTargets ? S.lastTargets[3] : null;
+    S.gearData = {
+      x: topOrb ? topOrb.x : 0.5,
+      y: topOrb ? topOrb.y : 0.35,
+      spawnT: now,
+      settleMs: GEAR_SETTLE_MS,
+      windowMs: GEAR_WINDOW_MS,
+      claimed: false,
+      resolved: false,
+    };
+  }
+
+  function _handleAyudhashala(landmarks: NormalizedLandmark[] | null, ctx: CanvasRenderingContext2D, w: number, h: number, now: number): void {
+    const gear = S.gearData;
+    if (!gear) { _afterLegResolved(S.gearPhaseLeg, now); return; }
+
+    const elapsed = now - gear.spawnT;
+    const descend = Math.min(1, elapsed / gear.settleMs);
+    const settled = elapsed >= gear.settleMs;
+    const expired = settled && (elapsed - gear.settleMs) >= gear.windowMs;
+
+    let T: ReturnType<typeof _computeTargets> | null = null;
+
+    if (landmarks && !S.isPoseLost && !gear.resolved) {
+      const ls = landmarks[LM.L_SH], rs = landmarks[LM.R_SH];
+      const lh = landmarks[LM.L_HIP], rh = landmarks[LM.R_HIP];
+      const la = landmarks[LM.L_ANK], ra = landmarks[LM.R_ANK];
+
+      if (ls && rs && lh && rh && la && ra &&
+          (ls.visibility ?? 0) >= 0.2 && (rs.visibility ?? 0) >= 0.2 &&
+          (la.visibility ?? 0) >= 0.2 && (ra.visibility ?? 0) >= 0.2) {
+        T = _computeTargets(landmarks);
+        S.lastRadiusNorm = T.radius;
+
+        if (settled && !expired) {
+          // Same height-threshold hit test used for orbs — reused exactly, not reinvented.
+          const reach    = _computeKickReach(landmarks, T.sc);
+          const rNorm    = T.radius;
+          const X_WINDOW = rNorm * 2.8;
+          const Y_TOL    = rNorm * 0.5;
+          const reachedHeight = reach.reachY <= gear.y + Y_TOL;
+          const inFront       = Math.abs(reach.reachX - gear.x) < X_WINDOW;
+
+          if (reachedHeight && inFront) {
+            gear.claimed  = true;
+            gear.resolved = true;
+            S.gearCollected++;
+            S.bonusPoints += GEAR_POINTS;
+            S.perLeg[S.gearPhaseLeg].gearClaimed = true;
+            S.popEffects.push({ x: gear.x * w, y: gear.y * h, startTime: now, color: '#CBD5E1', label: '+' + GEAR_POINTS + ' ' + GEAR_LABEL });
+            playGreen(3);
+            speak('Cuirass claimed!');
+          }
+        }
+      }
+    }
+
+    // --- Render ---
+    const doorOpenFrac = Math.min(1, elapsed / DOOR_OPEN_MS);
+
+    ctx.clearRect(0, 0, w, h);
+    drawKalariTint(ctx, w, h);
+    drawArmouryDoors(ctx, w, h, doorOpenFrac);
+    if (landmarks) drawSkeleton(landmarks, ctx, w, h);
+    drawGearDrop(ctx, gear.x * w, gear.y * h, S.lastRadiusNorm * w, descend, (gear.y - 0.18) * h);
+    if (!settled) drawAyudhashalaBanner(ctx, w, h);
+    _renderPops(ctx, now);
+    _updateHUD(now);
+
+    if (expired && !gear.resolved) gear.resolved = true;   // withdraws silently — no penalty
+
+    if (gear.resolved) {
+      S.gearData = null;
+      _afterLegResolved(S.gearPhaseLeg, now);
+    }
   }
 
   // ============================================================
@@ -619,6 +785,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       case 'switch_prompt': _handleSwitchPrompt(landmarks, ctx, w, h, now); break;
       case 'leg2_calib':   _handleLeg2Calib(landmarks, ctx, w, h, now); break;
       case 'leg2_play':    _handlePlay(landmarks, ctx, w, h, now); break;
+      case 'ayudhashala':  _handleAyudhashala(landmarks, ctx, w, h, now); break;
       case 'complete':     _endGame(); break;
       default: break;
     }
@@ -633,12 +800,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     cancelAllSpeech();
     playCompleteChime();
 
-    // activeElapsedSec = accumulated from completed legs (S.activeAccMs already set on transitions)
-    // If game ended mid-leg (forceComplete), add current leg's time
-    if (S.phase === 'leg1_play' || S.phase === 'leg2_play') {
-      S.activeAccMs += performance.now() - S.legStartTime;
-    }
     S.activeElapsedSec = S.activeAccMs / 1000;
+
+    const perfectGame = S.perLeg[0].orbsBurst === ORBS_PER_LEG && S.perLeg[1].orbsBurst === ORBS_PER_LEG;
+    if (perfectGame) S.bonusPoints += PERFECT_GAME_BONUS;
 
     const rawData: RawGameData = {
       testId:         'FA7',
@@ -652,9 +817,22 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       leg2PeakTier:   S.perLeg[1].peak,
       asymmetryTiers: Math.abs(S.perLeg[0].peak - S.perLeg[1].peak),
       elapsed:        S.activeElapsedSec,
+      basePoints:         S.basePoints,
+      bonusPoints:        S.bonusPoints,
+      gearCollected:      S.gearCollected,
+      leg1CleanLadder:    S.perLeg[0].cleanLadder,
+      leg2CleanLadder:    S.perLeg[1].cleanLadder,
+      leg1Side:           S.perLeg[0].side,
+      leg2Side:           S.perLeg[1].side,
+      leg1MissedAttempts: S.perLeg[0].missedAttempts,
+      leg2MissedAttempts: S.perLeg[1].missedAttempts,
+      perfectGame,
+      orbsTotal:          TOTAL_ORBS,
+      baseCeiling:        BASE_CEILING,
+      bonusCeiling:       BONUS_CEILING,
     };
 
-    speak('Well done! Your high kick results are ready.');
+    speak('Well done! Your results are ready.');
     callbacks.onComplete(rawData);
   }
 
@@ -671,15 +849,20 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       S.legStartTime = performance.now();
       S.activeAccMs  = 0;
 
-      S.greenBusts = S.redBusts = S.hudScore = 0;
-      S.perLeg     = [{ g:0, r:0, peak:-1 }, { g:0, r:0, peak:-1 }];
-      S.repsOnLeg  = [0, 0];
+      S.greenBusts   = S.redBusts = S.hudScore = 0;
+      S.basePoints   = 0;
+      S.bonusPoints  = 0;
+      S.gearCollected = 0;
+      S.gearData      = null;
+      S.gearPhaseLeg  = 0;
+      S.perLeg        = [_freshLeg(), _freshLeg()];
 
-      S.repBusted      = [false, false, false, false];
-      S.repPeak        = -1;
-      S.repInProgress  = false;
-      S.kickEMA        = 0;
-      S.redArmed       = true;
+      S.repBusted         = [false, false, false, false];
+      S.repPeak           = -1;
+      S.repInProgress      = false;
+      S.burstsThisAttempt = 0;
+      S.kickEMA            = 0;
+      S.redArmed             = true;
 
       S.switchAudioPlayed   = false;
       S.switchCountdownTick = -1;
@@ -695,6 +878,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       S.lastPoseTime = performance.now();
       S.popEffects   = [];
       S.lastTargets  = null;
+      S.lastRadiusNorm = 0.06;
       S.activeElapsedSec = 0;
 
       callbacks.onPhaseChange('leg1_play');

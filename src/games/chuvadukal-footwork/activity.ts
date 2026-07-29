@@ -1,17 +1,18 @@
-// activity.ts — NN7 Chuvadukal Footwork game engine
+// activity.ts — NN7 Chuvadukal Footwork game engine · LEVEL 3 (Kon Chuvadu)
 //
 // Policy: CSS scaleX(-1) on canvas; draw landmark raw coords (lm.x * w, lm.y * h). No JS flip.
 // Both feet live throughout — no leg switch overlay.
-// One green active at a time. ISI enforced. Reds may overlap green, independent objects.
+// Time-driven window ramp: up to MAX_SIMULTANEOUS_TARGETS moving targets at once.
+// Every green, red and titanium orb drifts along a 45° diagonal for its whole life.
 // Hit-from-outside: feetOutsideAtSpawn guard prevents resting foot from auto-hitting.
 // Direct port of activity.js — DOM coupling replaced with callbacks.
 
 import type {
   NormalizedLandmark, CalibrationData, RawGameData, HUDState, FrameCallback,
-  GreenTarget, RedTarget, PopEffect, TierBanner,
+  GreenTarget, RedTarget, TitaniumOrb, PopEffect, TierBanner,
 } from './types';
 import {
-  drawSkeleton, drawGreenTarget, drawRedTrap,
+  drawSkeleton, drawGreenTarget, drawRedTrap, drawTitaniumOrb, drawKalariFloorTint,
   drawBallPop, drawScoreLabel, drawCalibrationInstruction,
   drawTierBanner,
 } from './ui';
@@ -29,40 +30,68 @@ const LM = {
 } as const;
 
 const GAME = {
-  TIERS: [
-    { name:'Warm-up', count:8, lifespan:2000, isi:500 },
-    { name:'Build',   count:8, lifespan:1400, isi:400 },
-    { name:'Surge',   count:8, lifespan:900,  isi:300 },
-  ],
-  TOTAL_GREEN:      24,
-  DURATION_S:       75,
+  DURATION_S:       30,
   BALL_RADIUS_K:    0.60,
   STEP_REACH_X_K:   1.8,
   STEP_REACH_Y_K:   0.5,
   PERSP_K:          0.5,
   STEP_HIT_K:       1.35,
-  PRIMARY_SLOT_PROB: 0.75,
-  RED_TRAP_PROB:    0.25,
-  RED_TRAP_MS:      1200,
   PTS_GREEN:        5,
   PTS_SPEED_MAX:    3,
-  PTS_RED:          -5,
 } as const;
 
-const MAX_GREEN    = 24;
+// Time-driven window ramp — replaces the old tiered ISI system.
+const WINDOW_SCHEDULE: Record<number, { spawnInterval: number; maxGreen: number; redCount: number }> = {
+  1: { spawnInterval: 1000,     maxGreen: 10, redCount: 2 },
+  2: { spawnInterval: 500,      maxGreen: 20, redCount: 4 },
+  3: { spawnInterval: 1000 / 3, maxGreen: 30, redCount: 6 },
+};
+const WINDOW_NAMES: readonly string[] = ['Warm-up', 'Build', 'Surge'];
+const WINDOW_BANNER_TEXT: Record<number, string> = { 2: 'BUILD!', 3: 'SURGE!' };
+const WINDOW_BANNER_COLORS = ['#3b82f6', '#f59e0b', '#ef4444'];
+
+const W1_END          = 10000;
+const W2_END          = 20000;
+const TOTAL_GREEN     = 60;
+const TOTAL_RED       = 12;
+const TARGET_LIFE_MS  = 3000;   // flat across all windows — greens, reds AND orbs
+const ORB_LIFE_MS     = 3000;
+const RED_MIN_GAP_MS  = 700;
+const DIAGONAL_SLOT_PROB = 0.80;
+
+// SAFETY-RELEVANT — hard ceiling. Do not raise. Keeps a target's full 3s
+// drift inside the calibrated reach envelope measured at calibration.
+const DRIFT_DISTANCE_K = 0.55;
+
+// SAFETY-RELEVANT — the primary density dial for this level.
+const MAX_SIMULTANEOUS_TARGETS = 9;
+
+const BASE_POINTS_PER_GREEN = 2;
+const ORB_POINTS  = 5;
+const ORB_TRIGGER = 5;
+
 const POSE_LOST_MS = 3000;
 const COUNTDOWN_MS = 3000;
 
+// Four 45° diagonal unit vectors in normalised space
+const DRIFT_DIRS: ReadonlyArray<{ dx: number; dy: number }> = [
+  { dx:  0.7071, dy:  0.7071 },
+  { dx:  0.7071, dy: -0.7071 },
+  { dx: -0.7071, dy:  0.7071 },
+  { dx: -0.7071, dy: -0.7071 },
+];
+
 // Slot multipliers relative to (homeX + rx * mX, homeY + ry * mY)
-const SLOT_DEFS: Array<{ mX: number; mY: number; primary: boolean }> = [
-  { mX: +1.0,  mY:  0,     primary: true  },  // RIGHT
-  { mX: -1.0,  mY:  0,     primary: true  },  // LEFT
-  { mX: +0.7,  mY: +1.0,   primary: true  },  // FRONT_RIGHT
-  { mX: -0.7,  mY: +1.0,   primary: true  },  // FRONT_LEFT
-  { mX: +0.6,  mY: -0.7,   primary: false },  // BACK_RIGHT
-  { mX: -0.6,  mY: -0.7,   primary: false },  // BACK_LEFT
-  { mX:  0,    mY: +1.1,   primary: false },  // FRONT
-  { mX:  0,    mY: -0.7,   primary: false },  // BACK
+// diagonal: true → FRONT_RIGHT/FRONT_LEFT/BACK_RIGHT/BACK_LEFT (Kon Chuvadu weights these 80%)
+const SLOT_DEFS: Array<{ mX: number; mY: number; diagonal: boolean }> = [
+  { mX: +1.0,  mY:  0,     diagonal: false },  // RIGHT
+  { mX: -1.0,  mY:  0,     diagonal: false },  // LEFT
+  { mX: +0.7,  mY: +1.0,   diagonal: true  },  // FRONT_RIGHT
+  { mX: -0.7,  mY: +1.0,   diagonal: true  },  // FRONT_LEFT
+  { mX: +0.6,  mY: -0.7,   diagonal: true  },  // BACK_RIGHT
+  { mX: -0.6,  mY: -0.7,   diagonal: true  },  // BACK_LEFT
+  { mX:  0,    mY: +1.1,   diagonal: false },  // FRONT
+  { mX:  0,    mY: -0.7,   diagonal: false },  // BACK
 ];
 
 // ============================================================
@@ -96,19 +125,28 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   let phase: 'idle' | 'countdown' | 'playing' = 'idle';
   let finished  = false;
 
-  // Tier tracking
-  let tierIndex      = 0;
-  let tierPresented  = 0;
-  let totalPresented = 0;
+  // Window tracking (1 | 2 | 3)
+  let windowIdx: number = 1;
 
-  // Active targets
-  let greenTarget: GreenTarget | null = null;
-  let redTarget:   RedTarget   | null = null;
+  // Active targets — arrays, not singletons: up to MAX_SIMULTANEOUS_TARGETS coexist
+  let activeGreens: GreenTarget[] = [];
+  let activeReds:   RedTarget[]   = [];
+  let activeOrbs:   TitaniumOrb[] = [];
 
-  // ISI
-  let isiActive    = false;
-  let isiEnd       = 0;
-  let isiRedRolled = false;
+  // Spawn scheduling
+  let nextGreenSpawnAt  = 0;          // absolute performance.now() timestamp
+  let pendingRedSpawnAt: number[] = []; // absolute timestamps, ascending
+  let totalGreenSpawned = 0;
+  let totalRedSpawned   = 0;
+  let idCounter         = 0;
+
+  // Streak / orb mechanic
+  let streak        = 0;
+  let bestStreak     = 0;
+  let orbsCollected  = 0;
+  let orbsSpawned    = 0;
+  let basePoints     = 0;
+  let bonusPoints    = 0;
 
   // Scoring
   let greenBusts     = 0;
@@ -149,7 +187,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   // Pop effects
   let popEffects: PopEffect[] = [];
 
-  // Tier banner
+  // Tier (window) banner
   let tierBanner: TierBanner | null = null;
 
   // Pose lost
@@ -218,9 +256,51 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     if (cdElapsed >= COUNTDOWN_MS) {
       phase  = 'playing';
       tStart = now;
+      _enterWindow(1, now);
       sfxGo();
-      speak('Go! Step on the green targets before they close!', 'high');
+      speak('Go! Step on the moving targets before they close!', 'high');
       _updateHUD(GAME.DURATION_S);
+    }
+  }
+
+  // ============================================================
+  // Window (density ramp) management
+  // ============================================================
+  function _currentWindow(elapsedMs: number): number {
+    if (elapsedMs < W1_END) return 1;
+    if (elapsedMs < W2_END) return 2;
+    return 3;
+  }
+
+  function _windowBounds(win: number): { start: number; end: number } {
+    if (win === 1) return { start: 0, end: W1_END };
+    if (win === 2) return { start: W1_END, end: W2_END };
+    return { start: W2_END, end: GAME.DURATION_S * 1000 };
+  }
+
+  // Precompute this window's exact red-spawn times, spaced >= RED_MIN_GAP_MS apart.
+  function _scheduleWindowReds(win: number): number[] {
+    const { start, end } = _windowBounds(win);
+    const count    = WINDOW_SCHEDULE[win].redCount;
+    const duration = end - start;
+    const usableSpan = Math.max(0, duration - (count - 1) * RED_MIN_GAP_MS);
+    const raw = Array.from({ length: count }, () => Math.random() * usableSpan);
+    raw.sort((a, b) => a - b);
+    return raw.map((v, i) => tStart + start + v + i * RED_MIN_GAP_MS);
+  }
+
+  function _enterWindow(win: number, now: number): void {
+    windowIdx = win;
+    const bounds = _windowBounds(win);
+    nextGreenSpawnAt  = tStart + bounds.start;
+    pendingRedSpawnAt = _scheduleWindowReds(win);
+
+    if (win > 1) {
+      const text  = WINDOW_BANNER_TEXT[win];
+      const color = WINDOW_BANNER_COLORS[win - 1];
+      tierBanner  = { text, showUntil: now + 1500, color };
+      sfxGo();
+      speak(text, 'high');
     }
   }
 
@@ -251,112 +331,150 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     const homeX = liveHomeX;
     const homeY = liveHomeY;
 
-    // ---- Spawn logic ----
-    if (!greenTarget && !isiActive) {
-      // Ready to spawn next green
-      if (totalPresented < MAX_GREEN) {
+    // ---- Window transition ----
+    const win = _currentWindow(now - tStart);
+    if (win !== windowIdx) {
+      _enterWindow(win, now);
+    }
+
+    // ---- Green spawn ticks (time-driven, up to MAX_SIMULTANEOUS_TARGETS) ----
+    const winEndAbs = tStart + _windowBounds(windowIdx).end;
+    while (totalGreenSpawned < TOTAL_GREEN && now >= nextGreenSpawnAt && nextGreenSpawnAt < winEndAbs) {
+      if (_totalActiveCount() < MAX_SIMULTANEOUS_TARGETS) {
         _spawnGreen(lm, now, homeX, homeY);
       }
-    } else if (isiActive) {
-      // Roll for red trap once per ISI (early in the ISI window)
-      if (!isiRedRolled && !redTarget) {
-        isiRedRolled = true;
-        if (Math.random() < GAME.RED_TRAP_PROB) {
-          _spawnRed(lm, now, homeX, homeY);
-        }
-      }
-      // ISI expired → spawn next green
-      if (now >= isiEnd) {
-        isiActive    = false;
-        isiRedRolled = false;
-        if (totalPresented >= MAX_GREEN) {
-          _endGame();
-          return;
-        }
-        _spawnGreen(lm, now, homeX, homeY);
+      nextGreenSpawnAt += WINDOW_SCHEDULE[windowIdx].spawnInterval;
+    }
+
+    // ---- Red spawn ticks (exact quota, precomputed random timing) ----
+    while (pendingRedSpawnAt.length > 0 && now >= pendingRedSpawnAt[0]) {
+      pendingRedSpawnAt.shift();
+      if (totalRedSpawned < TOTAL_RED && _totalActiveCount() < MAX_SIMULTANEOUS_TARGETS) {
+        _spawnRed(lm, now, homeX, homeY);
       }
     }
 
-    // ---- Resolve active GREEN ----
-    if (greenTarget && !greenTarget.resolved) {
-      const t  = greenTarget;
-      const tx = t.spawnTX;    // use frozen spawn position — target stays where it appeared
-      const ty = t.spawnTY;
+    // ---- Resolve RED traps (position computed once per target, reused for draw) ----
+    const redDraws: Array<{ t: RedTarget; x: number; y: number }> = [];
+    for (const t of activeReds) {
+      if (t.resolved) continue;
+      const { x: curX, y: curY } = _currentPos(t, now);
 
       if (now - t.spawnT >= t.lifespan) {
-        // Miss
+        t.resolved = true; // expires silently — no counter, no sound, no streak effect
+        continue;
+      }
+
+      let hit = false;
+      if (lm && !isPoseLost) {
+        for (const side of ['L', 'R'] as const) {
+          if (t.feetOutsideAtSpawn[side] && _footInside(side, curX, curY, lm)) {
+            t.resolved = true;
+            redBusts++;
+            streak = 0;
+            popEffects.push({ x: curX * w, y: curY * h, startTime: now, color: '#ef4444', label: 'TRAP!' });
+            sfxRed();
+            hit = true;
+            break;
+          }
+        }
+      }
+      if (!hit) redDraws.push({ t, x: curX, y: curY });
+    }
+    activeReds = activeReds.filter(t => !t.resolved);
+
+    // ---- Resolve GREEN targets ----
+    const greenDraws: Array<{ t: GreenTarget; x: number; y: number }> = [];
+    for (const t of activeGreens) {
+      if (t.resolved) continue;
+      const { x: curX, y: curY } = _currentPos(t, now);
+
+      if (now - t.spawnT >= t.lifespan) {
         t.resolved = true;
         misses++;
+        streak = 0;
         sfxMiss();
-        _scheduleISI(now);
-      } else if (lm && !isPoseLost) {
+        continue;
+      }
+
+      let hit = false;
+      if (lm && !isPoseLost) {
         for (const side of ['L', 'R'] as const) {
-          if (t.feetOutsideAtSpawn[side] && _footInside(side, tx, ty, lm)) {
+          if (t.feetOutsideAtSpawn[side] && _footInside(side, curX, curY, lm)) {
             t.resolved = true;
-            const rtMs  = now - t.spawnT;
+            const rtMs = now - t.spawnT;
             reactionMs.push(rtMs);
             greenBusts++;
-            if (totalPresented <= 12) hitsFirstHalf++; else hitsSecondHalf++;
+            if (totalGreenSpawned <= 30) hitsFirstHalf++; else hitsSecondHalf++;
             if (side === 'L') leftFootHits++; else rightFootHits++;
             const speedBonus = Math.max(0, Math.round(GAME.PTS_SPEED_MAX * (1 - rtMs / t.lifespan)));
             hudScore += GAME.PTS_GREEN + speedBonus;
-            popEffects.push({ x: tx * w, y: ty * h, startTime: now, color: '#22C55E', label: '+' + (GAME.PTS_GREEN + speedBonus) });
+            basePoints += BASE_POINTS_PER_GREEN;
+            streak++;
+            if (streak > bestStreak) bestStreak = streak;
+            popEffects.push({ x: curX * w, y: curY * h, startTime: now, color: '#22C55E', label: '+' + (GAME.PTS_GREEN + speedBonus) });
             sfxGreen(speedBonus);
-            _scheduleISI(now);
+            if (streak % ORB_TRIGGER === 0) {
+              _spawnOrb(lm, now, homeX, homeY);
+            }
+            hit = true;
             break;
           }
         }
       }
+      if (!hit) greenDraws.push({ t, x: curX, y: curY });
     }
-    if (greenTarget?.resolved) greenTarget = null;
+    activeGreens = activeGreens.filter(t => !t.resolved);
 
-    // ---- Resolve active RED trap ----
-    if (redTarget && !redTarget.resolved) {
-      const rt  = redTarget;
-      const rtx = rt.spawnTX;    // frozen
-      const rty = rt.spawnTY;
+    // ---- Resolve titanium ORBS ----
+    const orbDraws: Array<{ t: TitaniumOrb; x: number; y: number }> = [];
+    for (const t of activeOrbs) {
+      if (t.resolved) continue;
+      const { x: curX, y: curY } = _currentPos(t, now);
 
-      if (now - rt.spawnT >= rt.lifespan) {
-        rt.resolved = true; // expired harmlessly
-      } else if (lm && !isPoseLost) {
+      if (now - t.spawnT >= t.lifespan) {
+        t.resolved = true; // missed orb — no penalty, no streak effect, no miss count
+        continue;
+      }
+
+      let hit = false;
+      if (lm && !isPoseLost) {
         for (const side of ['L', 'R'] as const) {
-          if (rt.feetOutsideAtSpawn[side] && _footInside(side, rtx, rty, lm)) {
-            rt.resolved = true;
-            redBusts++;
-            hudScore = Math.max(0, hudScore + GAME.PTS_RED);
-            popEffects.push({ x: rtx * w, y: rty * h, startTime: now, color: '#ef4444', label: 'TRAP!' });
-            sfxRed();
+          if (t.feetOutsideAtSpawn[side] && _footInside(side, curX, curY, lm)) {
+            t.resolved = true;
+            orbsCollected++;
+            bonusPoints += ORB_POINTS;
+            popEffects.push({ x: curX * w, y: curY * h, startTime: now, color: '#D8DEE4', label: '+' + ORB_POINTS });
+            sfxGreen(0);
+            hit = true;
             break;
           }
         }
       }
+      if (!hit) orbDraws.push({ t, x: curX, y: curY });
     }
-    if (redTarget?.resolved) redTarget = null;
+    activeOrbs = activeOrbs.filter(t => !t.resolved);
 
     // ---- Render ----
+    // Order: floor tint → skeleton → red traps → titanium orbs → green targets → pop effects → banner → pose-lost text
     ctx.clearRect(0, 0, w, h);
+    drawKalariFloorTint(ctx, w, h);
     if (lm) drawSkeleton(lm, ctx, w, h);
 
-    // Active green target
-    if (greenTarget) {
-      const t  = greenTarget;
-      const tx = t.spawnTX;    // frozen — visual position matches hit-test position
-      const ty = t.spawnTY;
-      drawGreenTarget(ctx, tx * w, ty * h, radiusNorm * w, t.spawnT, now, t.lifespan);
+    for (const { t, x, y } of redDraws) {
+      drawRedTrap(ctx, x * w, y * h, radiusNorm * w, t.spawnT, now);
     }
-
-    // Active red trap
-    if (redTarget) {
-      const rt  = redTarget;
-      const rtx = rt.spawnTX;    // frozen
-      const rty = rt.spawnTY;
-      drawRedTrap(ctx, rtx * w, rty * h, radiusNorm * w, rt.spawnT, now);
+    for (const { t, x, y } of orbDraws) {
+      drawTitaniumOrb(ctx, x * w, y * h, radiusNorm * w, t.spawnT, now, t.lifespan);
+    }
+    for (const { t, x, y } of greenDraws) {
+      drawGreenTarget(ctx, x * w, y * h, radiusNorm * w, t.spawnT, now, t.lifespan);
     }
 
     // Pop effects
     _renderPops(ctx, now);
 
-    // Tier banner
+    // Window banner
     if (tierBanner && now < tierBanner.showUntil) {
       const fraction = (tierBanner.showUntil - now) / 1500;
       drawTierBanner(ctx, w, h, tierBanner.text, tierBanner.color, fraction);
@@ -371,90 +489,68 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   }
 
   // ============================================================
+  // Position — pure function of elapsed time. Called ONCE per
+  // target per frame; the caller reuses the same value for both
+  // the hit-test and the draw call. Never accumulate with += dt.
+  // ============================================================
+  function clampNorm(v: number): number {
+    return Math.min(1 - radiusNorm, Math.max(radiusNorm, v));
+  }
+
+  function _currentPos(
+    t: { spawnTX: number; spawnTY: number; driftDX: number; driftDY: number; spawnT: number; lifespan: number },
+    now: number,
+  ): { x: number; y: number } {
+    const p = Math.min(1, (now - t.spawnT) / t.lifespan);
+    const d = DRIFT_DISTANCE_K * base.stepReachX * p;
+    return {
+      x: clampNorm(t.spawnTX + t.driftDX * d),
+      y: clampNorm(t.spawnTY + t.driftDY * d),
+    };
+  }
+
+  // Random 45° diagonal, flipped if it would carry the target away from the
+  // user's centre. Outward drift at the edge of reach is what produces a lunge.
+  function _pickDrift(spawnTX: number, spawnTY: number, homeX: number, homeY: number): { dx: number; dy: number } {
+    const dir = DRIFT_DIRS[Math.floor(Math.random() * DRIFT_DIRS.length)];
+    const distNow   = dist({ x: spawnTX, y: spawnTY }, { x: homeX, y: homeY });
+    const testPoint = { x: spawnTX + dir.dx * 0.01, y: spawnTY + dir.dy * 0.01 };
+    const distAfter = dist(testPoint, { x: homeX, y: homeY });
+    if (distAfter > distNow) {
+      return { dx: -dir.dx, dy: -dir.dy };
+    }
+    return dir;
+  }
+
+  // ============================================================
   // Spawn helpers
   // ============================================================
-  function _spawnGreen(lm: NormalizedLandmark[] | null, now: number, homeX: number, homeY: number): void {
-    if (totalPresented >= MAX_GREEN) return;
-
-    const tier  = GAME.TIERS[tierIndex];
-    const slot  = _pickSlot(lm, homeX, homeY);
-    if (!slot) return;
-
-    const spawnTX = homeX + slot.mX * base.stepReachX;   // absolute spawn position — frozen
-    const spawnTY = homeY + slot.mY * base.stepReachY;
-    const feetOutsideAtSpawn = {
-      L: !_footInside('L', spawnTX, spawnTY, lm),
-      R: !_footInside('R', spawnTX, spawnTY, lm),
-    };
-
-    greenTarget = {
-      slotMX: slot.mX,
-      slotMY: slot.mY,
-      spawnTX,
-      spawnTY,
-      spawnT: now,
-      lifespan: tier.lifespan,
-      feetOutsideAtSpawn,
-      resolved: false,
-    };
-
-    totalPresented++;
-    tierPresented++;
-    sfxSpawn();
+  function _totalActiveCount(): number {
+    return activeGreens.filter(t => !t.resolved).length
+         + activeReds.filter(t => !t.resolved).length
+         + activeOrbs.filter(t => !t.resolved).length;
   }
 
-  function _spawnRed(lm: NormalizedLandmark[] | null, now: number, homeX: number, homeY: number): void {
-    if (redTarget) return;
-
-    const slot = _pickSlot(lm, homeX, homeY);
-    if (!slot) return;
-
-    const spawnTX = homeX + slot.mX * base.stepReachX;   // absolute spawn position — frozen
-    const spawnTY = homeY + slot.mY * base.stepReachY;
-    const feetOutsideAtSpawn = {
-      L: !_footInside('L', spawnTX, spawnTY, lm),
-      R: !_footInside('R', spawnTX, spawnTY, lm),
-    };
-
-    redTarget = {
-      slotMX: slot.mX,
-      slotMY: slot.mY,
-      spawnTX,
-      spawnTY,
-      spawnT: now,
-      lifespan: GAME.RED_TRAP_MS,
-      feetOutsideAtSpawn,
-      resolved: false,
-    };
+  // Greens, reds and orbs share one occupancy map — no two live targets share a slot.
+  function _slotOccupied(slotIndex: number): boolean {
+    return activeGreens.some(t => !t.resolved && t.slotIndex === slotIndex)
+        || activeReds.some(t => !t.resolved && t.slotIndex === slotIndex)
+        || activeOrbs.some(t => !t.resolved && t.slotIndex === slotIndex);
   }
 
-  function _scheduleISI(now: number): void {
-    // Check tier advance (before scheduling, using pre-advance tier count)
-    const preTier = GAME.TIERS[tierIndex];
-    if (tierPresented >= preTier.count && tierIndex < GAME.TIERS.length - 1) {
-      tierIndex++;
-      tierPresented = 0;
-      const tierName  = GAME.TIERS[tierIndex].name;
-      const colors    = ['#3b82f6', '#f59e0b', '#ef4444'];
-      tierBanner      = { text: tierName + '!', showUntil: now + 1500, color: colors[tierIndex] };
-      sfxGo();
-      speak(tierName + '!', 'high');
-    }
+  function _pickSlot(lm: NormalizedLandmark[] | null, homeX: number, homeY: number): { slot: typeof SLOT_DEFS[number]; slotIndex: number } | null {
+    const useDiagonal = Math.random() < DIAGONAL_SLOT_PROB;
+    const indexed  = SLOT_DEFS.map((s, i) => ({ s, i }));
+    const preferred = indexed.filter(({ s }) => s.diagonal === useDiagonal);
+    const fallback  = indexed.filter(({ s }) => s.diagonal !== useDiagonal);
 
-    isiActive    = true;
-    isiEnd       = now + GAME.TIERS[tierIndex].isi;
-    isiRedRolled = false;
-  }
-
-  function _pickSlot(lm: NormalizedLandmark[] | null, homeX: number, homeY: number): typeof SLOT_DEFS[number] | null {
-    const usePrimary = Math.random() < GAME.PRIMARY_SLOT_PROB;
-    let candidates = usePrimary
-      ? SLOT_DEFS.filter(s => s.primary)
-      : SLOT_DEFS.filter(s => !s.primary);
+    let candidates = preferred.filter(({ i }) => !_slotOccupied(i));
+    if (candidates.length === 0) candidates = fallback.filter(({ i }) => !_slotOccupied(i));
+    if (candidates.length === 0) return null;
 
     // Prefer slots where neither foot is already inside
     if (lm) {
-      const free = candidates.filter(s => {
+      const free = candidates.filter(({ s }) => {
         const sx = homeX + s.mX * base.stepReachX;
         const sy = homeY + s.mY * base.stepReachY;
         return !_footInside('L', sx, sy, lm) && !_footInside('R', sx, sy, lm);
@@ -462,7 +558,108 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       if (free.length > 0) candidates = free;
     }
 
-    return candidates[Math.floor(Math.random() * candidates.length)] || SLOT_DEFS[0];
+    const picked = candidates[Math.floor(Math.random() * candidates.length)];
+    return { slot: picked.s, slotIndex: picked.i };
+  }
+
+  function _spawnGreen(lm: NormalizedLandmark[] | null, now: number, homeX: number, homeY: number): void {
+    if (totalGreenSpawned >= TOTAL_GREEN) return;
+    if (_totalActiveCount() >= MAX_SIMULTANEOUS_TARGETS) return;
+
+    const picked = _pickSlot(lm, homeX, homeY);
+    if (!picked) return;
+    const { slot, slotIndex } = picked;
+
+    const spawnTX = homeX + slot.mX * base.stepReachX;   // drift ORIGIN, not the live position
+    const spawnTY = homeY + slot.mY * base.stepReachY;
+    const feetOutsideAtSpawn = {
+      L: !_footInside('L', spawnTX, spawnTY, lm),
+      R: !_footInside('R', spawnTX, spawnTY, lm),
+    };
+    const drift = _pickDrift(spawnTX, spawnTY, homeX, homeY);
+
+    activeGreens.push({
+      id: ++idCounter,
+      slotIndex,
+      slotMX: slot.mX,
+      slotMY: slot.mY,
+      spawnTX,
+      spawnTY,
+      driftDX: drift.dx,
+      driftDY: drift.dy,
+      spawnT: now,
+      lifespan: TARGET_LIFE_MS,
+      feetOutsideAtSpawn,
+      resolved: false,
+    });
+
+    totalGreenSpawned++;
+    sfxSpawn();
+  }
+
+  function _spawnRed(lm: NormalizedLandmark[] | null, now: number, homeX: number, homeY: number): void {
+    if (totalRedSpawned >= TOTAL_RED) return;
+    if (_totalActiveCount() >= MAX_SIMULTANEOUS_TARGETS) return;
+
+    const picked = _pickSlot(lm, homeX, homeY);
+    if (!picked) return;
+    const { slot, slotIndex } = picked;
+
+    const spawnTX = homeX + slot.mX * base.stepReachX;   // drift ORIGIN, not the live position
+    const spawnTY = homeY + slot.mY * base.stepReachY;
+    const feetOutsideAtSpawn = {
+      L: !_footInside('L', spawnTX, spawnTY, lm),
+      R: !_footInside('R', spawnTX, spawnTY, lm),
+    };
+    const drift = _pickDrift(spawnTX, spawnTY, homeX, homeY);
+
+    activeReds.push({
+      id: ++idCounter,
+      slotIndex,
+      slotMX: slot.mX,
+      slotMY: slot.mY,
+      spawnTX,
+      spawnTY,
+      driftDX: drift.dx,
+      driftDY: drift.dy,
+      spawnT: now,
+      lifespan: TARGET_LIFE_MS,
+      feetOutsideAtSpawn,
+      resolved: false,
+    });
+
+    totalRedSpawned++;
+  }
+
+  function _spawnOrb(lm: NormalizedLandmark[] | null, now: number, homeX: number, homeY: number): void {
+    if (_totalActiveCount() >= MAX_SIMULTANEOUS_TARGETS) return;
+
+    const picked = _pickSlot(lm, homeX, homeY);
+    if (!picked) return;
+    const { slot, slotIndex } = picked;
+
+    const spawnTX = homeX + slot.mX * base.stepReachX;   // drift ORIGIN, not the live position
+    const spawnTY = homeY + slot.mY * base.stepReachY;
+    const feetOutsideAtSpawn = {
+      L: !_footInside('L', spawnTX, spawnTY, lm),
+      R: !_footInside('R', spawnTX, spawnTY, lm),
+    };
+    const drift = _pickDrift(spawnTX, spawnTY, homeX, homeY);
+
+    activeOrbs.push({
+      id: ++idCounter,
+      slotIndex,
+      spawnTX,
+      spawnTY,
+      driftDX: drift.dx,
+      driftDY: drift.dy,
+      spawnT: now,
+      lifespan: ORB_LIFE_MS,
+      feetOutsideAtSpawn,
+      resolved: false,
+    });
+
+    orbsSpawned++;
   }
 
   // ============================================================
@@ -499,14 +696,14 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   // HUD update
   // ============================================================
   function _updateHUD(remain: number): void {
-    const tier = GAME.TIERS[tierIndex];
     callbacks.onHUDUpdate({
       hudScore,
-      tierIndex,
-      tierName:      tier.name,
+      tierIndex:     windowIdx - 1,
+      tierName:      WINDOW_NAMES[windowIdx - 1],
       remainSeconds: remain,
       greenBusts,
       redBusts,
+      orbs: orbsCollected,
     });
   }
 
@@ -530,13 +727,21 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       greenBusts,
       redBusts,
       misses,
-      targetsPresented: 24,
+      targetsPresented: TOTAL_GREEN,
       hitsFirstHalf,
       hitsSecondHalf,
       avgReactionMs:    avg,
       leftFootHits,
       rightFootHits,
       elapsed,
+      basePoints,
+      bonusPoints,
+      orbsCollected,
+      orbsSpawned,
+      bestStreak,
+      redsPresented: TOTAL_RED,
+      baseCeiling:   TOTAL_GREEN * BASE_POINTS_PER_GREEN,
+      bonusCeiling:  (TOTAL_GREEN / ORB_TRIGGER) * ORB_POINTS,
     };
 
     speak('Well done! Your footwork results are ready.');
@@ -565,14 +770,23 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       running        = true;
       finished       = false;
       phase          = 'countdown';
-      tierIndex      = 0;
-      tierPresented  = 0;
-      totalPresented = 0;
-      greenTarget    = null;
-      redTarget      = null;
-      isiActive      = false;
-      isiEnd         = 0;
-      isiRedRolled   = false;
+      windowIdx      = 1;
+
+      activeGreens   = [];
+      activeReds     = [];
+      activeOrbs     = [];
+      nextGreenSpawnAt  = 0;
+      pendingRedSpawnAt = [];
+      totalGreenSpawned = 0;
+      totalRedSpawned   = 0;
+      idCounter         = 0;
+
+      streak        = 0;
+      bestStreak    = 0;
+      orbsCollected = 0;
+      orbsSpawned   = 0;
+      basePoints    = 0;
+      bonusPoints   = 0;
 
       greenBusts     = 0;
       redBusts       = 0;

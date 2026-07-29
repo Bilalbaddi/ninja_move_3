@@ -2,27 +2,27 @@ import type { GameConfig } from './types';
 
 export const highKickConfig: GameConfig = {
   id: 'high-kick',
-  name: 'Great Warrior · Level 3',
+  name: 'Smash of a Soldier · Level 3',
   category: 'mobility',
   difficulty: 3,
-  durationSeconds: 75,
+  durationSeconds: 20,
   isKriya360: true,
   isVisible: true,
   sortOrder: 3,
   description:
-    'Kick each leg up through four orb tiers — waist, chest, shoulder, head — to measure hip flexion ROM. Three kicks per leg, both sides, with automatic leg-switch calibration.',
+    'Kick each leg up through four metal jelly balls stacked from belly to forehead height — 10 seconds per leg. Clear a leg with no wasted kick to drop a titanium helm, and clear both legs cleanly to open the Ayudhashala for a 15-second bonus round of alternating high kicks.',
 
   basicInfo: {
     tagline:
-      'Kick as high as you can, one leg at a time, and burst every orb from waist to head height. Walk away with a hip-flexion mobility score plus your mobility Muscle Age.',
+      'Kick as high as you can, one leg at a time, and burst all four balls from belly to forehead height before the 10-second window closes. A clean pass drops a titanium helm — clean both legs and the armoury opens for a bonus round.',
     outcome: 'Mobility score + Muscle Age',
     heroImage: '/games/high-kick/step-1.png',
     highlights: [
       'Standing, full body in frame',
-      'Kick each leg 3 times — both sides',
-      'Four orb tiers: waist → head',
+      '10 seconds per leg — clear all four balls',
+      'Four ball tiers: belly → forehead',
     ],
-    durationLabel: 'About 75 seconds',
+    durationLabel: 'About 20 seconds (plus bonus rounds)',
     posture: 'standing',
   },
 
@@ -33,17 +33,19 @@ export const highKickConfig: GameConfig = {
   ],
 
   detailedInstructions: {
-    title: 'Great Warrior · Level 3 — Assessment',
-    subtitle: 'Kick your leg up to burst orbs. Higher kick = more orbs burst = better hip flexion ROM score.',
+    title: 'Smash of a Soldier · Level 3 — ROM Assessment',
+    subtitle: 'Kick your leg up to burst four metal jelly balls stacked from belly to forehead height. Clear a leg with no wasted kick to earn a titanium helm.',
     quickSteps: [
       'Stand about 2 metres from the camera so your full body — head to feet — is visible.',
       'Keep both feet flat on the floor during calibration. The system locks your shoulder width as your body scale reference.',
-      'When play begins, kick your front leg straight up. Burst as many orbs as you can — waist (3 pts), chest (4 pts), shoulder (5 pts), head (6 pts).',
+      'When play begins, kick your front leg straight up. You have 10 seconds to burst all four balls — belly (5 pts), chest (10 pts), shoulder (20 pts), forehead (25 pts).',
       'Keep your trunk upright — leaning sideways triggers a lean penalty and subtracts points.',
-      'After 3 kicks on your first leg, a switch prompt appears. Stand level, then kick with your other leg for 3 more reps.',
-      'Your Mobility Age is computed from total orb busts and lean penalties, age-normalised by cohort.',
+      'Clear all four balls on a leg with no missed kick to drop a titanium helm — smash it within 3 seconds to claim it.',
+      'After leg 1, a switch prompt appears. Stand level, then kick with your other leg within its own 10-second window.',
+      'Clear both legs cleanly and the Ayudhashala opens: a 15-second bonus round of ten alternating high kicks at forehead height.',
+      'Your Mobility Age is computed from total ball bursts and lean penalties, age-normalised by cohort.',
     ],
-    safetyNotice: 'Stop immediately if you feel pain in your hip, knee, or lower back. Ensure clear space around you. Consult a physician before starting if you have any existing joint or mobility issues.',
+    safetyNotice: 'This level asks for kicks at forehead height, and the bonus round asks for repeated alternating high kicks over 15 seconds. Anyone with hip, hamstring, knee, or lower-back problems, or who is unsteady on one leg, should play Level 1 or 2 instead. Keep a wall or chair within reach. The bonus round is optional and can be stopped at any time with no score penalty. Stop immediately if you feel pain. Consult a physician before starting if you have any existing joint or mobility issues.',
     imageSteps: [
       { image: '/games/high-kick/step-1.png', caption: 'Stand tall and steady', stepTag: 'Step 1' },
       { image: '/games/high-kick/step-2.png', caption: 'Kick ONE leg straight up', stepTag: 'Step 2' },

@@ -22,7 +22,7 @@ import { CalibrationOverlay } from '@/components/games/calibration-overlay';
 
 type Phase = 'init' | 'loading' | 'calib' | 'playing' | 'done';
 
-const GAME_NAME = 'Chuvadukal · Level 1';
+const GAME_NAME = 'Boots on Ground · Level 1';
 
 const TIER_COLORS = ['#3b82f6', '#f59e0b', '#ef4444'];
 
@@ -48,9 +48,10 @@ export function GameLayer({ age, gender, onComplete }: GameLayerProps) {
     hudScore:      0,
     tierIndex:     0,
     tierName:      'Warm-up',
-    remainSeconds: 75,
+    remainSeconds: 30,
     greenBusts:    0,
     redBusts:      0,
+    orbs:          0,
   });
   const [poseLost, setPoseLost] = useState(false);
 
@@ -130,11 +131,11 @@ export function GameLayer({ age, gender, onComplete }: GameLayerProps) {
       stopDetLoop();
       if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
       cancelAllSpeech();
-      const rawScore = Math.round(Math.min(100, Math.max(0, (rawData.greenBusts / 24) * 100)));
+      const rawScore = Math.round(Math.min(100, Math.max(0, (rawData.greenBusts / rawData.targetsPresented) * 100)));
       setPhase('done');
       onCompleteRef.current({
         rawScore,
-        duration: 75,
+        duration: 30,
         rawData: rawData as unknown as Record<string, unknown>,
       } as GameResult);
     }
@@ -289,18 +290,19 @@ export function GameLayer({ age, gender, onComplete }: GameLayerProps) {
             <p className="text-[9px] text-slate-400 uppercase tracking-wider">SCORE</p>
             <p className="text-white font-bold text-[17px] tabular-nums">{hud.hudScore}</p>
           </div>
+          {/* Kosha — titanium orbs collected */}
+          <div className="absolute top-14 right-4 pointer-events-none">
+            <div className="flex items-center gap-2 bg-black/50 backdrop-blur-sm rounded-lg px-2.5 py-1.5">
+              <span className="text-[13px]" style={{ color: '#C9A227' }}>🏺</span>
+              <span className="text-[9px] text-slate-400 uppercase tracking-wider">KOSHA</span>
+              <span className="font-bold text-[14px] tabular-nums" style={{ color: '#C9A227' }}>{hud.orbs}</span>
+            </div>
+          </div>
           {/* Progress */}
           <div className="absolute bottom-5 left-4 pointer-events-none">
             <div className="flex items-center gap-2 bg-black/50 backdrop-blur-sm rounded-lg px-2.5 py-1.5">
               <span className="text-[9px] text-slate-400 uppercase tracking-wider">STEPS</span>
-              <span className="text-[#00E5CC] font-bold text-[14px] tabular-nums">{hud.greenBusts}/24</span>
-            </div>
-          </div>
-          {/* Traps */}
-          <div className="absolute bottom-5 right-4 pointer-events-none">
-            <div className="flex items-center gap-2 bg-black/50 backdrop-blur-sm rounded-lg px-2.5 py-1.5">
-              <span className="text-[9px] text-slate-400 uppercase tracking-wider">TRAPS</span>
-              <span className="text-red-400 font-bold text-[14px] tabular-nums">{hud.redBusts}</span>
+              <span className="text-[#00E5CC] font-bold text-[14px] tabular-nums">{hud.greenBusts}/60</span>
             </div>
           </div>
         </>

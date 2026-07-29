@@ -2,27 +2,27 @@ import type { GameConfig } from './types';
 
 export const greatWarriorL2Config: GameConfig = {
   id: 'great-warrior-l2',
-  name: 'Great Warrior · Level 2',
+  name: 'Smash of a Soldier · Level 2',
   category: 'mobility',
   difficulty: 2,
-  durationSeconds: 75,
+  durationSeconds: 20,
   isKriya360: true,
   isVisible: true,
   sortOrder: 2.66,
   description:
-    'Kick each leg up through two orb tiers — waist then chest — to measure hip flexion ROM. Three kicks per leg, both sides, with automatic leg-switch calibration.',
+    'Kick each leg up through four wooden jelly balls stacked from thigh to chest height, measuring hip flexion ROM. Ten seconds per leg, kick as many times as you need — clear all four with no wasted kick to open the Ayudhashala and claim a titanium cuirass.',
 
   basicInfo: {
     tagline:
-      'Kick one leg up to burst two orbs — waist then chest. Higher kicks burst more orbs for a better hip-flexion mobility score, plus your mobility Muscle Age.',
+      'Kick one leg up to burst four orbs stacked from thigh to chest. A clean, wasted-kick-free run within 10 seconds opens the Ayudhashala for a bonus titanium cuirass, plus your mobility Muscle Age.',
     outcome: 'Mobility score + Muscle Age',
     heroImage: '/games/great-warrior-l2/step-1.png',
     highlights: [
       'Standing, full body in frame',
-      'Kick each leg 3 times — both sides',
-      'Two orb tiers: waist → chest',
+      '10 seconds per leg — kick as many times as you need',
+      'Four orb tiers: thigh → chest',
     ],
-    durationLabel: 'About 75 seconds',
+    durationLabel: 'About 20 seconds',
     posture: 'standing',
   },
 
@@ -33,14 +33,16 @@ export const greatWarriorL2Config: GameConfig = {
   ],
 
   detailedInstructions: {
-    title: 'Great Warrior · Level 2 — Assessment',
-    subtitle: 'Kick your leg up to burst two orbs — waist then chest. Higher kick = more orbs burst = better hip flexion ROM score.',
+    title: 'Smash of a Soldier · Level 2 — ROM Assessment',
+    subtitle: 'Kick your leg up to burst four orbs stacked from thigh to chest. Clear all four with no wasted kick to open the Ayudhashala armoury.',
     quickSteps: [
       'Stand about 2 metres from the camera so your full body — head to feet — is visible.',
       'Keep both feet flat on the floor during calibration. The system locks your shoulder width as your body scale reference.',
-      'When play begins, kick your front leg straight up. Burst both orbs — waist (3 pts), chest (4 pts).',
+      'When play begins, kick your front leg straight up. Burst all four orbs — thigh (8), low (12), mid (18), chest (22 pts).',
+      'You have 10 seconds per leg and can kick as many times as you need — an orb once burst stays burst.',
       'Keep your trunk upright — leaning sideways triggers a lean penalty and subtracts points.',
-      'After 3 kicks on your first leg, a switch prompt appears. Stand level, then kick with your other leg for 3 more reps.',
+      'Clear all four orbs with no wasted kick and the Ayudhashala opens — smash the titanium cuirass drop within 3 seconds for a bonus.',
+      'After your first leg, a switch prompt appears. Stand level, then kick with your other leg.',
       'Your Mobility Age is computed from total orb busts and lean penalties, age-normalised by cohort.',
     ],
     safetyNotice: 'Stop immediately if you feel pain in your hip, knee, or lower back. Ensure clear space around you. Consult a physician before starting if you have any existing joint or mobility issues.',

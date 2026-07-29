@@ -137,6 +137,7 @@ export function drawFish(
   alpha: number,
   body: string,
   tail: string,
+  phase = 0,
 ): void {
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
@@ -146,6 +147,11 @@ export function drawFish(
 
   const bw = radius * 1.5;
   const bh = radius * 0.9;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(Math.sin(phase) * 0.06);
+  ctx.translate(-cx, -cy);
 
   ctx.fillStyle = bodyColor;
   ctx.beginPath();
@@ -159,6 +165,27 @@ export function drawFish(
   ctx.arc(eyeX, eyeY, radius * 0.12, 0, Math.PI * 2);
   ctx.fill();
 
+  const finRootX = cx - bw * 0.05;
+  const finRootY = cy + bh * 0.55;
+  const finLen   = bw * 0.35;
+  ctx.save();
+  ctx.translate(finRootX, finRootY);
+  ctx.rotate(Math.sin(phase + 0.8) * 0.5);
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha)) * 0.85;
+  ctx.fillStyle = tailColor;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(finLen * 0.3, finLen * 0.9);
+  ctx.lineTo(-finLen * 0.5, finLen * 0.7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  const tailRootX = cx + bw * 0.7;
+  ctx.save();
+  ctx.translate(tailRootX, cy);
+  ctx.rotate(Math.sin(phase) * 0.35);
+  ctx.translate(-tailRootX, -cy);
   const tailTipX = cx + bw * 1.0;
   ctx.fillStyle  = tailColor;
   ctx.beginPath();
@@ -167,11 +194,60 @@ export function drawFish(
   ctx.lineTo(cx + bw * 0.7, cy + bh * 0.7);
   ctx.closePath();
   ctx.fill();
+  ctx.restore();
 
   ctx.fillStyle = 'rgba(255,255,255,0.2)';
   ctx.beginPath();
   ctx.ellipse(cx - bw * 0.1, cy - bh * 0.4, bw * 0.35, bh * 0.25, -0.3, 0, Math.PI * 2);
   ctx.fill();
+
+  ctx.restore();
+
+  ctx.restore();
+}
+
+const LIGHT_BAND_COUNT = 5;
+const LIGHT_BAND_ANGLE = 12 * Math.PI / 180;
+const LIGHT_BAND_SPEED = 14;
+
+export function drawShallowWater(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  now: number,
+): void {
+  ctx.save();
+
+  const silt = ctx.createLinearGradient(0, 0, 0, h);
+  silt.addColorStop(0, 'rgba(74, 96, 62, 0.16)');
+  silt.addColorStop(1, 'rgba(46, 62, 40, 0.22)');
+  ctx.fillStyle = silt;
+  ctx.fillRect(0, 0, w, h);
+
+  const bandW = w * 0.06;
+  for (let i = 0; i < LIGHT_BAND_COUNT; i++) {
+    const x = ((i / LIGHT_BAND_COUNT) * w + (now / 1000) * LIGHT_BAND_SPEED) % (w + 200) - 100;
+    ctx.save();
+    ctx.translate(x, 0);
+    ctx.rotate(LIGHT_BAND_ANGLE);
+    const grd = ctx.createLinearGradient(0, 0, bandW, 0);
+    grd.addColorStop(0, 'rgba(215, 240, 200, 0.10)');
+    grd.addColorStop(1, 'rgba(215, 240, 200, 0)');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, -50, bandW, h + 100);
+    ctx.restore();
+  }
+
+  const shimmerH = h * 0.10;
+  ctx.beginPath();
+  ctx.strokeStyle = 'rgba(200, 235, 215, 0.13)';
+  ctx.lineWidth   = 2;
+  for (let x = 0; x <= w; x += 8) {
+    const y = shimmerH * 0.5 + Math.sin(x * 0.04 + now / 400) * shimmerH * 0.4;
+    if (x === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
 
   ctx.restore();
 }

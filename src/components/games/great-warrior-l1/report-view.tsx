@@ -28,6 +28,10 @@ function recTitle(pct: number): string {
   return 'See Your Physio';
 }
 
+function sideLabel(s: 'L' | 'R' | null): string {
+  return s === 'L' ? 'Left' : s === 'R' ? 'Right' : 'Unknown';
+}
+
 function recText(pct: number): string {
   if (pct >= 87.5) return 'Outstanding hip flexion ROM! Both legs showed high kick consistency with minimal trunk compensation. Maintain this with regular hip flexor stretching and dynamic kick drills.';
   if (pct >= 75)   return 'Good hip kick height. You performed well on both legs. To push higher, focus on hip flexor lengthening and hamstring flexibility through full range of motion.';
@@ -71,7 +75,7 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
         {/* ── Header ── */}
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#00E5CC] font-heading">
-            Great Warrior · Level 1
+            Smash of a Soldier · Level 1 · Meythari
           </p>
           <h1 className="text-[22px] font-bold font-heading mt-1">Your Results</h1>
           <p className="text-[12px] text-slate-400 mt-0.5">
@@ -107,7 +111,7 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
         {/* ── Key numbers ── */}
         <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 grid grid-cols-3 gap-3 text-center">
           {([
-            { label: 'Orb Busts',      value: (rawData.greenBusts ?? 0) + '/6', color: 'text-emerald-400' },
+            { label: 'Orb Busts',      value: (rawData.greenBusts ?? 0) + '/' + (rawData.orbsTotal ?? 8), color: 'text-emerald-400' },
             { label: 'Lean Penalties', value: String(rawData.redBusts ?? 0),     color: 'text-red-400'     },
             { label: 'Mobility Age',   value: String(scores.musculage),          color: heroColor           },
           ] as const).map(({ label, value, color }) => (
@@ -137,6 +141,10 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
               </div>
             ))}
           </div>
+          <p className="text-[11px] text-slate-500">
+            {sideLabel(rawData.leg1Side)} leg {rawData.leg1CleanLadder ? 'cleared a clean ladder' : 'did not clear a clean ladder'} ·{' '}
+            {sideLabel(rawData.leg2Side)} leg {rawData.leg2CleanLadder ? 'cleared a clean ladder' : 'did not clear a clean ladder'}
+          </p>
           {asymTiers > 0 ? (
             <div className="bg-yellow-900/20 border border-yellow-500/30 rounded-xl p-3">
               <p className="text-[12px] text-yellow-300 leading-relaxed">
@@ -153,12 +161,39 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
           )}
         </div>
 
+        {/* ── Ayudhashala & bonus ── */}
+        <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-3">
+          <p className="text-[11px] font-semibold text-slate-400">Ayudhashala & Bonus</p>
+          <div className="grid grid-cols-2 gap-3 text-center">
+            <div>
+              <p className="text-[20px] font-bold text-amber-400">{rawData.gearCollected ?? 0}/2</p>
+              <p className="text-[10px] text-slate-500 mt-0.5">Titanium Greaves</p>
+            </div>
+            <div>
+              <p className="text-[20px] font-bold text-emerald-400">
+                {(rawData.leg1CleanLadder ? 1 : 0) + (rawData.leg2CleanLadder ? 1 : 0)}/2
+              </p>
+              <p className="text-[10px] text-slate-500 mt-0.5">Clean Ladders</p>
+            </div>
+          </div>
+          <div className="pt-2 border-t border-white/10 space-y-1.5 text-[12px]">
+            <div className="flex justify-between">
+              <span className="text-slate-500">Base points</span>
+              <span className="font-medium text-white">{rawData.basePoints ?? 0} / {rawData.baseCeiling ?? 120}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Bonus points{rawData.perfectGame ? ' (incl. perfect game +30)' : ''}</span>
+              <span className="font-medium text-[#00E5CC]">{rawData.bonusPoints ?? 0} / {rawData.bonusCeiling ?? 40}</span>
+            </div>
+          </div>
+        </div>
+
         {/* ── Scoring pipeline ── */}
         <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-2">
           <p className="text-[11px] font-semibold text-slate-400">How Your Score Was Calculated (Scoring Pipeline)</p>
           <div className="space-y-1.5 text-[12px]">
             {([
-              { label: 'Orbs popped (Orb busts)',           value: `${rawData.greenBusts ?? 0}/6 → Green band ${scores.xb}`, colour: 'text-emerald-400' },
+              { label: 'Orbs popped (Orb busts)',           value: `${rawData.greenBusts ?? 0}/${rawData.orbsTotal ?? 8} → Green band ${scores.xb}`, colour: 'text-emerald-400' },
               { label: 'Points lost for leaning back (Lean penalties)',       value: `${rawData.redBusts ?? 0} → Red band ${scores.yb}`,        colour: 'text-red-400'     },
               { label: 'Score before age adjustment (Pre-conditioned)',      value: `${scores.preCondPct.toFixed(1)}% (70% green + 30% red)`,  colour: 'text-white'       },
               { label: 'Your age group (Age cohort)',           value: AGE_COHORTS[scores.cohort],                                colour: 'text-white'       },

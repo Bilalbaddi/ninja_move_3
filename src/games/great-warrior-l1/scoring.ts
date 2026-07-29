@@ -1,12 +1,12 @@
 // scoring.ts — Great Warrior · Level 1 scoring pipeline (PURE — no DOM)
 // Framework: identical to FA7 High Front Kick — Excel age-norm 6×5 matrix, 70/30 green/red
 // weighting — except bandGreenBusts is recalibrated to a hit-rate against this level's
-// MAX_ORBS (relaxed, level-aware scoring), since Level 1 presents far fewer orbs than the
-// 24-orb Level 3 ceiling.
+// MAX_ORBS (relaxed, level-aware scoring), since every level now presents the same 8-orb
+// ladder (4 orbs × 2 legs) rather than a level-scaled tier count.
 
 // Great Warrior — relaxed, level-aware scoring. Framework identical to High Front Kick;
 // only the green band is recalibrated to a hit-rate so hitting the available orbs scores well.
-const MAX_ORBS = 6;   // Level 1 = 6 ; Level 2 = 12  (Level 3 = 24, handled separately)
+const MAX_ORBS = 8;   // 4 orbs × 2 legs — one clean pass per leg (all three levels)
 
 // Band index 0..4 → percentage fraction (not %)
 const BAND_PCT = [0.61, 0.71, 0.81, 0.91, 1.00];

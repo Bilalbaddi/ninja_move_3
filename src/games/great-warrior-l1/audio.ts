@@ -101,6 +101,13 @@ export function playCountdownTick(): void {
   playTone(900, 70, 'sine', 0.2);
 }
 
+// Ayudhashala doors opening — low bell, ~1.2s, layered partials for a bell-like decay
+export function playAyudhashalaBell(): void {
+  playTone(165, 1100, 'sine', 0.18);
+  playTone(220, 1200, 'sine', 0.28);
+  setTimeout(() => playTone(330, 900, 'sine', 0.14), 40);
+}
+
 // ── Speech ────────────────────────────────────────────────────
 // WeakMap used to track utterance text instead of adding non-standard _text property
 const utteranceTextMap = new WeakMap<SpeechSynthesisUtterance, string>();
