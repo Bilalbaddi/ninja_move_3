@@ -32,25 +32,40 @@ export interface CheckItem {
 }
 
 export interface GreenTarget {
-  slotMX:           number;
-  slotMY:           number;
-  spawnTX:          number;
-  spawnTY:          number;
-  spawnT:           number;
-  lifespan:         number;
+  id:                 number;
+  slotIndex:          number;
+  slotMX:             number;
+  slotMY:             number;
+  spawnTX:            number;
+  spawnTY:            number;
+  spawnT:             number;
+  lifespan:           number;
   feetOutsideAtSpawn: { L: boolean; R: boolean };
-  resolved:         boolean;
+  resolved:           boolean;
 }
 
 export interface RedTarget {
-  slotMX:           number;
-  slotMY:           number;
-  spawnTX:          number;
-  spawnTY:          number;
-  spawnT:           number;
-  lifespan:         number;
+  id:                 number;
+  slotIndex:          number;
+  slotMX:             number;
+  slotMY:             number;
+  spawnTX:            number;
+  spawnTY:            number;
+  spawnT:             number;
+  lifespan:           number;
   feetOutsideAtSpawn: { L: boolean; R: boolean };
-  resolved:         boolean;
+  resolved:           boolean;
+}
+
+export interface TitaniumOrb {
+  id:                 number;
+  slotIndex:          number;
+  spawnTX:            number;
+  spawnTY:            number;
+  spawnT:             number;
+  lifespan:           number;
+  feetOutsideAtSpawn: { L: boolean; R: boolean };
+  resolved:           boolean;
 }
 
 export interface PopEffect {
@@ -69,11 +84,12 @@ export interface TierBanner {
 
 export interface HUDState {
   hudScore:      number;
-  tierIndex:     number;
-  tierName:      string;
+  tierIndex:     number;      // reused as window index 0|1|2
+  tierName:      string;      // 'Warm-up' | 'Build' | 'Surge'
   remainSeconds: number;
   greenBusts:    number;
   redBusts:      number;
+  orbs:          number;
 }
 
 export interface RawGameData {
@@ -81,13 +97,21 @@ export interface RawGameData {
   greenBusts:       number;
   redBusts:         number;
   misses:           number;
-  targetsPresented: number;
+  targetsPresented: number;   // 60
   hitsFirstHalf:    number;
   hitsSecondHalf:   number;
   avgReactionMs:    number | null;
   leftFootHits:     number;
   rightFootHits:    number;
   elapsed:          number;
+  basePoints:       number;
+  bonusPoints:      number;
+  orbsCollected:    number;
+  orbsSpawned:      number;
+  bestStreak:       number;
+  redsPresented:    number;   // literal 12
+  baseCeiling:      number;   // literal 120
+  bonusCeiling:     number;   // literal 60
 }
 
 export interface CalibrationUIState {

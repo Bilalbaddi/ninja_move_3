@@ -117,6 +117,73 @@ export function drawGreenTarget(ctx: CanvasRenderingContext2D, x: number, y: num
   ctx.restore();
 }
 
+// Draw active titanium orb: brushed-metal disc + shrinking lifespan ring
+export function drawTitaniumOrb(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, spawnT: number, now: number, lifespan: number): void {
+  const elapsed  = now - spawnT;
+  const fraction = Math.min(1, elapsed / lifespan); // 0→1 as window closes
+
+  ctx.save();
+
+  // Outer glow
+  const glow = ctx.createRadialGradient(x, y, radius * 0.3, x, y, radius * 2.2);
+  glow.addColorStop(0, 'rgba(154,165,177,0.35)');
+  glow.addColorStop(1, 'rgba(154,165,177,0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x, y, radius * 2.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Brushed-metal disc fill
+  const grad = ctx.createRadialGradient(x - radius * 0.3, y - radius * 0.3, radius * 0.1, x, y, radius);
+  grad.addColorStop(0,    '#F2F5F7');
+  grad.addColorStop(0.55, '#9AA5B1');
+  grad.addColorStop(1,    '#4A535E');
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Thin rim
+  ctx.strokeStyle = '#D8DEE4';
+  ctx.lineWidth   = 2;
+  ctx.stroke();
+
+  // Highlight dot
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.beginPath();
+  ctx.arc(x - radius * 0.3, y - radius * 0.3, radius * 0.25, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Shrinking lifespan ring — same countdown affordance as drawGreenTarget
+  const ringRadius = radius * (1.5 - fraction * 0.5); // shrinks from 1.5× to 1×
+  const ringAlpha  = 1 - fraction * 0.4;
+  ctx.strokeStyle = `rgba(216,222,228,${ringAlpha})`;
+  ctx.lineWidth   = 3;
+  ctx.beginPath();
+  ctx.arc(x, y, ringRadius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Urgency ring — flashes red when < 30% time left
+  if (fraction > 0.70) {
+    const urgAlpha = (fraction - 0.70) / 0.30;
+    ctx.strokeStyle = `rgba(239,68,68,${urgAlpha * 0.8})`;
+    ctx.lineWidth   = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 1.1, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+// Full-canvas Kalari floor tint — subtle wash only, camera feed must stay visible
+export function drawKalariFloorTint(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  ctx.save();
+  ctx.fillStyle = 'rgba(122,58,34,0.14)';
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+}
+
 // Draw active red trap: pulsing red disc
 export function drawRedTrap(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, spawnT: number, now: number): void {
   const pulse = 0.5 + 0.5 * Math.sin((now - spawnT) / 120);

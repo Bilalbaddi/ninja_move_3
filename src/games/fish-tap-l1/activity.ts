@@ -11,7 +11,7 @@
 //   W3 (20-30s): 3 fish/s  · 2.0 pt/tap · max 30   Total max = 100
 
 import type { NormalizedLandmark, CalibrationData, RawGameData, HUDState, FrameCallback, Fish, FishColor, Pearl, PopEffect } from './types';
-import { drawSkeleton, drawFish, drawPearl, drawHandGlow } from './ui';
+import { drawSkeleton, drawFish, drawPearl, drawHandGlow, drawShallowWater } from './ui';
 import { playFishPop, playWindowChime, playCompleteChime, playCountdownTick, speak, cancelAllSpeech } from './audio';
 
 const GAME_DURATION     = 30000;
@@ -29,6 +29,8 @@ const WINDOW_SCHEDULE: Record<number, { spawnInterval: number; pointsPerTap: num
 
 const FISH_RADIUS    = 36;
 const CROSS_SECONDS: Record<number, number> = { 1: 6, 2: 4, 3: 2 };
+const SWIM_HZ = 2.2;
+const BOB_K   = 0.22;
 const MAX_FRAME_DT   = 0.25;
 const TAP_RADIUS     = 50;
 const POSE_LOST_MS   = 3000;
@@ -424,11 +426,14 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     _updatePearls(now, handPoints);
 
     ctx.clearRect(0, 0, w, h);
+    drawShallowWater(ctx, w, h, now);
     if (landmarks) drawSkeleton(landmarks, ctx, w, h);
     for (const fish of activeFish) {
       if (fish.alpha > 0) {
         const hex = FISH_COLOR_HEX[fish.color];
-        drawFish(ctx, fish.cx, fish.cy, fish.radius, fish.alpha, hex.body, hex.tail);
+        const phase = (now / 1000) * SWIM_HZ * Math.PI * 2 + fish.id * 0.7;
+        const drawY = fish.cy + Math.sin(phase * 0.5) * fish.radius * BOB_K;
+        drawFish(ctx, fish.cx, drawY, fish.radius, fish.alpha, hex.body, hex.tail, phase);
       }
     }
     for (const pearl of activePearls) {

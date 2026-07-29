@@ -66,26 +66,33 @@ export function drawSkeleton(landmarks: NormalizedLandmark[], ctx: CanvasRenderi
   }
 }
 
+// Metal (Angathari) ball palette — cool brushed steel, brighter for higher tiers
+const METAL_COLORS = ['#B7C0C9', '#C7CFD6', '#D7DEE3', '#E3E8ED'];
+
 // Draw a single orb in the vertical ladder
 // tier: 0=waist, 1=chest, 2=shoulder, 3=head
 // busted: already hit in this rep
-export function drawOrb(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, busted: boolean, tier: number): void {
+// style: 'jelly' (default) | 'wood' | 'metal' — Angathari (Level 3) uses 'metal'
+export function drawOrb(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, busted: boolean, tier: number, style: 'jelly' | 'wood' | 'metal' = 'jelly'): void {
   ctx.save();
 
+  const isMetal = style === 'metal';
+
   // Outer glow — stronger for higher tiers
+  const glowColor = isMetal ? '148,163,184' : '34,197,94';
   const glowAlpha = busted ? 0.6 : 0.15 + tier * 0.08;
   const glowR     = radius * (busted ? 2.5 : 1.8);
   const glow      = ctx.createRadialGradient(x, y, radius * 0.3, x, y, glowR);
-  glow.addColorStop(0, `rgba(34,197,94,${glowAlpha})`);
-  glow.addColorStop(1, 'rgba(34,197,94,0)');
+  glow.addColorStop(0, `rgba(${glowColor},${glowAlpha})`);
+  glow.addColorStop(1, `rgba(${glowColor},0)`);
   ctx.fillStyle = glow;
   ctx.beginPath();
   ctx.arc(x, y, glowR, 0, Math.PI * 2);
   ctx.fill();
 
   // Ball fill — brighter for higher tier; fully lit when busted
-  const c0 = busted ? '#86EFAC' : TIER_COLORS[tier];
-  const c1 = busted ? '#16A34A' : '#064E3B';
+  const c0 = isMetal ? (busted ? '#F1F5F9' : METAL_COLORS[tier]) : (busted ? '#86EFAC' : TIER_COLORS[tier]);
+  const c1 = isMetal ? (busted ? '#94A3B8' : '#5A646F') : (busted ? '#16A34A' : '#064E3B');
   const grad = ctx.createRadialGradient(x - radius * 0.3, y - radius * 0.3, radius * 0.1, x, y, radius);
   grad.addColorStop(0, c0);
   grad.addColorStop(1, c1);
@@ -97,7 +104,7 @@ export function drawOrb(ctx: CanvasRenderingContext2D, x: number, y: number, rad
   ctx.globalAlpha = 1.0;
 
   // Border
-  ctx.strokeStyle = busted ? '#BBF7D0' : GREEN;
+  ctx.strokeStyle = isMetal ? (busted ? '#F8FAFC' : '#8B96A3') : (busted ? '#BBF7D0' : GREEN);
   ctx.lineWidth   = busted ? 3 : 1.5;
   ctx.stroke();
 
@@ -106,6 +113,196 @@ export function drawOrb(ctx: CanvasRenderingContext2D, x: number, y: number, rad
   ctx.beginPath();
   ctx.arc(x - radius * 0.3, y - radius * 0.3, radius * 0.25, 0, Math.PI * 2);
   ctx.fill();
+
+  ctx.restore();
+}
+
+// Ayudhashala helm drop — rope + helm silhouette, at forehead height
+export function drawGearDrop(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, ropeTopY: number, claimed: boolean): void {
+  ctx.save();
+
+  // Rope
+  ctx.strokeStyle = 'rgba(200,200,200,0.6)';
+  ctx.lineWidth   = 2;
+  ctx.beginPath();
+  ctx.moveTo(x, ropeTopY);
+  ctx.lineTo(x, y - radius);
+  ctx.stroke();
+
+  if (!claimed) {
+    // Outer glow
+    const glow = ctx.createRadialGradient(x, y, radius * 0.3, x, y, radius * 2.2);
+    glow.addColorStop(0, 'rgba(226,232,240,0.5)');
+    glow.addColorStop(1, 'rgba(226,232,240,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Helm silhouette (dome + brim)
+    const grad = ctx.createRadialGradient(x - radius * 0.3, y - radius * 0.4, radius * 0.1, x, y, radius);
+    grad.addColorStop(0, '#F1F5F9');
+    grad.addColorStop(1, '#64748B');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth   = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#94A3B8';
+    ctx.fillRect(x - radius * 1.15, y - 3, radius * 2.3, 8);
+
+    // Crest
+    ctx.fillStyle = '#B45309';
+    ctx.fillRect(x - 3, y - radius * 1.5, 6, radius * 0.6);
+  }
+
+  ctx.restore();
+}
+
+// Armoury Rush war-gear piece — smaller metallic disc on a rope at forehead height
+export function drawRushPiece(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, ropeTopY: number): void {
+  ctx.save();
+
+  ctx.strokeStyle = 'rgba(200,200,200,0.6)';
+  ctx.lineWidth   = 2;
+  ctx.beginPath();
+  ctx.moveTo(x, ropeTopY);
+  ctx.lineTo(x, y - radius);
+  ctx.stroke();
+
+  const glow = ctx.createRadialGradient(x, y, radius * 0.3, x, y, radius * 2.4);
+  glow.addColorStop(0, 'rgba(255,170,60,0.45)');
+  glow.addColorStop(1, 'rgba(255,170,60,0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x, y, radius * 2.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  const grad = ctx.createRadialGradient(x - radius * 0.3, y - radius * 0.3, radius * 0.1, x, y, radius);
+  grad.addColorStop(0, '#E3E8ED');
+  grad.addColorStop(1, '#5A646F');
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.strokeStyle = '#F59E0B';
+  ctx.lineWidth   = 2.5;
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.beginPath();
+  ctx.arc(x - radius * 0.3, y - radius * 0.3, radius * 0.22, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+// Ayudhashala armoury doors — teak leaves with iron bands, sliding open from centre to reveal
+// a warm interior glow. Drawn behind the skeleton; camera feed must stay visible throughout.
+export function drawArmouryDoors(ctx: CanvasRenderingContext2D, w: number, h: number, openFrac: number): void {
+  if (openFrac <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = 0.55;
+
+  const x0    = w * 0.28;
+  const x1    = w * 0.72;
+  const y0    = h * 0.04;
+  const y1    = h * 0.62;
+  const cx    = (x0 + x1) / 2;
+  const cy    = (y0 + y1) / 2;
+  const doorH = y1 - y0;
+  const leafW = (x1 - x0) / 2;
+  const slide = openFrac * leafW;
+
+  // Warm interior glow, behind the leaves — strengthens with openFrac
+  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, leafW * 2.2);
+  glow.addColorStop(0, `rgba(255,196,110,${0.30 * openFrac})`);
+  glow.addColorStop(1, 'rgba(255,196,110,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(cx - leafW * 2.5, y0, leafW * 5, doorH);
+
+  _drawDoorLeaf(ctx, cx - leafW - slide, y0, leafW, doorH, 'left');
+  _drawDoorLeaf(ctx, cx + slide, y0, leafW, doorH, 'right');
+
+  ctx.restore();
+}
+
+function _drawDoorLeaf(ctx: CanvasRenderingContext2D, lx: number, ly: number, lw: number, lh: number, side: 'left' | 'right'): void {
+  ctx.save();
+
+  // Leaf fill — dark aged teak
+  const grad = ctx.createLinearGradient(lx, ly, lx, ly + lh);
+  grad.addColorStop(0, '#3A2415');
+  grad.addColorStop(1, '#1E120A');
+  ctx.fillStyle = grad;
+  ctx.fillRect(lx, ly, lw, lh);
+
+  // Iron bands
+  ctx.fillStyle = '#6E6A63';
+  const bandH = Math.max(2, lh * 0.035);
+  for (const frac of [0.16, 0.5, 0.84]) {
+    ctx.fillRect(lx, ly + lh * frac - bandH / 2, lw, bandH);
+  }
+
+  // Ring handle near the inner edge
+  const handleX = side === 'left' ? lx + lw * 0.88 : lx + lw * 0.12;
+  const handleY = ly + lh * 0.5;
+  ctx.strokeStyle = '#6E6A63';
+  ctx.lineWidth   = 2;
+  ctx.beginPath();
+  ctx.arc(handleX, handleY, lw * 0.07, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+// Kalari arena tint — subtle full-canvas wash beneath everything; camera feed must stay visible
+export function drawKalariTint(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  ctx.save();
+  ctx.fillStyle = 'rgba(122,58,34,0.14)';
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+}
+
+// Armoury Rush lamp-flare — warm overlay, ramps in then holds for the window
+export function drawLampFlare(ctx: CanvasRenderingContext2D, w: number, h: number, progress: number): void {
+  ctx.save();
+  const alpha = Math.min(1, progress) * 0.18;
+  ctx.fillStyle = `rgba(255,170,60,${alpha})`;
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+}
+
+// Full-width banner for Ayudhashala / Armoury Rush announcements — counter-mirrors for readability
+export function drawAyudhashalaBanner(ctx: CanvasRenderingContext2D, w: number, h: number, text: string, progress: number): void {
+  if (progress >= 1) return;
+  ctx.save();
+
+  ctx.scale(-1, 1);
+  ctx.translate(-w, 0);
+
+  const alpha = progress < 0.85 ? 1 : (1 - progress) / 0.15;
+  ctx.globalAlpha = alpha;
+
+  const fontSize = Math.max(20, Math.round(w * 0.038));
+  ctx.font = `900 ${fontSize}px "Space Grotesk", sans-serif`;
+
+  const boxY = h * 0.32;
+  const boxH = fontSize * 2.2;
+
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.fillRect(0, boxY, w, boxH);
+
+  ctx.fillStyle    = '#FFB547';
+  ctx.textAlign    = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor  = 'rgba(0,0,0,0.9)';
+  ctx.shadowBlur   = 10;
+  ctx.fillText(text, w / 2, boxY + boxH / 2);
 
   ctx.restore();
 }

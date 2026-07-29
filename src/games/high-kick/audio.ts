@@ -101,6 +101,34 @@ export function playCountdownTick(): void {
   playTone(900, 70, 'sine', 0.2);
 }
 
+// Ayudhashala opens — low bell, ~1.2s
+export function playAyudhashalaBell(): void {
+  playTone(220, 500, 'sine', 0.3);
+  setTimeout(() => playTone(165, 700, 'sine', 0.25), 150);
+}
+
+// Armoury Rush unlocked — rising war horn, ~1.5s
+export function playWarHorn(): void {
+  try {
+    const ctx = getCtx();
+    const osc = ctx.createOscillator();
+    const g   = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(140, ctx.currentTime);
+    osc.frequency.linearRampToValueAtTime(320, ctx.currentTime + 1.5);
+    g.gain.value = 0.2;
+    const endTime = ctx.currentTime + 1.5;
+    g.gain.setValueAtTime(0.2, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, endTime);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(ctx.currentTime);
+    osc.stop(endTime);
+  } catch (e) {
+    console.warn('[HighKick][AUDIO] war horn failed:', (e as Error).message);
+  }
+}
+
 // ── Speech ────────────────────────────────────────────────────
 // WeakMap used to track utterance text instead of adding non-standard _text property
 const utteranceTextMap = new WeakMap<SpeechSynthesisUtterance, string>();

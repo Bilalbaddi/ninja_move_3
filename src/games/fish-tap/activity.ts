@@ -23,7 +23,7 @@ import type {
   NormalizedLandmark, CalibrationData, RawGameData, HUDState, FrameCallback,
   Fish, PopEffect, LargeFish, BlackFish, Pearl, FishColor, Edge,
 } from './types';
-import { drawSkeleton, drawFish, drawHandGlow, drawPearl, drawBlackFish, drawSangamTint } from './ui';
+import { drawSkeleton, drawFish, drawHandGlow, drawPearl, drawBlackFish, drawSangamTint, drawSangamWater } from './ui';
 import { playFishPop, playWindowChime, playCompleteChime, playCountdownTick, playSangamSwell, speak, cancelAllSpeech } from './audio';
 
 const GAME_DURATION     = 30000;
@@ -81,6 +81,12 @@ const FISH_COLOR_HEX: Record<FishColor, { body: string; tail: string }> = {
   orange: { body: '#FF9A3D', tail: '#D96A11' },
 };
 const LARGE_FISH_HEX = { body: '#9AA5B1', tail: '#6B7683' };
+
+// ── Visual layer constants (draw-time only — no effect on mechanics) ─────────────
+const SWIM_HZ       = 3.0;
+const LARGE_SWIM_HZ = 1.8;
+const BLACK_SWIM_HZ = 1.1;
+const BOB_K         = 0.20;
 
 const EDGES: Edge[] = ['top', 'right', 'bottom', 'left'];
 const BLACK_EDGES: Array<'left' | 'right'> = ['left', 'right'];
@@ -773,18 +779,35 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     }
 
     ctx.clearRect(0, 0, w, h);
+    drawSangamWater(ctx, w, h, now, sangamAlerted);
     drawSangamTint(ctx, w, h, sangamTintAlpha);
     if (landmarks) drawSkeleton(landmarks, ctx, w, h);
     for (const fish of activeLargeFish) {
-      if (fish.alpha > 0) drawFish(ctx, fish.cx, fish.cy, fish.radius, fish.alpha, LARGE_FISH_HEX.body, LARGE_FISH_HEX.tail);
+      if (fish.alpha > 0) {
+        const heading = Math.atan2(fish.vy, fish.vx);
+        const phase   = (now / 1000) * LARGE_SWIM_HZ * Math.PI * 2 + fish.id * 0.7;
+        const sway    = Math.sin(phase * 0.5) * fish.radius * BOB_K;
+        const drawX   = fish.cx + Math.cos(heading + Math.PI / 2) * sway;
+        const drawY   = fish.cy + Math.sin(heading + Math.PI / 2) * sway;
+        drawFish(ctx, drawX, drawY, fish.radius, fish.alpha, LARGE_FISH_HEX.body, LARGE_FISH_HEX.tail, heading, phase);
+      }
     }
     for (const fish of activeBlackFish) {
-      if (fish.alpha > 0) drawBlackFish(ctx, fish.cx, fish.cy, fish.radius, fish.alpha);
+      if (fish.alpha > 0) {
+        const heading = Math.atan2(fish.vy, fish.vx);
+        const phase   = (now / 1000) * BLACK_SWIM_HZ * Math.PI * 2 + fish.id * 0.7;
+        drawBlackFish(ctx, fish.cx, fish.cy, fish.radius, fish.alpha, heading, phase);
+      }
     }
     for (const fish of activeFish) {
       if (fish.alpha > 0) {
-        const hex = FISH_COLOR_HEX[fish.color];
-        drawFish(ctx, fish.cx, fish.cy, fish.radius, fish.alpha, hex.body, hex.tail);
+        const hex     = FISH_COLOR_HEX[fish.color];
+        const heading = Math.atan2(fish.vy, fish.vx);
+        const phase   = (now / 1000) * SWIM_HZ * Math.PI * 2 + fish.id * 0.7;
+        const sway    = Math.sin(phase * 0.5) * fish.radius * BOB_K;
+        const drawX   = fish.cx + Math.cos(heading + Math.PI / 2) * sway;
+        const drawY   = fish.cy + Math.sin(heading + Math.PI / 2) * sway;
+        drawFish(ctx, drawX, drawY, fish.radius, fish.alpha, hex.body, hex.tail, heading, phase);
       }
     }
     for (const pearl of activePearls) {

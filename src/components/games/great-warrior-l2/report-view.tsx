@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * ReportView — Great Warrior · Level 2.
+ * ReportView — Smash of a Soldier · Level 2 (Kolthari).
  * Port of High Front Kick report.js: musculage/mobility-age hero, per-leg breakdown, pipeline, recommendation.
  */
 
@@ -11,7 +11,7 @@ import { computeCDE, AGE_COHORTS } from '@/games/great-warrior-l2/scoring';
 import type { RawGameData } from '@/games/great-warrior-l2/types';
 import type { ReportViewProps } from '@/components/games/registry';
 
-const TIER_LABELS = ['Waist', 'Chest', 'Shoulder', 'Head'];
+const TIER_LABELS = ['Thigh', 'Low', 'Mid', 'Chest'];
 
 function interpretation(ageDiff: number): string {
   if (ageDiff < -5)  return 'Your hip flexion range is tracking younger than your age — excellent functional kick height!';
@@ -71,7 +71,7 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
         {/* ── Header ── */}
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#00E5CC] font-heading">
-            Great Warrior · Level 2
+            Smash of a Soldier · Level 2 · Kolthari
           </p>
           <h1 className="text-[22px] font-bold font-heading mt-1">Your Results</h1>
           <p className="text-[12px] text-slate-400 mt-0.5">
@@ -107,7 +107,7 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
         {/* ── Key numbers ── */}
         <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 grid grid-cols-3 gap-3 text-center">
           {([
-            { label: 'Orb Busts',      value: (rawData.greenBusts ?? 0) + '/12', color: 'text-emerald-400' },
+            { label: 'Orb Busts',      value: (rawData.greenBusts ?? 0) + '/' + (rawData.orbsTotal ?? 8), color: 'text-emerald-400' },
             { label: 'Lean Penalties', value: String(rawData.redBusts ?? 0),     color: 'text-red-400'     },
             { label: 'Mobility Age',   value: String(scores.musculage),          color: heroColor           },
           ] as const).map(({ label, value, color }) => (
@@ -151,6 +151,56 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
               </p>
             </div>
           )}
+          {(() => {
+            const s1 = rawData.leg1Side, s2 = rawData.leg2Side;
+            const c1 = !!rawData.leg1CleanLadder, c2 = !!rawData.leg2CleanLadder;
+            if (!s1 && !s2) return null;
+            const clearedSides = [c1 ? s1 : null, c2 ? s2 : null].filter(Boolean);
+            const missedSides  = [!c1 ? s1 : null, !c2 ? s2 : null].filter(Boolean);
+            return (
+              <div className="bg-black/20 rounded-xl p-3">
+                <p className="text-[12px] text-slate-300 leading-relaxed">
+                  <strong>Side read:</strong>{' '}
+                  {clearedSides.length > 0
+                    ? `${clearedSides.join(' & ')} side${clearedSides.length > 1 ? 's' : ''} cleared a clean ladder.`
+                    : 'No side cleared a clean ladder this run.'}
+                  {missedSides.length > 0 && ` ${missedSides.join(' & ')} side${missedSides.length > 1 ? 's' : ''} did not.`}
+                </p>
+              </div>
+            );
+          })()}
+        </div>
+
+        {/* ── The Ayudhashala ── */}
+        <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-3">
+          <p className="text-[11px] font-semibold text-slate-400">The Ayudhashala — Armoury Rewards</p>
+          <div className="grid grid-cols-2 gap-3 text-center">
+            <div className="bg-black/30 rounded-xl p-3">
+              <p className="text-[20px] font-bold text-amber-300">{rawData.gearCollected ?? 0}/2</p>
+              <p className="text-[10px] text-slate-500 mt-0.5">Titanium Cuirass</p>
+            </div>
+            <div className="bg-black/30 rounded-xl p-3">
+              <p className="text-[20px] font-bold text-[#00E5CC]">
+                {(rawData.leg1CleanLadder ? 1 : 0) + (rawData.leg2CleanLadder ? 1 : 0)}/2
+              </p>
+              <p className="text-[10px] text-slate-500 mt-0.5">Clean Ladders</p>
+            </div>
+          </div>
+          <div className="flex justify-between text-[12px] pt-1">
+            <span className="text-slate-500">Base points</span>
+            <span className="font-medium text-white">{rawData.basePoints ?? 0} / {rawData.baseCeiling ?? 120}</span>
+          </div>
+          <div className="flex justify-between text-[12px]">
+            <span className="text-slate-500">Bonus points</span>
+            <span className="font-medium text-amber-300">{rawData.bonusPoints ?? 0} / {rawData.bonusCeiling ?? 40}</span>
+          </div>
+          {rawData.perfectGame && (
+            <div className="bg-amber-900/20 border border-amber-500/30 rounded-xl p-3">
+              <p className="text-[12px] text-amber-300 leading-relaxed">
+                <strong>Perfect Game!</strong> All four orbs burst on both legs — +30 bonus earned.
+              </p>
+            </div>
+          )}
         </div>
 
         {/* ── Scoring pipeline ── */}
@@ -158,7 +208,7 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
           <p className="text-[11px] font-semibold text-slate-400">How Your Score Was Calculated (Scoring Pipeline)</p>
           <div className="space-y-1.5 text-[12px]">
             {([
-              { label: 'Orbs popped (Orb busts)',           value: `${rawData.greenBusts ?? 0}/12 → Green band ${scores.xb}`, colour: 'text-emerald-400' },
+              { label: 'Orbs popped (Orb busts)',           value: `${rawData.greenBusts ?? 0}/${rawData.orbsTotal ?? 8} → Green band ${scores.xb}`, colour: 'text-emerald-400' },
               { label: 'Points lost for leaning back (Lean penalties)',       value: `${rawData.redBusts ?? 0} → Red band ${scores.yb}`,        colour: 'text-red-400'     },
               { label: 'Score before age adjustment (Pre-conditioned)',      value: `${scores.preCondPct.toFixed(1)}% (70% green + 30% red)`,  colour: 'text-white'       },
               { label: 'Your age group (Age cohort)',           value: AGE_COHORTS[scores.cohort],                                colour: 'text-white'       },
@@ -183,7 +233,7 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
 
         {/* ── Disclaimer ── */}
         <p className="text-[11px] text-slate-600 leading-relaxed">
-          Great Warrior · Level 2 is a wellness assessment, not a diagnostic tool. Mobility Age is a tracking metric,
+          Smash of a Soldier · Level 2 is a wellness assessment, not a diagnostic tool. Mobility Age is a tracking metric,
           not a medical result. Skip if you have hip, knee, or back pain. Consult a physician before starting.
           Clear space around you to avoid injury during kicking.
         </p>

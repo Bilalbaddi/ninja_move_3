@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * GameLayer — Great Warrior · Level 2.
+ * GameLayer — Smash of a Soldier · Level 2 (Kolthari).
  *
- * Phase machine: init → loading → calib → leg1_play → switch_prompt → leg2_calib → leg2_play → done
+ * Phase machine: init → loading → calib → leg1_play → switch_prompt → leg2_calib → leg2_play → [ayudhashala] → done
  * Mirror convention: CSS scaleX(-1) on canvas; raw lm.x * w in game engine.
  */
 
@@ -17,9 +17,9 @@ import type {
 import type { GameLayerProps } from '@/components/games/registry';
 import { CalibrationOverlay } from '@/components/games/calibration-overlay';
 
-type Phase = 'init' | 'loading' | 'calib' | 'leg1_play' | 'switch_prompt' | 'leg2_calib' | 'leg2_play' | 'done';
+type Phase = 'init' | 'loading' | 'calib' | 'leg1_play' | 'switch_prompt' | 'leg2_calib' | 'leg2_play' | 'ayudhashala' | 'done';
 
-const GAME_NAME = 'Great Warrior · Level 2';
+const GAME_NAME = 'Smash of a Soldier · Level 2';
 
 export function GameLayer({ onComplete }: GameLayerProps) {
   const videoRef  = useRef<HTMLVideoElement>(null);
@@ -37,12 +37,14 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     showTimeout: false,
   });
   const [hud, setHud] = useState<HUDState>({
-    hudScore:   0,
-    legLabel:   'Leg 1',
-    repsDone:   0,
-    repsTotal:  3,
-    greenBusts: 0,
-    redBusts:   0,
+    hudScore:    0,
+    legLabel:    'Leg 1',
+    orbsBurst:   0,
+    orbsTotal:   4,
+    greenBusts:  0,
+    redBusts:    0,
+    gear:        0,
+    legRemainMs: 10000,
   });
   const [switchCountdown, setSwitchCountdown] = useState(4);
   const [leg2CalibUI, setLeg2CalibUI]         = useState<CalibrationUIState>({
@@ -130,11 +132,11 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       stopDetLoop();
       if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
       cancelAllSpeech();
-      const rawScore = Math.round(Math.min(100, Math.max(0, rawData.greenBusts / 12 * 100)));
+      const rawScore = Math.round(Math.min(100, Math.max(0, rawData.greenBusts / rawData.orbsTotal * 100)));
       setPhase('done');
       onCompleteRef.current({
         rawScore,
-        duration: 75,
+        duration: Math.round(rawData.elapsed),
         rawData: rawData as unknown as Record<string, unknown>,
       });
     }
@@ -165,6 +167,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         else if (gamePhase === 'switch_prompt') setPhase('switch_prompt');
         else if (gamePhase === 'leg2_calib') setPhase('leg2_calib');
         else if (gamePhase === 'leg2_play') setPhase('leg2_play');
+        else if (gamePhase === 'ayudhashala') setPhase('ayudhashala');
         else if (gamePhase === 'complete') setPhase('done');
       },
       onSwitchCountdown: (n) => { if (alive) setSwitchCountdown(n); },
@@ -241,7 +244,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const showCalibOverlay = phase === 'init' || phase === 'loading' || phase === 'calib';
-  const showHUD          = phase === 'leg1_play' || phase === 'leg2_play';
+  const showHUD          = phase === 'leg1_play' || phase === 'leg2_play' || phase === 'ayudhashala';
   const showSwitch       = phase === 'switch_prompt';
   const showLeg2Calib    = phase === 'leg2_calib';
 
@@ -315,16 +318,26 @@ export function GameLayer({ onComplete }: GameLayerProps) {
           <div className="absolute top-4 left-4 pointer-events-none">
             <p className="text-[#00E5CC] text-[13px] font-bold drop-shadow">{hud.legLabel}</p>
           </div>
-          {/* Reps — top center */}
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 pointer-events-none">
+          {/* Leg countdown + orbs — top center */}
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 pointer-events-none text-center">
             <p className="text-white font-bold text-[16px] tabular-nums drop-shadow-lg">
-              {hud.repsDone} / {hud.repsTotal} reps
+              {Math.ceil(hud.legRemainMs / 1000)}s
+            </p>
+            <p className="text-[#00E5CC] font-semibold text-[12px] tabular-nums drop-shadow-lg">
+              {hud.orbsBurst}/4
             </p>
           </div>
           {/* Score — top right */}
           <div className="absolute top-3 right-4 text-right pointer-events-none">
             <p className="text-[9px] text-slate-400 uppercase tracking-wider">SCORE</p>
             <p className="text-white font-bold text-[17px] tabular-nums">{hud.hudScore}</p>
+          </div>
+          {/* Kosha (Ayudhashala gear) — beneath SCORE, top right */}
+          <div className="absolute top-14 right-4 pointer-events-none">
+            <div className="flex items-center gap-2 bg-black/50 backdrop-blur-sm rounded-lg px-2.5 py-1.5">
+              <span className="text-amber-400 text-[12px] leading-none">⛨</span>
+              <span className="text-amber-300 font-bold text-[14px] tabular-nums">{hud.gear}</span>
+            </div>
           </div>
           {/* Orb busts — bottom left */}
           <div className="absolute bottom-5 left-4 pointer-events-none">

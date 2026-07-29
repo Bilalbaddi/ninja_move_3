@@ -32,14 +32,16 @@ export interface CheckItem {
 }
 
 export interface GreenTarget {
-  slotMX:           number;
-  slotMY:           number;
-  spawnTX:          number;
-  spawnTY:          number;
-  spawnT:           number;
-  lifespan:         number;
+  id:                 number;
+  slotIndex:          number;
+  slotMX:             number;
+  slotMY:             number;
+  spawnTX:            number;
+  spawnTY:            number;
+  spawnT:             number;
+  lifespan:           number;
   feetOutsideAtSpawn: { L: boolean; R: boolean };
-  resolved:         boolean;
+  resolved:           boolean;
 }
 
 export interface RedTarget {
@@ -51,6 +53,17 @@ export interface RedTarget {
   lifespan:         number;
   feetOutsideAtSpawn: { L: boolean; R: boolean };
   resolved:         boolean;
+}
+
+export interface TitaniumOrb {
+  id:                 number;
+  slotIndex:          number;
+  spawnTX:            number;
+  spawnTY:            number;
+  spawnT:             number;
+  lifespan:           number;
+  feetOutsideAtSpawn: { L: boolean; R: boolean };
+  resolved:           boolean;
 }
 
 export interface PopEffect {
@@ -74,6 +87,7 @@ export interface HUDState {
   remainSeconds: number;
   greenBusts:    number;
   redBusts:      number;
+  orbs:          number;
 }
 
 export interface RawGameData {
@@ -88,6 +102,13 @@ export interface RawGameData {
   leftFootHits:     number;
   rightFootHits:    number;
   elapsed:          number;
+  basePoints:       number;
+  bonusPoints:      number;
+  orbsCollected:    number;
+  orbsSpawned:      number;
+  bestStreak:       number;
+  baseCeiling:      number;
+  bonusCeiling:     number;
 }
 
 export interface CalibrationUIState {

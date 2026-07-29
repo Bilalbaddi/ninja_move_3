@@ -17,7 +17,7 @@ import type {
   NormalizedLandmark, CalibrationData, RawGameData, HUDState, FrameCallback,
   Fish, LargeFish, Pearl, MangroveRoot, PopEffect, FishColor,
 } from './types';
-import { drawSkeleton, drawFish, drawPearl, drawMangroveRoot, drawHandGlow } from './ui';
+import { drawSkeleton, drawFish, drawPearl, drawMangroveRoot, drawHandGlow, drawDeepWater } from './ui';
 import { playFishPop, playWindowChime, playCompleteChime, playCountdownTick, speak, cancelAllSpeech } from './audio';
 
 const GAME_DURATION     = 30000;
@@ -59,6 +59,10 @@ const LARGE_SPAWN_INTERVAL       = 1000;
 const LARGE_FISH_TOTAL           = 30;
 
 const ROOT_COUNT: Record<number, number> = { 1: 2, 2: 4, 3: 6 };
+
+const SWIM_HZ       = 2.6; // slightly faster than L1 — deeper water, quicker fish
+const LARGE_SWIM_HZ = 1.6; // big fish beat slower
+const BOB_K         = 0.22; // × radius — draw-only vertical oscillation, hit test still uses fish.cy
 
 export interface ActivityCallbacks {
   startDetectionLoop: (cb: FrameCallback) => void;
@@ -585,15 +589,22 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     _updatePearls(now, handPoints);
 
     ctx.clearRect(0, 0, w, h);
+    drawDeepWater(ctx, w, h, now);
     for (const root of mangroveRoots) drawMangroveRoot(ctx, root.x, root.y, root.scale, 1);
     if (landmarks) drawSkeleton(landmarks, ctx, w, h);
     for (const fish of activeLargeFish) {
-      if (fish.alpha > 0) drawFish(ctx, fish.cx, fish.cy, fish.radius, fish.alpha, LARGE_FISH_HEX.body, LARGE_FISH_HEX.tail);
+      if (fish.alpha > 0) {
+        const largePhase = (now / 1000) * LARGE_SWIM_HZ * Math.PI * 2 + fish.id * 0.7;
+        const drawY       = fish.cy + Math.sin(largePhase * 0.5) * fish.radius * BOB_K;
+        drawFish(ctx, fish.cx, drawY, fish.radius, fish.alpha, LARGE_FISH_HEX.body, LARGE_FISH_HEX.tail, fish.dir, largePhase);
+      }
     }
     for (const fish of activeFish) {
       if (fish.alpha > 0) {
-        const hex = FISH_COLOR_HEX[fish.color];
-        drawFish(ctx, fish.cx, fish.cy, fish.radius, fish.alpha, hex.body, hex.tail);
+        const hex   = FISH_COLOR_HEX[fish.color];
+        const phase = (now / 1000) * SWIM_HZ * Math.PI * 2 + fish.id * 0.7;
+        const drawY = fish.cy + Math.sin(phase * 0.5) * fish.radius * BOB_K;
+        drawFish(ctx, fish.cx, drawY, fish.radius, fish.alpha, hex.body, hex.tail, fish.dir, phase);
       }
     }
     for (const pearl of activePearls) {

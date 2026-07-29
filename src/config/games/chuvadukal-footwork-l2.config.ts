@@ -2,20 +2,20 @@ import type { GameConfig } from './types';
 
 export const chuvadukalFootworkL2Config: GameConfig = {
   id: 'chuvadukal-footwork-l2',
-  name: 'Chuvadukal · Level 2',
+  name: 'Boots on Ground · Level 2',
   category: 'reflex',
   difficulty: 2,
-  durationSeconds: 75,
+  durationSeconds: 30,
   isKriya360: false,
   isVisible: true,
   sortOrder: 5.66,
   description:
-    'Step on green floor targets before they close, avoid red traps — medium tempo, faster than Level 1, slower than Level 3. Three escalating tiers (Warm-up, Build, Surge) test lower-limb reaction speed across 24 targets.',
+    'Step on green floor targets the instant they appear — density ramps from 1 per second to 3 per second over 30 seconds, 60 targets total in wide straight-line patterns. Avoid red traps: they cost no points but break your streak. Five clean steps in a row releases a titanium orb for bonus points.',
 
   // ── Layer 2a: Basic-info (summary + base/home photo) ───────────────────────
   basicInfo: {
     tagline:
-      'How fast are your feet when the floor lights up? Step on the green tiles the moment they appear and dodge the red traps — medium tempo, faster than Level 1, slower than Level 3. Walk away with a footwork reflex score plus your reflex Muscle Age.',
+      'How fast are your feet when the floor lights up? Step on the green tiles the instant they appear in wide straight-line patterns — the pace climbs from 1 target a second to 3 a second over just 30 seconds. Dodge the red traps (no point penalty, but they snap your streak) and chain five clean steps to release a titanium orb. Walk away with a footwork reflex score plus your reflex Muscle Age.',
     outcome: 'Reflex score + Muscle Age',
     heroImage: '/games/chuvadukal-footwork/step-1.png',
     highlights: [
@@ -23,7 +23,7 @@ export const chuvadukalFootworkL2Config: GameConfig = {
       'Both feet active the whole time',
       'Medium tempo · faster than Level 1, slower than Level 3',
     ],
-    durationLabel: '75 seconds',
+    durationLabel: '30 seconds',
     posture: 'standing',
   },
 
@@ -36,16 +36,17 @@ export const chuvadukalFootworkL2Config: GameConfig = {
 
   // ── Layer 2c: Detailed instructions (opt-in) — imageSteps use all three ─────
   detailedInstructions: {
-    title: 'Chuvadukal · Level 2 — Assessment',
-    subtitle: 'Step on green targets as they appear at your feet. Avoid red traps. Medium tempo of the ladder — faster than Level 1, slower than Level 3.',
+    title: 'Boots on Ground · Level 2 — Reflex Assessment',
+    subtitle: 'Green targets appear around you in wide straight-line patterns — step on each within 3 seconds. Avoid red traps. Pace climbs from 1 target a second to 3 a second over 30 seconds.',
     quickSteps: [
       'Stand about 1.5–2 metres from the camera so your full body is visible from head to feet.',
       'Stand with feet roughly shoulder-width apart, flat on the floor.',
       'A 3-second countdown will start — get ready!',
-      'Step on green targets when they appear. Step away before the ring closes.',
-      'Avoid red traps — stepping on them deducts points.',
-      'Tier 1 (Warm-up): medium-slow targets · Tier 2 (Build): medium · Tier 3 (Surge): medium-fast — between Level 1 and Level 3.',
-      '24 total targets across 75 seconds — score as many steps as you can.',
+      'Green targets appear around you in wide straight-line patterns — step on each within 3 seconds.',
+      'The pace climbs from 1 target a second to 3 a second over 30 seconds — 60 targets total.',
+      'Red targets must be avoided — they cost no points but break your streak.',
+      'Five clean steps in a row releases a titanium orb for bonus points.',
+      'Feet only — never bend down to use your hands.',
     ],
     safetyNotice: 'Ensure a clear, non-slip floor with space to step in all directions. Stop if you feel dizzy or lose balance. Consult a physician before starting if you have balance or lower-limb issues.',
     imageSteps: [

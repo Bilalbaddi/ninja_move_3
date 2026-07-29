@@ -2,28 +2,28 @@ import type { GameConfig } from './types';
 
 export const chuvadukalFootworkConfig: GameConfig = {
   id: 'chuvadukal-footwork',
-  name: 'Chuvadukal · Level 3',
+  name: 'Boots on Ground · Level 3',
   category: 'reflex',
   difficulty: 3,
-  durationSeconds: 75,
+  durationSeconds: 30,
   isKriya360: false,
   isVisible: true,
   sortOrder: 6,
   description:
-    'Step on green floor targets before they close, avoid red traps — three escalating tiers (Warm-up, Build, Surge) test lower-limb reaction speed across 24 targets.',
+    'Targets appear on sharp diagonals and slide as you approach — step onto moving floor targets, avoid red traps, and chain five clean steps in a row to release a titanium orb. A time-driven density ramp (1/s, then 2/s, then 3/s) tests lower-limb reaction speed across 60 targets.',
 
   // ── Layer 2a: Basic-info (summary + base/home photo) ───────────────────────
   basicInfo: {
     tagline:
-      'How fast are your feet when the floor lights up? Step on the green tiles the moment they appear and dodge the red traps — walk away with a footwork reflex score plus your reflex Muscle Age.',
+      'The floor moves under sharp diagonal angles now. Step onto green tiles before they slide away, dodge the red traps, and chain clean steps to earn titanium orbs — walk away with a footwork reflex score plus your reflex Muscle Age.',
     outcome: 'Reflex score + Muscle Age',
     heroImage: '/games/chuvadukal-footwork/step-1.png',
     highlights: [
       'Standing, full body in frame',
       'Both feet active the whole time',
-      'Speed ramps across three tiers',
+      'Targets drift — intercept, don’t chase',
     ],
-    durationLabel: '75 seconds',
+    durationLabel: '30 seconds',
     posture: 'standing',
   },
 
@@ -36,18 +36,20 @@ export const chuvadukalFootworkConfig: GameConfig = {
 
   // ── Layer 2c: Detailed instructions (opt-in) — imageSteps use all three ─────
   detailedInstructions: {
-    title: 'Chuvadukal Footwork — Assessment',
-    subtitle: 'Step on green targets as they appear at your feet. Avoid red traps. Three tiers of increasing speed test your lower-limb reaction.',
+    title: 'Boots on Ground · Level 3 — Reflex Assessment',
+    subtitle: 'Targets appear on sharp diagonals and slide as you approach — intercept a moving target, not a fixed one. Avoid red traps. A rising density ramp tests your lower-limb reaction.',
     quickSteps: [
       'Stand about 1.5–2 metres from the camera so your full body is visible from head to feet.',
       'Stand with feet roughly shoulder-width apart, flat on the floor.',
       'A 3-second countdown will start — get ready!',
-      'Step on green targets when they appear. Step away before the ring closes.',
-      'Avoid red traps — stepping on them deducts points.',
-      'Tier 1 (Warm-up): slow targets · Tier 2 (Build): medium · Tier 3 (Surge): fast.',
-      '24 total targets across 75 seconds — score as many steps as you can.',
+      'Step onto green targets as they appear and slide along a diagonal — you must intercept them, not just step where they first appeared.',
+      'Each target lives for 3 seconds before it closes.',
+      'Avoid red traps — they cost no points, but stepping on one breaks your clean-step streak.',
+      'Five clean steps in a row releases a titanium orb — step on it for bonus points.',
+      'Feet only — never bend down to use your hands.',
+      'Density ramps up in three windows (1 target/second, then 2, then 3) — 60 total targets across 30 seconds.',
     ],
-    safetyNotice: 'Ensure a clear, non-slip floor with space to step in all directions. Stop if you feel dizzy or lose balance. Consult a physician before starting if you have balance or lower-limb issues.',
+    safetyNotice: 'Ensure a clear, non-slip floor with space to step in all directions. This level asks you to step onto moving targets — anyone unsteady on their feet should play Level 1 or 2 instead, and keep a wall or chair within reach. Stop if you feel dizzy or lose balance. Consult a physician before starting if you have balance or lower-limb issues.',
     imageSteps: [
       { image: '/games/chuvadukal-footwork/step-1.png', caption: 'Stand ready at your home base', stepTag: 'Step 1' },
       { image: '/games/chuvadukal-footwork/step-2.png', caption: 'Step onto the GREEN tile', stepTag: 'Step 2' },

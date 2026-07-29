@@ -129,14 +129,88 @@ export function drawCalibrationInstruction(
   ctx.restore();
 }
 
+// Swim-animation amplitudes (radians) — see UI fix prompt §2.2.
+const TAIL_WAG_AMPLITUDE = 0.35;
+const FIN_SWING_AMPLITUDE = 0.5;
+const FIN_PHASE_OFFSET = 0.8;
+const BODY_ROLL_AMPLITUDE = 0.06;
+
+function _drawFinAt(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  bw: number,
+  bh: number,
+  alpha: number,
+  tail: string,
+  phase: number,
+): void {
+  const finRootX = cx - bw * 0.1;
+  const finRootY = cy + bh * 0.75;
+  const finBaseAngle = Math.PI / 2 - 0.4;
+  const finAngle = finBaseAngle + Math.sin(phase + FIN_PHASE_OFFSET) * FIN_SWING_AMPLITUDE;
+  const finLength = radius * 0.55;
+  const finWidth = radius * 0.22;
+
+  const perp = finAngle + Math.PI / 2;
+  const p1x = finRootX + Math.cos(perp) * finWidth;
+  const p1y = finRootY + Math.sin(perp) * finWidth;
+  const p2x = finRootX - Math.cos(perp) * finWidth;
+  const p2y = finRootY - Math.sin(perp) * finWidth;
+  const tipX = finRootX + Math.cos(finAngle) * finLength;
+  const tipY = finRootY + Math.sin(finAngle) * finLength;
+
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha)) * 0.85;
+  ctx.fillStyle = tail;
+  ctx.beginPath();
+  ctx.moveTo(p1x, p1y);
+  ctx.lineTo(tipX, tipY);
+  ctx.lineTo(p2x, p2y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function _drawTailAt(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  bw: number,
+  bh: number,
+  tail: string,
+  phase: number,
+): void {
+  const tailRootX = cx + bw * 0.7;
+  const tailRootY = cy;
+  const tailWag = Math.sin(phase) * TAIL_WAG_AMPLITUDE;
+
+  ctx.save();
+  ctx.translate(tailRootX, tailRootY);
+  ctx.rotate(tailWag);
+  ctx.translate(-tailRootX, -tailRootY);
+
+  ctx.fillStyle = tail;
+  ctx.beginPath();
+  ctx.moveTo(cx + bw * 0.7, cy - bh * 0.7);
+  ctx.lineTo(cx + bw * 1.0, cy);
+  ctx.lineTo(cx + bw * 0.7, cy + bh * 0.7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 export function drawFish(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   radius: number,
   alpha = 1,
-  body = '#00E5CC',
-  tail = '#00B3A0',
+  body: string = TEAL,
+  tail: string = '#00B3A0',
+  heading = Math.PI,
+  phase = 0,
 ): void {
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
@@ -146,6 +220,11 @@ export function drawFish(
 
   const bw = radius * 1.5;
   const bh = radius * 0.9;
+
+  const bodyRoll = Math.sin(phase) * BODY_ROLL_AMPLITUDE;
+  ctx.translate(cx, cy);
+  ctx.rotate(heading + Math.PI + bodyRoll);
+  ctx.translate(-cx, -cy);
 
   ctx.fillStyle = bodyColor;
   ctx.beginPath();
@@ -159,14 +238,8 @@ export function drawFish(
   ctx.arc(eyeX, eyeY, radius * 0.12, 0, Math.PI * 2);
   ctx.fill();
 
-  const tailTipX = cx + bw * 1.0;
-  ctx.fillStyle  = tailColor;
-  ctx.beginPath();
-  ctx.moveTo(cx + bw * 0.7, cy - bh * 0.7);
-  ctx.lineTo(tailTipX, cy);
-  ctx.lineTo(cx + bw * 0.7, cy + bh * 0.7);
-  ctx.closePath();
-  ctx.fill();
+  _drawTailAt(ctx, cx, cy, bw, bh, tailColor, phase);
+  _drawFinAt(ctx, cx, cy, radius, bw, bh, alpha, tailColor, phase);
 
   ctx.fillStyle = 'rgba(255,255,255,0.2)';
   ctx.beginPath();
@@ -182,6 +255,8 @@ export function drawBlackFish(
   cy: number,
   radius: number,
   alpha = 1,
+  heading = Math.PI,
+  phase = 0,
 ): void {
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
@@ -192,6 +267,10 @@ export function drawBlackFish(
 
   const bw = radius * 1.5;
   const bh = radius * 0.9;
+
+  ctx.translate(cx, cy);
+  ctx.rotate(heading + Math.PI);
+  ctx.translate(-cx, -cy);
 
   ctx.fillStyle = bodyColor;
   ctx.beginPath();
@@ -211,6 +290,14 @@ export function drawBlackFish(
   ctx.lineWidth   = 1;
   ctx.stroke();
 
+  const tailRootX = cx + bw * 0.7;
+  const tailRootY = cy;
+  const tailWag = Math.sin(phase) * TAIL_WAG_AMPLITUDE;
+  ctx.save();
+  ctx.translate(tailRootX, tailRootY);
+  ctx.rotate(tailWag);
+  ctx.translate(-tailRootX, -tailRootY);
+
   const tailTipX = cx + bw * 1.0;
   ctx.fillStyle  = tailColor;
   ctx.beginPath();
@@ -222,6 +309,7 @@ export function drawBlackFish(
   ctx.strokeStyle = rimColor;
   ctx.lineWidth   = 1.5;
   ctx.stroke();
+  ctx.restore();
 
   ctx.restore();
 }
@@ -253,6 +341,73 @@ export function drawPearl(
   ctx.beginPath();
   ctx.ellipse(cx - radius * 0.35, cy - radius * 0.35, radius * 0.22, radius * 0.14, -0.4, 0, Math.PI * 2);
   ctx.fill();
+
+  ctx.restore();
+}
+
+const SANGAM_WATER_TOP    = 'rgba(10, 20, 48, 0.34)';
+const SANGAM_WATER_BOTTOM = 'rgba(6, 12, 32, 0.42)';
+const WAVE_COLOR          = 'rgba(120, 170, 220, 0.11)';
+const WAVE_LINE_WIDTH     = 2.5;
+const WAVE_CRESTS         = 6;
+const WAVE_HEADING_A      = (25 * Math.PI) / 180;
+const WAVE_HEADING_B      = (-40 * Math.PI) / 180;
+const WAVE_SPEED          = 0.0012; // rad advance per ms
+
+function _drawWaveBand(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  heading: number,
+  phase: number,
+): void {
+  const diag       = Math.sqrt(w * w + h * h);
+  const wavelength = diag / WAVE_CRESTS;
+  const cos = Math.cos(heading);
+  const sin = Math.sin(heading);
+  const cx  = w / 2;
+  const cy  = h / 2;
+
+  ctx.save();
+  ctx.strokeStyle = WAVE_COLOR;
+  ctx.lineWidth   = WAVE_LINE_WIDTH;
+
+  for (let offset = -diag; offset <= diag; offset += wavelength) {
+    ctx.beginPath();
+    let first = true;
+    for (let t = -diag; t <= diag; t += 12) {
+      const ripple = Math.sin((t / wavelength) * Math.PI * 2 + phase) * (wavelength * 0.12);
+      const px = cx + cos * t - sin * (offset + ripple);
+      const py = cy + sin * t + cos * (offset + ripple);
+      if (first) { ctx.moveTo(px, py); first = false; }
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+export function drawSangamWater(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  now: number,
+  inverted: boolean,
+): void {
+  ctx.save();
+
+  const grd = ctx.createLinearGradient(0, 0, 0, h);
+  grd.addColorStop(0, SANGAM_WATER_TOP);
+  grd.addColorStop(1, SANGAM_WATER_BOTTOM);
+  ctx.fillStyle = grd;
+  ctx.fillRect(0, 0, w, h);
+
+  const dir   = inverted ? -1 : 1;
+  const phase = now * WAVE_SPEED * dir;
+
+  _drawWaveBand(ctx, w, h, WAVE_HEADING_A, phase);
+  _drawWaveBand(ctx, w, h, WAVE_HEADING_B, phase);
 
   ctx.restore();
 }
