@@ -22,30 +22,45 @@ import {
 } from '@/components/move/pose-figure';
 import { getGameMotion } from '@/config/move/motion-map';
 
-/** Filter chip options — 'all' plus every game category, prototype order. */
-const FILTER_CATEGORIES: Array<GameCategory | 'all'> = [
+/**
+ * A launcher filter key is either 'all', one of the real clinical
+ * categories, or the synthetic 'mission' tab — which groups the 9 Great
+ * Warrior Mission games (config.isGreatWarriorMission === true) regardless
+ * of their own category. A game's `category` field is never touched by
+ * this; it still drives everything else (scoring lookups, motion fallback,
+ * the card's own colour and label).
+ */
+type FilterKey = GameCategory | 'all' | 'mission';
+
+/** Filter chip options — 'all' plus every game category, then Mission. */
+const FILTER_CATEGORIES: FilterKey[] = [
   'all',
   'balance',
   'reflex',
   'rom',
   'mobility',
+  'mission',
 ];
 
 /**
  * Display labels for the filter chips and card category tags.
  * Keeps the internal category key 'rom' intact while surfacing it as 'Flexibility'.
  */
-const CATEGORY_LABEL: Record<GameCategory | 'all', string> = {
+const CATEGORY_LABEL: Record<FilterKey, string> = {
   all: 'ALL',
   balance: 'BALANCE',
   reflex: 'REFLEX',
   rom: 'FLEXIBILITY',
   mobility: 'MOBILITY',
   posture: 'POSTURE',
+  mission: 'MISSION',
 };
 
 /** Accent used for the ALL chip (prototype fallback color). */
 const ALL_CHIP_COLOR = '#14b8a6';
+
+/** Accent used for the MISSION chip — matches the Great Warrior Mission's amber branding. */
+const MISSION_CHIP_COLOR = '#FFB547';
 
 /** Props for the GameCatalog component */
 export interface GameCatalogProps {
@@ -56,19 +71,37 @@ export interface GameCatalogProps {
 /** Client island: filter chips + count + animated game grid. */
 export function GameCatalog({ games }: GameCatalogProps) {
   const router = useRouter();
-  const [activeFilter, setActiveFilter] = useState<GameCategory | 'all'>('all');
+  const [activeFilter, setActiveFilter] = useState<FilterKey>('all');
 
-  /** Only show chips for 'all' + categories that actually have games. */
+  /** Only show chips for 'all' + categories/collections that actually have games. */
   const chips = useMemo(
-    () => FILTER_CATEGORIES.filter((c) => c === 'all' || games.some((g) => g.category === c)),
+    () =>
+      FILTER_CATEGORIES.filter((c) => {
+        if (c === 'all') return true;
+        if (c === 'mission') return games.some((g) => g.isGreatWarriorMission === true);
+        return games.some((g) => g.category === c);
+      }),
     [games],
   );
 
-  /** Filtered + sorted game list */
+  /**
+   * Filtered + sorted game list.
+   *
+   * 'all' shows every visible game, mission games included. 'mission' shows
+   * only the 9 Great Warrior Mission games. Every other tab (balance, reflex,
+   * rom, mobility) excludes mission games — they've moved to the dedicated
+   * Mission tab and no longer appear under their old category tab, even
+   * though their `category` field is untouched.
+   */
   const filteredGames = useMemo(() => {
-    const filtered = activeFilter === 'all'
-      ? games
-      : games.filter((g) => g.category === activeFilter);
+    let filtered: GameConfig[];
+    if (activeFilter === 'all') {
+      filtered = games;
+    } else if (activeFilter === 'mission') {
+      filtered = games.filter((g) => g.isGreatWarriorMission === true);
+    } else {
+      filtered = games.filter((g) => g.category === activeFilter && !g.isGreatWarriorMission);
+    }
     return [...filtered].sort((a, b) => a.sortOrder - b.sortOrder);
   }, [activeFilter, games]);
 
@@ -83,7 +116,12 @@ export function GameCatalog({ games }: GameCatalogProps) {
       <div className="filters">
         {chips.map((cat) => {
           const isActive = activeFilter === cat;
-          const accent = cat === 'all' ? ALL_CHIP_COLOR : CATEGORY_META[cat].color;
+          const accent =
+            cat === 'all'
+              ? ALL_CHIP_COLOR
+              : cat === 'mission'
+                ? MISSION_CHIP_COLOR
+                : CATEGORY_META[cat].color;
           return (
             <button
               key={cat}

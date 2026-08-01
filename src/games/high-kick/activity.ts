@@ -74,6 +74,8 @@ const RUSH_DOOR_SCALE     = 1.25;  // widen leaf travel during the rush so the o
 const EMA_ALPHA    = 0.4;    // kick EMA smoothing
 const POSE_LOST_MS = 3000;
 
+const DEBUG_LADDER = false;   // flip to true locally; MUST be false when you commit
+
 // Leg-2 re-calibration thresholds
 const LEG2_MIN_VIS      = 0.30;
 const LEG2_MAX_FEET_GAP = 0.08;
@@ -207,6 +209,14 @@ interface State {
   lastTargets:       OrbTarget[] | null;
   lastLandmarks:     NormalizedLandmark[] | null;
   lastStandingLeft:  boolean;
+
+  /**
+   * Frozen orb ladder for the current leg. Captured once, on the first valid
+   * standing frame after the leg begins, and held for that whole leg — see
+   * _captureLadder(). Recomputing this per frame is what made the orbs track
+   * the body and made the acceptance window collapse mid-kick.
+   */
+  ladder: { cx: number; lowY: number; highY: number; radius: number } | null;
 }
 
 // ============================================================
@@ -267,6 +277,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     lastTargets: null,
     lastLandmarks: null,
     lastStandingLeft: false,
+    ladder: null,
   };
 
   // ============================================================
@@ -282,7 +293,11 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     return { shoulderW, shoulderMid, hipMid, torso, ls, rs };
   }
 
-  function _computeTargets(lm: NormalizedLandmark[]) {
+  /**
+   * Ladder geometry only — cx, lowY, highY, radius. Computed once per leg by
+   * _captureLadder() and held; see _resolveTargets() for why.
+   */
+  function _measureLadder(lm: NormalizedLandmark[]): { cx: number; lowY: number; highY: number; radius: number } {
     const sc     = _bodyScale(lm);
     const baseW  = S.baseShoulderW || sc.shoulderW;
     const cx     = sc.hipMid.x + baseW * GAME.LADDER_OFFSET_K;
@@ -291,24 +306,48 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     const lowY   = sc.hipMid.y - 0.20 * sc.torso;   // bottom orb — belly (just above the hip line)
     const highY  = lm[LM.NOSE].y - 0.12 * sc.torso; // top orb — forehead (just above the nose)
 
+    // Gap guarantee — clamp radius so adjacent orbs never overlap
+    const spacing = Math.abs((lowY + (highY - lowY) / 3) - lowY);
+    const radius  = Math.max(0.035, Math.min(sc.shoulderW * GAME.BALL_RADIUS_K, spacing / 2.2));
+
+    return { cx, lowY, highY, radius };
+  }
+
+  /**
+   * Freeze the ladder for the current leg. Called on the first frame of a leg
+   * where the pose is valid and both feet are down — i.e. a genuine standing
+   * reference pose, not a frame captured mid-kick.
+   */
+  function _captureLadder(lm: NormalizedLandmark[]): void {
+    S.ladder = _measureLadder(lm);
+  }
+
+  /**
+   * Per-frame targets. The orb ladder comes from the FROZEN snapshot
+   * (S.ladder) so the balls stay put in the arena and the hit window can't
+   * collapse while the player is mid-kick. Only the posture-dependent parts
+   * — body scale, standing side, and the lean/red zone — are recomputed live.
+   */
+  function _resolveTargets(lm: NormalizedLandmark[]) {
+    const sc = _bodyScale(lm);
+    const L  = S.ladder ?? _measureLadder(lm);   // fallback: never render an empty ladder
+
     // Four evenly spaced orbs. smaller y = higher on screen, so highY < lowY.
     const orbs: OrbTarget[] = [0, 1, 2, 3].map(i => ({
-      x: cx,
-      y: lowY + (highY - lowY) * (i / 3),
+      x: L.cx,
+      y: L.lowY + (L.highY - L.lowY) * (i / 3),
       tier: i,
     }));
 
-    // Gap guarantee — clamp radius so adjacent orbs never overlap
-    const spacing = Math.abs(orbs[1].y - orbs[0].y);
-    const radius  = Math.min(sc.shoulderW * GAME.BALL_RADIUS_K, spacing / 2.2);
-
-    // Red lean zone: standing-leg side at head height
+    // Red lean zone: standing-leg side at head height — stays live so a
+    // shifting stance is never hidden behind a frozen zone.
+    const baseW        = S.baseShoulderW || sc.shoulderW;
     const la = lm[LM.L_ANK], ra = lm[LM.R_ANK];
     const standingLeft = la.y >= ra.y;
     const sideSign     = standingLeft ? +1 : -1;
-    const redZone      = { x: sc.hipMid.x + sideSign * baseW * 1.5, y: highY };
+    const redZone      = { x: sc.hipMid.x + sideSign * baseW * 1.5, y: L.highY };
 
-    return { orbs, redZone, radius, sc, standingLeft, lowY, highY };
+    return { orbs, redZone, radius: L.radius, sc, standingLeft, lowY: L.lowY, highY: L.highY };
   }
 
   // ============================================================
@@ -376,7 +415,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
     // Record kicking side once per leg, at the first orb burst of that leg
     if (S.perLeg[leg].side === null && S.lastTargets) {
-      // standingLeft computed in _computeTargets; kicking side is the opposite
+      // standingLeft computed in _resolveTargets; kicking side is the opposite
       S.perLeg[leg].side = S.lastStandingLeft ? 'R' : 'L';
     }
   }
@@ -587,6 +626,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   function _endLeg(now: number): void {
     const leg = S.legIndex;
     S.activeAccMs += now - S.legStartTime;
+    S.ladder = null;
 
     S.perLeg[leg].cleanLadder =
       S.perLeg[leg].orbsBurst === ORBS_PER_LEG && S.perLeg[leg].missedAttempts === 0;
@@ -616,7 +656,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     S.gearBannerStart = now;
     S.gearNextPhase   = nextPhase;
 
-    const T = S.lastLandmarks ? _computeTargets(S.lastLandmarks) : null;
+    const T = S.lastLandmarks ? _resolveTargets(S.lastLandmarks) : null;
     S.gearDrop = {
       x: T ? T.orbs[3].x : 0.5,
       y: T ? T.highY : 0.3,
@@ -637,10 +677,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       speak('The Ayudhashala opens — claim your helm!', 'high');
     }
 
-    let T: ReturnType<typeof _computeTargets> | null = null;
+    let T: ReturnType<typeof _resolveTargets> | null = null;
     if (landmarks) {
       S.lastLandmarks = landmarks;
-      T = _computeTargets(landmarks);
+      T = _resolveTargets(landmarks);
     }
 
     const gear = S.gearDrop!;
@@ -722,7 +762,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     S.rushBannerStart = now;
     S.rushUnlocked    = true;
 
-    const T = S.lastLandmarks ? _computeTargets(S.lastLandmarks) : null;
+    const T = S.lastLandmarks ? _resolveTargets(S.lastLandmarks) : null;
     S.rushCx    = T ? T.orbs[3].x : 0.5;
     S.rushHighY = T ? T.highY : 0.3;
     S.rushBaseShoulderW = S.baseShoulderW || (T ? T.sc.shoulderW : 0.1);
@@ -850,7 +890,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   // Play phase (shared for both legs)
   // ============================================================
   function _handlePlay(landmarks: NormalizedLandmark[] | null, ctx: CanvasRenderingContext2D, w: number, h: number, now: number): void {
-    let T: ReturnType<typeof _computeTargets> | null = null;
+    let T: ReturnType<typeof _resolveTargets> | null = null;
+    let debugLines: string[] | null = null;
 
     if (landmarks && !S.isPoseLost) {
       const ls = landmarks[LM.L_SH], rs = landmarks[LM.R_SH];
@@ -861,7 +902,14 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
           (ls.visibility ?? 0) >= 0.2 && (rs.visibility ?? 0) >= 0.2 &&
           (la.visibility ?? 0) >= 0.2 && (ra.visibility ?? 0) >= 0.2) {
 
-        T = _computeTargets(landmarks);
+        // Freeze the ladder once per leg, from a standing frame only.
+        if (!S.ladder) {
+          const la0 = landmarks[LM.L_ANK], ra0 = landmarks[LM.R_ANK];
+          const feetLevel = Math.abs(la0.y - ra0.y) < 0.08;
+          if (feetLevel) _captureLadder(landmarks);
+        }
+
+        T = _resolveTargets(landmarks);
         S.lastTargets = T.orbs;   // for gauge display
         S.lastLandmarks = landmarks;
         S.lastStandingLeft = T.standingLeft;
@@ -900,6 +948,15 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
               S.repPeak = Math.max(S.repPeak, orb.tier);
               _registerGreen(orb.tier, orb.x * w, orb.y * h, now);
             }
+          }
+
+          if (DEBUG_LADDER) {
+            debugLines = [
+              `kickEMA=${S.kickEMA.toFixed(3)}`,
+              `reachY=${reachY.toFixed(3)}`,
+              ...T.orbs.map((o, i) => `orb[${i}].y=${o.y.toFixed(3)} dx=${Math.abs(reachX - o.x).toFixed(3)}`),
+              `X_WINDOW=${X_WINDOW.toFixed(3)}`,
+            ];
           }
         } else if (S.repInProgress) {
           // Foot returned down — attempt complete
@@ -956,6 +1013,14 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     // Pop effects
     _renderPops(ctx, now);
     _updateHUD();
+
+    if (DEBUG_LADDER && debugLines) {
+      ctx.save();
+      ctx.font = '14px monospace';
+      ctx.fillStyle = '#0F0';
+      debugLines.forEach((line, i) => ctx.fillText(line, 10, 20 + i * 16));
+      ctx.restore();
+    }
   }
 
   // ============================================================
@@ -1129,6 +1194,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       S.lastTargets  = null;
       S.lastLandmarks = null;
       S.lastStandingLeft = false;
+      S.ladder       = null;
       S.activeElapsedSec = 0;
 
       callbacks.onPhaseChange('leg1_play');

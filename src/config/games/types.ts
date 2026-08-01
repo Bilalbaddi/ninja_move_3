@@ -34,6 +34,47 @@ export interface GameBasicInfo {
   posture?: 'standing' | 'seated' | 'any';
 }
 
+/** One row of the points table shown on the "The game" tab. */
+export interface MissionScoreRow {
+  /** What the player did, e.g. "Green target popped". */
+  label: string;
+  /** What it is worth, e.g. "2 points". */
+  value: string;
+}
+
+/**
+ * Great Warrior Mission content for the tabbed pre-game screen.
+ *
+ * Present ONLY on the 9 Great Warrior Mission games. Its presence is what
+ * switches GameShell from <BasicInfoLayer> to <MissionBasicInfoLayer>, so
+ * adding it to any other game will change that game's intro screen.
+ */
+export interface GameMissionInfo {
+  /** Tab 1 — what this level is and how it works. Plain-English bullets. */
+  about: string[];
+  /** Tab 1 — the points table, rendered under the About bullets. */
+  scoring: MissionScoreRow[];
+  /** Tab 2 — what the player physically does, in order. */
+  howToPlay: string[];
+  /** Tab 3 — the mission and the level story. */
+  story: {
+    /** Eyebrow line, e.g. "The Great Warrior Mission · Mission 1 of 5 · Reflex". */
+    missionLine: string;
+    /** Mission name, e.g. "Pearl Spot Hunt". */
+    missionTitle: string;
+    /** Mission-level story paragraphs. */
+    missionParas: string[];
+    /** What this mission collects. */
+    collects: string;
+    /** What those collectibles forge. */
+    forges: string;
+    /** Level heading, e.g. "Level 1 — Shallow Backwaters". */
+    levelTitle: string;
+    /** Level-level story paragraphs. */
+    levelParas: string[];
+  };
+}
+
 export interface InstructionSlide {
   image: string;
   caption: string;
@@ -60,9 +101,19 @@ export interface GameConfig {
   durationSeconds: number;
   isKriya360: boolean;
   isVisible?: boolean;
+  /**
+   * Marks this game as one of the 9 Great Warrior Mission games (Pearl Spot
+   * Hunt, Smash of a Soldier, Boots on Ground — 3 levels each). Present ONLY
+   * on those 9 configs. Drives the dedicated "MISSION" filter tab on the
+   * Movement Play launcher (`src/components/move/game-catalog.tsx`) — it does
+   * not affect scoring, motion selection, or anything else that still reads
+   * `category`.
+   */
+  isGreatWarriorMission?: boolean;
   sortOrder: number;
   description: string;
   basicInfo?: GameBasicInfo;
+  missionInfo?: GameMissionInfo;
   swipeSlides?: InstructionSlide[];
   detailedInstructions?: DetailedInstructions;
   instructions: Array<{
