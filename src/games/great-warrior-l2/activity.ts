@@ -69,6 +69,8 @@ const BONUS_CEILING      = 40;
 const EMA_ALPHA    = 0.4;    // kick EMA smoothing
 const POSE_LOST_MS = 3000;
 
+const DEBUG_LADDER = false;   // flip to true locally; MUST be false when you commit
+
 // Leg-2 re-calibration thresholds
 const LEG2_MIN_VIS      = 0.30;
 const LEG2_MAX_FEET_GAP = 0.08;
@@ -180,6 +182,14 @@ interface State {
   // Last computed targets (for gauge display + gear anchor)
   lastTargets:     OrbTarget[] | null;
   lastRadiusNorm:  number;
+
+  /**
+   * Frozen orb ladder for the current leg. Captured once, on the first valid
+   * standing frame after the leg begins, and held for that whole leg — see
+   * _captureLadder(). Recomputing this per frame is what made the orbs track
+   * the body and made the acceptance window collapse mid-kick.
+   */
+  ladder: { cx: number; lowY: number; highY: number; radius: number } | null;
 }
 
 // ============================================================
@@ -229,6 +239,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     popEffects: [],
     lastTargets: null,
     lastRadiusNorm: 0.06,
+    ladder: null,
   };
 
   // ============================================================
@@ -244,7 +255,11 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     return { shoulderW, shoulderMid, hipMid, torso, ls, rs };
   }
 
-  function _computeTargets(lm: NormalizedLandmark[]) {
+  /**
+   * Ladder geometry only — cx, lowY, highY, radius. Computed once per leg by
+   * _captureLadder() and held; see _resolveTargets() for why.
+   */
+  function _measureLadder(lm: NormalizedLandmark[]): { cx: number; lowY: number; highY: number; radius: number } {
     const sc     = _bodyScale(lm);
     const baseW  = S.baseShoulderW || sc.shoulderW;
     const cx     = sc.shoulderMid.x + baseW * GAME.LADDER_OFFSET_K;
@@ -262,26 +277,50 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     }
     const highY = (sc.shoulderMid.y + sc.hipMid.y) / 2; // top orb ≈ chest (midway shoulder–hip)
 
+    // Gap guarantee — clamp radius so adjacent orbs never overlap.
+    const spacing = Math.abs((lowY + (highY - lowY) / 3) - lowY);
+    const radius  = Math.max(0.035, Math.min(sc.shoulderW * GAME.BALL_RADIUS_K, spacing / 2.2));
+
+    return { cx, lowY, highY, radius };
+  }
+
+  /**
+   * Freeze the ladder for the current leg. Called on the first frame of a leg
+   * where the pose is valid and both feet are down — i.e. a genuine standing
+   * reference pose, not a frame captured mid-kick.
+   */
+  function _captureLadder(lm: NormalizedLandmark[]): void {
+    S.ladder = _measureLadder(lm);
+  }
+
+  /**
+   * Per-frame targets. The orb ladder comes from the FROZEN snapshot
+   * (S.ladder) so the balls stay put in the arena and the hit window can't
+   * collapse while the player is mid-kick. Only the posture-dependent parts
+   * — body scale, standing side, and the lean/red zone — are recomputed live.
+   */
+  function _resolveTargets(lm: NormalizedLandmark[]) {
+    const sc = _bodyScale(lm);
+    const L  = S.ladder ?? _measureLadder(lm);   // fallback: never render an empty ladder
+
     // Four evenly spaced orbs. Screen Y is inverted: smaller y = higher on screen,
     // so highY < lowY and tier 0 (bottom/thigh) sits at lowY, tier 3 (top/chest) at highY.
     const orbs: OrbTarget[] = [0, 1, 2, 3].map(i => ({
-      x: cx,
-      y: lowY + (highY - lowY) * (i / 3),
+      x: L.cx,
+      y: L.lowY + (L.highY - L.lowY) * (i / 3),
       tier: i,
     }));
 
-    // Gap guarantee — clamp radius so adjacent orbs never overlap.
-    const spacing = Math.abs(orbs[1].y - orbs[0].y);
-    const radius  = Math.min(sc.shoulderW * GAME.BALL_RADIUS_K, spacing / 2.2);
-
-    // Red lean zone: standing-leg side at head height
+    // Red lean zone: standing-leg side at head height — stays live so a
+    // shifting stance is never hidden behind a frozen zone.
+    const baseW        = S.baseShoulderW || sc.shoulderW;
     const noseY = lm[LM.NOSE].y;
     const la = lm[LM.L_ANK], ra = lm[LM.R_ANK];
     const standingLeft = la.y >= ra.y;
     const sideSign     = standingLeft ? +1 : -1;
     const redZone      = { x: sc.hipMid.x + sideSign * baseW * 1.5, y: noseY };
 
-    return { orbs, redZone, radius, sc, standingLeft };
+    return { orbs, redZone, radius: L.radius, sc, standingLeft };
   }
 
   // Shared kick-reach computation — used identically for orb busting and the gear hit test.
@@ -545,8 +584,9 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   // ============================================================
   function _handlePlay(landmarks: NormalizedLandmark[] | null, ctx: CanvasRenderingContext2D, w: number, h: number, now: number): void {
     const leg = S.legIndex;
-    let T: ReturnType<typeof _computeTargets> | null = null;
+    let T: ReturnType<typeof _resolveTargets> | null = null;
     let legEnding = false;
+    let debugLines: string[] | null = null;
 
     if (landmarks && !S.isPoseLost) {
       const ls = landmarks[LM.L_SH], rs = landmarks[LM.R_SH];
@@ -557,7 +597,14 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
           (ls.visibility ?? 0) >= 0.2 && (rs.visibility ?? 0) >= 0.2 &&
           (la.visibility ?? 0) >= 0.2 && (ra.visibility ?? 0) >= 0.2) {
 
-        T = _computeTargets(landmarks);
+        // Freeze the ladder once per leg, from a standing frame only.
+        if (!S.ladder) {
+          const la0 = landmarks[LM.L_ANK], ra0 = landmarks[LM.R_ANK];
+          const feetLevel = Math.abs(la0.y - ra0.y) < 0.08;
+          if (feetLevel) _captureLadder(landmarks);
+        }
+
+        T = _resolveTargets(landmarks);
         S.lastTargets    = T.orbs;   // for gauge display + gear anchor
         S.lastRadiusNorm = T.radius;
 
@@ -583,6 +630,15 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
               S.repPeak = Math.max(S.repPeak, orb.tier);
               _registerGreen(orb.tier, orb.x * w, orb.y * h, now, kickSide);
             }
+          }
+
+          if (DEBUG_LADDER) {
+            debugLines = [
+              `kickEMA=${reach.kickNorm.toFixed(3)}`,
+              `reachY=${reach.reachY.toFixed(3)}`,
+              ...T.orbs.map((o, i) => `orb[${i}].y=${o.y.toFixed(3)} dx=${Math.abs(reach.reachX - o.x).toFixed(3)}`),
+              `X_WINDOW=${X_WINDOW.toFixed(3)}`,
+            ];
           }
 
           if (S.perLeg[leg].orbsBurst >= ORBS_PER_LEG) legEnding = true;
@@ -639,6 +695,14 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     _renderPops(ctx, now);
     _updateHUD(now);
 
+    if (DEBUG_LADDER && debugLines) {
+      ctx.save();
+      ctx.font = '14px monospace';
+      ctx.fillStyle = '#0F0';
+      debugLines.forEach((line, i) => ctx.fillText(line, 10, 20 + i * 16));
+      ctx.restore();
+    }
+
     if (legEnding) _endLeg(now);
   }
 
@@ -648,6 +712,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   function _endLeg(now: number): void {
     const leg = S.legIndex;
     S.activeAccMs += now - S.legStartTime;
+    S.ladder = null;
 
     S.perLeg[leg].cleanLadder = (S.perLeg[leg].orbsBurst === ORBS_PER_LEG) && (S.perLeg[leg].missedAttempts === 0);
 
@@ -702,7 +767,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     const settled = elapsed >= gear.settleMs;
     const expired = settled && (elapsed - gear.settleMs) >= gear.windowMs;
 
-    let T: ReturnType<typeof _computeTargets> | null = null;
+    let T: ReturnType<typeof _resolveTargets> | null = null;
 
     if (landmarks && !S.isPoseLost && !gear.resolved) {
       const ls = landmarks[LM.L_SH], rs = landmarks[LM.R_SH];
@@ -712,7 +777,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       if (ls && rs && lh && rh && la && ra &&
           (ls.visibility ?? 0) >= 0.2 && (rs.visibility ?? 0) >= 0.2 &&
           (la.visibility ?? 0) >= 0.2 && (ra.visibility ?? 0) >= 0.2) {
-        T = _computeTargets(landmarks);
+        T = _resolveTargets(landmarks);
         S.lastRadiusNorm = T.radius;
 
         if (settled && !expired) {
@@ -879,6 +944,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       S.popEffects   = [];
       S.lastTargets  = null;
       S.lastRadiusNorm = 0.06;
+      S.ladder       = null;
       S.activeElapsedSec = 0;
 
       callbacks.onPhaseChange('leg1_play');

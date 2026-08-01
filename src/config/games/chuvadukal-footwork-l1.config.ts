@@ -8,6 +8,7 @@ export const chuvadukalFootworkL1Config: GameConfig = {
   durationSeconds: 30,
   isKriya360: false,
   isVisible: true,
+  isGreatWarriorMission: true,
   sortOrder: 5.33,
   description:
     'Green targets appear in a ring around your feet — step on each within 3 seconds before it closes. The pace rises through the 30-second run: 1 target a second at first, then 2, then 3. Five clean steps in a row releases a titanium orb into your Kosha. Feet only — never bend down to use your hands. Easiest level — a great entry point.',
@@ -25,6 +26,60 @@ export const chuvadukalFootworkL1Config: GameConfig = {
     ],
     durationLabel: '30 seconds',
     posture: 'standing',
+  },
+
+  missionInfo: {
+    about: [
+      'This is Level 1 of Boots on Ground. It runs for 30 seconds, you play it standing, and it measures how fast your feet react.',
+      'Your camera watches your feet. You pop a target by stepping onto it on screen — you never touch the phone.',
+      'Green glowing balls appear on the floor in a ring around where you are standing, on a kalari floor of packed red laterite earth.',
+      'Targets do NOT move in this level. Each one sits where it appears, holds for 3 seconds, then disappears. Step on it inside those 3 seconds or the chance is gone.',
+      'There are 60 green targets across the level, on a rising ramp: one a second for the first 10 seconds, two a second for the next 10, three a second for the last 10.',
+      'At most 9 targets can be on the floor at the same time.',
+      'Feet only. Use either foot, but you may not bend down and touch a target with your hands.',
+      'Every 5 clean pops in a row releases a titanium orb. Miss one green target and the streak resets to zero.',
+      'Titanium orbs also live for 3 seconds. Missing an orb never breaks your streak.',
+      'Orbs you collect drop into the Kosha — the brass chest in the top-right corner.',
+      '12 orbs is the most anyone can earn in this level.',
+      'At the end you get a Reflex score out of 100 and your Reflex Muscle Age.',
+    ],
+    scoring: [
+      { label: 'Green target popped', value: '2 points' },
+      { label: 'Titanium orb popped', value: '5 points' },
+      { label: 'Green target missed', value: '0 — streak resets' },
+      { label: 'Titanium orb missed', value: '0 — streak unaffected' },
+      { label: 'Most points from green targets', value: '120 (60 × 2)' },
+      { label: 'Most points from orbs', value: '60 (12 × 5)' },
+    ],
+    howToPlay: [
+      'Clear about two metres of floor around you and move any furniture out of the way.',
+      'Keep a wall or a sturdy chair within reach in case you need a hand.',
+      'Stand back far enough that your whole body, feet included, is in the picture.',
+      'Wear shoes or go barefoot on a non-slip floor. Do not play on a rug that slides.',
+      'Wait for calibration, then the targets start appearing around you.',
+      'Step onto each green ball with either foot. Do not bend down to touch it with your hand — the game will not count it.',
+      'Return to your centre after each step. Staying centred is the actual skill this level is testing.',
+      'Chain 5 clean pops in a row to release a titanium orb, then go and step on the orb too.',
+      'If a target is already fading, let it go and take the next one. Do not lunge.',
+      'Stop if you feel unsteady or dizzy, or if you get any pain in a knee, hip or ankle.',
+    ],
+    story: {
+      missionLine: 'The Great Warrior Mission · Mission 3 of 5 · Reflex',
+      missionTitle: 'Boots on Ground',
+      missionParas: [
+        'Every kingdom keeps one legend it cannot afford to lose — that somewhere, inside ordinary bodies going about ordinary days, a Great Warrior is still possible. The Great Warrior Mission is the forging of that warrior. The warrior is you.',
+        'You have money and you have a shield. Neither is any use to a warrior who cannot get to where the fighting is. This mission puts you on the sacred training ground of a Kerala kalari, in the Chuvadukal footwork tradition.',
+        'The floor is packed red laterite earth, sunk four feet below ground level so the air stays cool. Every master will tell you the same thing: the hands are taught last, because the feet are taught first.',
+      ],
+      collects: 'Titanium ground orbs — metal drawn up out of the kalari floor itself by the pressure of correct footwork. One appears after every five clean steps in a row, so an orb is a receipt for an unbroken streak and never a lucky drop.',
+      forges: 'The Paduka, the titanium boots. They are the piece that makes the final mission possible: nothing else in the armoury will hold a grip on a wet Himalayan rock at four in the morning.',
+      levelTitle: 'Level 1 — Vatta Chuvadu, the circular step',
+      levelParas: [
+        'Vatta Chuvadu is the circular step — the pattern fighters used to defend from every angle while staying centred, so that no matter which way the threat came, the body had already turned to meet it.',
+        'Targets rotate around you in a steady ring, and your job is to reach each one without ever losing your centre.',
+        'For your body this level is about multi-directional weight transfer, single-leg loading and agility. What you take away is better footwork and more confident weight-shifting.',
+      ],
+    },
   },
 
   // ── Layer 2b: Swipeable instruction carousel (all three photos) ─────────────
