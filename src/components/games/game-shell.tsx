@@ -22,6 +22,8 @@ import type { GameConfig } from '@/config/games/types';
 import { AgeGenderLayer } from './age-gender-layer';
 import { BasicInfoLayer } from './basic-info-layer';
 import { MissionBasicInfoLayer } from './mission-basic-info-layer';
+import { MissionIntroLayer } from './mission-intro-layer';
+import { getMissionIntro } from '@/config/games/mission-intro';
 import { InstructionsLayer } from './instructions-layer';
 import { InstructionsLayerV2 } from './instructions-layer-v2';
 import { DetailedInstructionsLayer } from './detailed-instructions-layer';
@@ -73,6 +75,19 @@ export function GameShell({ config }: GameShellProps) {
   // Great Warrior Mission games (those carrying `missionInfo`) get the tabbed
   // variant. Every other game keeps the original single-scroll BasicInfoLayer.
   if (currentLayer === 'basic_info' && config.basicInfo) {
+    const intro = getMissionIntro(config.id);
+    if (intro) {
+      return (
+        <div className="min-h-screen bg-[#0A0E17]">
+          <MissionIntroLayer
+            intro={intro}
+            onContinue={() => goToLayer('instructions')}
+            onBack={() => goToLayer('age_gender')}
+          />
+        </div>
+      );
+    }
+
     if (config.missionInfo) {
       return (
         <div className="min-h-screen bg-[#0A0E17]">
