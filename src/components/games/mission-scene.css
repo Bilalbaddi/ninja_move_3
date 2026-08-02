@@ -1,0 +1,269 @@
+/**
+ * mission-scene.css — ambient keyframes for <MissionScene> (water / floor / arena).
+ *
+ * All animations are purely decorative background motion, so the whole file
+ * is safe to switch off under prefers-reduced-motion (see the override at the
+ * bottom): the scene then simply renders as its first frame.
+ */
+
+.ms-stage {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+}
+
+.ms-stage > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ms-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(10, 14, 23, 0.5) 0%,
+    rgba(10, 14, 23, 0) 24%,
+    rgba(10, 14, 23, 0.05) 58%,
+    rgba(10, 14, 23, 0.5) 82%,
+    rgba(10, 14, 23, 0.9) 93%,
+    #0a0e17 100%
+  );
+}
+
+/* ── Water scene ──────────────────────────────────────────────────────── */
+
+@keyframes ms-shaft-glow {
+  0%, 100% { opacity: 0.12; }
+  50% { opacity: 0.32; }
+}
+
+.ms-shaft {
+  animation: ms-shaft-glow 6s ease-in-out infinite;
+}
+
+@keyframes ms-wave-move {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-40px); }
+}
+
+.ms-wave {
+  animation: ms-wave-move 8s linear infinite;
+}
+
+@keyframes ms-fish-swim {
+  0% { transform: translateX(-60px); }
+  100% { transform: translateX(460px); }
+}
+
+.ms-fish-track {
+  animation-name: ms-fish-swim;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.ms-fish-flip {
+  transform: scaleX(-1);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes ms-bubble-rise {
+  0% { transform: translate(0, 0); opacity: 0; }
+  10% { opacity: 0.55; }
+  90% { opacity: 0.35; }
+  100% { transform: translate(6px, -260px); opacity: 0; }
+}
+
+.ms-bubble {
+  animation-name: ms-bubble-rise;
+  animation-timing-function: ease-in;
+  animation-iteration-count: infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes ms-pearl-pulse {
+  0%, 100% { opacity: 0.25; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(1.35); }
+}
+
+.ms-pearl-halo {
+  animation: ms-pearl-pulse 2.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* ── Floor scene ──────────────────────────────────────────────────────── */
+
+@keyframes ms-lamp-flicker {
+  0%, 100% { opacity: 0.55; }
+  45% { opacity: 0.85; }
+  60% { opacity: 0.5; }
+  80% { opacity: 0.9; }
+}
+
+.ms-lamp {
+  animation: ms-lamp-flicker 3.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes ms-grid-pulse {
+  0%, 100% { opacity: 0.18; }
+  50% { opacity: 0.4; }
+}
+
+.ms-grid-line {
+  animation: ms-grid-pulse 4.5s ease-in-out infinite;
+}
+
+@keyframes ms-orb-ring-expand {
+  0% { transform: scale(0.7); opacity: 0.5; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+
+.ms-orb-ring {
+  animation: ms-orb-ring-expand 2.6s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* ── Arena scene ──────────────────────────────────────────────────────── */
+
+@keyframes ms-kick-cycle {
+  0%   { transform: rotate(0deg); }
+  6%   { transform: rotate(-4deg); }
+  10%  { transform: rotate(calc(-1 * var(--k1, 20deg))); }
+  16%  { transform: rotate(0deg); }
+  31%  { transform: rotate(-4deg); }
+  35%  { transform: rotate(calc(-1 * var(--k2, 45deg))); }
+  41%  { transform: rotate(0deg); }
+  56%  { transform: rotate(-4deg); }
+  60%  { transform: rotate(calc(-1 * var(--k3, 70deg))); }
+  66%  { transform: rotate(0deg); }
+  81%  { transform: rotate(-4deg); }
+  85%  { transform: rotate(calc(-1 * var(--k4, 90deg))); }
+  91%  { transform: rotate(0deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.ms-kickleg {
+  animation: ms-kick-cycle 8s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 140px 190px;
+}
+
+@keyframes ms-ball-1 {
+  0%, 8% { transform: scale(1); opacity: 1; }
+  10% { transform: scale(1.6); opacity: 0; }
+  16%, 100% { transform: scale(1); opacity: 1; }
+}
+@keyframes ms-ball-2 {
+  0%, 33% { transform: scale(1); opacity: 1; }
+  35% { transform: scale(1.6); opacity: 0; }
+  41%, 100% { transform: scale(1); opacity: 1; }
+}
+@keyframes ms-ball-3 {
+  0%, 58% { transform: scale(1); opacity: 1; }
+  60% { transform: scale(1.6); opacity: 0; }
+  66%, 100% { transform: scale(1); opacity: 1; }
+}
+@keyframes ms-ball-4 {
+  0%, 83% { transform: scale(1); opacity: 1; }
+  85% { transform: scale(1.6); opacity: 0; }
+  91%, 100% { transform: scale(1); opacity: 1; }
+}
+
+.ms-ball {
+  animation-duration: 8s;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.ms-ball-1 { animation-name: ms-ball-1; }
+.ms-ball-2 { animation-name: ms-ball-2; }
+.ms-ball-3 { animation-name: ms-ball-3; }
+.ms-ball-4 { animation-name: ms-ball-4; }
+
+@keyframes ms-shock-1 {
+  0%, 8% { transform: scale(0.4); opacity: 0; }
+  12% { transform: scale(1.8); opacity: 0.6; }
+  20%, 100% { transform: scale(0.4); opacity: 0; }
+}
+@keyframes ms-shock-2 {
+  0%, 33% { transform: scale(0.4); opacity: 0; }
+  37% { transform: scale(1.8); opacity: 0.6; }
+  45%, 100% { transform: scale(0.4); opacity: 0; }
+}
+@keyframes ms-shock-3 {
+  0%, 58% { transform: scale(0.4); opacity: 0; }
+  62% { transform: scale(1.8); opacity: 0.6; }
+  70%, 100% { transform: scale(0.4); opacity: 0; }
+}
+@keyframes ms-shock-4 {
+  0%, 83% { transform: scale(0.4); opacity: 0; }
+  87% { transform: scale(1.8); opacity: 0.6; }
+  95%, 100% { transform: scale(0.4); opacity: 0; }
+}
+
+.ms-shock-ring {
+  animation-duration: 8s;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.ms-shock-ring.ms-ball-1 { animation-name: ms-shock-1; }
+.ms-shock-ring.ms-ball-2 { animation-name: ms-shock-2; }
+.ms-shock-ring.ms-ball-3 { animation-name: ms-shock-3; }
+.ms-shock-ring.ms-ball-4 { animation-name: ms-shock-4; }
+
+@keyframes ms-seam-flash {
+  0%, 89% { opacity: 0.2; }
+  93% { opacity: 1; }
+  100% { opacity: 0.2; }
+}
+
+.ms-door-seam {
+  animation: ms-seam-flash 8s ease-in-out infinite;
+}
+
+@keyframes ms-reward-drop {
+  0%, 90% { transform: translateY(-30px); opacity: 0; }
+  95% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+.ms-reward {
+  animation: ms-reward-drop 8s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes ms-dash-flow {
+  0% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -24; }
+}
+
+.ms-guide-path {
+  animation: ms-dash-flow 3s linear infinite;
+}
+
+/* ── Reduced motion ───────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-stage *,
+  .ms-stage *::before,
+  .ms-stage *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
