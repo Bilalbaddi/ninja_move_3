@@ -66,53 +66,183 @@ export function drawSkeleton(landmarks: NormalizedLandmark[], ctx: CanvasRenderi
   }
 }
 
-// Metal (Angathari) ball palette — cool brushed steel, brighter for higher tiers
-const METAL_COLORS = ['#B7C0C9', '#C7CFD6', '#D7DEE3', '#E3E8ED'];
+export type OrbStyle = 'jelly' | 'wood' | 'metal';
 
-// Draw a single orb in the vertical ladder
-// tier: 0=waist, 1=chest, 2=shoulder, 3=head
-// busted: already hit in this rep
-// style: 'jelly' (default) | 'wood' | 'metal' — Angathari (Level 3) uses 'metal'
-export function drawOrb(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, busted: boolean, tier: number, style: 'jelly' | 'wood' | 'metal' = 'jelly'): void {
+interface OrbMaterial { c0: string; c1: string; rim: string; glow: string; ring: string; }
+
+// Orb material palettes. c0 = lit face, c1 = shaded face, rim = rim-light,
+// glow = "r,g,b" for the outer bloom, ring = tier-ring tint.
+const ORB_MATERIAL: Record<'jelly' | 'wood' | 'metal', OrbMaterial> = {
+  jelly: { c0: '#9BF3BE', c1: '#0A7040', rim: '#DBFFEC', glow: '74,222,128', ring: '#4ADE80' },
+  wood:  { c0: '#E3B679', c1: '#4E2F0D', rim: '#F8E0B6', glow: '214,164,95',  ring: '#D9A45E' },
+  metal: { c0: '#F6FAFF', c1: '#5F6C79', rim: '#FFFFFF', glow: '190,210,232', ring: '#D8E2EE' },
+};
+
+/** A cleared ball keeps its material identity but is lit hard and haloed green. */
+function _bustedMaterial(mat: OrbMaterial): OrbMaterial {
+  return { c0: '#FFFFFF', c1: mat.c0, rim: '#FFFFFF', glow: '134,239,172', ring: '#BBF7D0' };
+}
+
+/** Blend two #rrggbb colours — used for the mid stop of the body gradient. */
+function _mixHex(a: string, b: string, t: number): string {
+  const pa = parseInt(a.slice(1), 16);
+  const pb = parseInt(b.slice(1), 16);
+  const r  = Math.round(((pa >> 16) & 255) * (1 - t) + ((pb >> 16) & 255) * t);
+  const g  = Math.round(((pa >> 8) & 255) * (1 - t) + ((pb >> 8) & 255) * t);
+  const bl = Math.round((pa & 255) * (1 - t) + (pb & 255) * t);
+  return `rgb(${r},${g},${bl})`;
+}
+
+// Draw a single orb in the vertical ladder.
+// tier: 0 = lowest target, 3 = highest (and most valuable)
+// busted: already cleared in this rep
+// style: 'jelly' (Meythari) | 'wood' (Kolthari) | 'metal' (Angathari)
+//
+// DRAW-ONLY. Hit detection lives in activity.ts and never reads anything here —
+// `radius` is used verbatim, nothing in this function may change it.
+export function drawOrb(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, busted: boolean, tier: number, style: OrbStyle = 'jelly'): void {
+  const base = ORB_MATERIAL[style];
+  const mat  = busted ? _bustedMaterial(base) : base;
+  const t    = typeof performance !== 'undefined' ? performance.now() : 0;
+
+  // Idle wobble — pronounced on jelly, barely there on wood, none on metal.
+  const amp    = style === 'jelly' ? 0.055 : style === 'wood' ? 0.018 : 0;
+  const wobble = amp === 0 ? 0 : Math.sin(t / 240 + x * 0.015 + y * 0.02) * (busted ? amp * 2.4 : amp);
+
   ctx.save();
 
-  const isMetal = style === 'metal';
-
-  // Outer glow — stronger for higher tiers
-  const glowColor = isMetal ? '148,163,184' : '34,197,94';
-  const glowAlpha = busted ? 0.6 : 0.15 + tier * 0.08;
-  const glowR     = radius * (busted ? 2.5 : 1.8);
-  const glow      = ctx.createRadialGradient(x, y, radius * 0.3, x, y, glowR);
-  glow.addColorStop(0, `rgba(${glowColor},${glowAlpha})`);
-  glow.addColorStop(1, `rgba(${glowColor},0)`);
-  ctx.fillStyle = glow;
+  // 1 — Outer bloom. Higher tiers glow harder so the valuable balls read first.
+  const glowAlpha = busted ? 0.62 : 0.14 + tier * 0.075;
+  const glowR     = radius * (busted ? 2.7 : 1.95);
+  const bloom     = ctx.createRadialGradient(x, y, radius * 0.55, x, y, glowR);
+  bloom.addColorStop(0, `rgba(${mat.glow},${glowAlpha})`);
+  bloom.addColorStop(0.6, `rgba(${mat.glow},${glowAlpha * 0.32})`);
+  bloom.addColorStop(1, `rgba(${mat.glow},0)`);
+  ctx.fillStyle = bloom;
   ctx.beginPath();
   ctx.arc(x, y, glowR, 0, Math.PI * 2);
   ctx.fill();
 
-  // Ball fill — brighter for higher tier; fully lit when busted
-  const c0 = isMetal ? (busted ? '#F1F5F9' : METAL_COLORS[tier]) : (busted ? '#86EFAC' : TIER_COLORS[tier]);
-  const c1 = isMetal ? (busted ? '#94A3B8' : '#5A646F') : (busted ? '#16A34A' : '#064E3B');
-  const grad = ctx.createRadialGradient(x - radius * 0.3, y - radius * 0.3, radius * 0.1, x, y, radius);
-  grad.addColorStop(0, c0);
-  grad.addColorStop(1, c1);
+  // 2 — Volume-preserving squash/stretch about the ball centre.
+  if (wobble !== 0) {
+    ctx.translate(x, y);
+    ctx.scale(1 + wobble, 1 - wobble);
+    ctx.translate(-x, -y);
+  }
+
+  const lx = x - radius * 0.34;
+  const ly = y - radius * 0.36;
+
+  // 3 — Body. Key light from the upper left.
+  const body = ctx.createRadialGradient(lx, ly, radius * 0.08, x, y, radius * 1.06);
+  body.addColorStop(0, mat.c0);
+  body.addColorStop(0.55, _mixHex(mat.c0, mat.c1, 0.55));
+  body.addColorStop(1, mat.c1);
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, Math.PI * 2);
-  ctx.fillStyle = grad;
-  ctx.globalAlpha = busted ? 1.0 : 0.55 + tier * 0.12;
+  ctx.fillStyle   = body;
+  ctx.globalAlpha = busted ? 1 : style === 'jelly' ? 0.72 + tier * 0.07 : 0.9 + tier * 0.025;
   ctx.fill();
-  ctx.globalAlpha = 1.0;
+  ctx.globalAlpha = 1;
 
-  // Border
-  ctx.strokeStyle = isMetal ? (busted ? '#F8FAFC' : '#8B96A3') : (busted ? '#BBF7D0' : GREEN);
-  ctx.lineWidth   = busted ? 3 : 1.5;
-  ctx.stroke();
-
-  // Highlight dot
-  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  // 4 — Material pass, clipped to the sphere.
+  ctx.save();
   ctx.beginPath();
-  ctx.arc(x - radius * 0.3, y - radius * 0.3, radius * 0.25, 0, Math.PI * 2);
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.clip();
+
+  if (style === 'wood') {
+    // Grain rings + a knot, struck off centre so it reads as turned timber.
+    ctx.strokeStyle = 'rgba(60,32,8,0.34)';
+    ctx.lineWidth   = Math.max(1, radius * 0.055);
+    for (let i = 1; i <= 3; i++) {
+      ctx.beginPath();
+      ctx.ellipse(x - radius * 0.18, y + radius * 0.1, radius * (0.26 * i), radius * (0.34 * i), -0.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(60,32,8,0.30)';
+    ctx.beginPath();
+    ctx.ellipse(x + radius * 0.42, y - radius * 0.1, radius * 0.1, radius * 0.16, 0.6, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (style === 'metal') {
+    // Brushed anisotropic band across the equator.
+    const band = ctx.createLinearGradient(x, y - radius * 0.55, x, y + radius * 0.55);
+    band.addColorStop(0, 'rgba(255,255,255,0)');
+    band.addColorStop(0.42, 'rgba(255,255,255,0.34)');
+    band.addColorStop(0.5, 'rgba(255,255,255,0.5)');
+    band.addColorStop(0.58, 'rgba(255,255,255,0.30)');
+    band.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = band;
+    ctx.fillRect(x - radius, y - radius * 0.6, radius * 2, radius * 1.2);
+    // Cold bounce light from below.
+    const bounce = ctx.createRadialGradient(x + radius * 0.2, y + radius * 0.75, radius * 0.05, x, y, radius);
+    bounce.addColorStop(0, 'rgba(190,214,236,0.42)');
+    bounce.addColorStop(1, 'rgba(190,214,236,0)');
+    ctx.fillStyle = bounce;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  } else {
+    // Jelly — bright subsurface core so light appears to pass through.
+    const core = ctx.createRadialGradient(lx, ly, radius * 0.02, lx, ly, radius * 0.85);
+    core.addColorStop(0, 'rgba(255,255,255,0.5)');
+    core.addColorStop(0.45, `rgba(${mat.glow},0.22)`);
+    core.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = core;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+
+  // Terminator — deepen the lower right so the sphere turns away from the light.
+  const term = ctx.createRadialGradient(lx, ly, radius * 0.35, x + radius * 0.35, y + radius * 0.4, radius * 1.5);
+  term.addColorStop(0, 'rgba(0,0,0,0)');
+  term.addColorStop(1, 'rgba(0,0,0,0.42)');
+  ctx.fillStyle = term;
+  ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  ctx.restore();
+
+  // 5 — Rim light down the shaded edge — this is what sells roundness.
+  ctx.beginPath();
+  ctx.arc(x, y, radius * 0.95, Math.PI * 0.02, Math.PI * 0.56);
+  ctx.strokeStyle = mat.rim;
+  ctx.lineWidth   = Math.max(0.8, radius * 0.065);
+  ctx.lineCap     = 'round';
+  ctx.globalAlpha = busted ? 0.9 : 0.45;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.lineCap     = 'butt';
+
+  // 6 — Specular highlight + a small secondary glint.
+  ctx.save();
+  ctx.translate(lx, ly);
+  ctx.rotate(-0.6);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, radius * 0.3, radius * 0.19, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
   ctx.fill();
+  ctx.restore();
+  ctx.beginPath();
+  ctx.arc(x + radius * 0.34, y + radius * 0.38, radius * 0.07, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.fill();
+
+  // 7 — Tier ring. Thicker and brighter as the targets climb, so the player can
+  //      see at a glance which ball is worth the most.
+  ctx.beginPath();
+  ctx.arc(x, y, radius + radius * 0.16, 0, Math.PI * 2);
+  ctx.strokeStyle = busted ? mat.ring : (style === 'jelly' ? TIER_COLORS[tier] : mat.ring);
+  ctx.lineWidth   = (busted ? 2.4 : 1) + tier * 0.5;
+  ctx.globalAlpha = busted ? 0.95 : 0.34 + tier * 0.1;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // 8 — A cleared ball gets a second, wider ring so it is unmistakable.
+  if (busted) {
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 1.42, 0, Math.PI * 2);
+    ctx.strokeStyle = mat.rim;
+    ctx.lineWidth   = 1.6;
+    ctx.globalAlpha = 0.5;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
 
   ctx.restore();
 }
