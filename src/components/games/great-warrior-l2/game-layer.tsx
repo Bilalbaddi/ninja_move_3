@@ -21,6 +21,19 @@ type Phase = 'init' | 'loading' | 'calib' | 'leg1_play' | 'switch_prompt' | 'leg
 
 const GAME_NAME = 'Smash of a Soldier · Level 2';
 
+/** One readout in the left-edge game-metrics rail. */
+function MetricTile({ label, value, total, tone }: { label: string; value: number; total?: number; tone: string }) {
+  return (
+    <div className="bg-black/55 backdrop-blur-sm rounded-lg px-2.5 py-1.5 min-w-[76px]">
+      <p className="text-[8.5px] text-slate-400 uppercase tracking-wider leading-none">{label}</p>
+      <p className={`${tone} font-bold text-[16px] tabular-nums leading-none mt-1`}>
+        {value}
+        {total !== undefined && <span className="text-slate-500 text-[11px] font-semibold">/{total}</span>}
+      </p>
+    </div>
+  );
+}
+
 export function GameLayer({ onComplete }: GameLayerProps) {
   const videoRef  = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -323,35 +336,18 @@ export function GameLayer({ onComplete }: GameLayerProps) {
             <p className="text-white font-bold text-[16px] tabular-nums drop-shadow-lg">
               {Math.ceil(hud.legRemainMs / 1000)}s
             </p>
-            <p className="text-[#00E5CC] font-semibold text-[12px] tabular-nums drop-shadow-lg">
-              {hud.orbsBurst}/4
-            </p>
           </div>
           {/* Score — top right */}
           <div className="absolute top-3 right-4 text-right pointer-events-none">
             <p className="text-[9px] text-slate-400 uppercase tracking-wider">SCORE</p>
             <p className="text-white font-bold text-[17px] tabular-nums">{hud.hudScore}</p>
           </div>
-          {/* Kosha (Ayudhashala gear) — beneath SCORE, top right */}
-          <div className="absolute top-14 right-4 pointer-events-none">
-            <div className="flex items-center gap-2 bg-black/50 backdrop-blur-sm rounded-lg px-2.5 py-1.5">
-              <span className="text-amber-400 text-[12px] leading-none">⛨</span>
-              <span className="text-amber-300 font-bold text-[14px] tabular-nums">{hud.gear}</span>
-            </div>
-          </div>
-          {/* Orb busts — bottom left */}
-          <div className="absolute bottom-5 left-4 pointer-events-none">
-            <div className="flex items-center gap-2 bg-black/50 backdrop-blur-sm rounded-lg px-2.5 py-1.5">
-              <span className="text-[9px] text-slate-400 uppercase tracking-wider">ORBS</span>
-              <span className="text-emerald-400 font-bold text-[14px] tabular-nums">{hud.greenBusts}</span>
-            </div>
-          </div>
-          {/* Lean penalties — bottom right */}
-          <div className="absolute bottom-5 right-4 pointer-events-none">
-            <div className="flex items-center gap-2 bg-black/50 backdrop-blur-sm rounded-lg px-2.5 py-1.5">
-              <span className="text-[9px] text-slate-400 uppercase tracking-wider">LEANS</span>
-              <span className="text-red-400 font-bold text-[14px] tabular-nums">{hud.redBusts}</span>
-            </div>
+          {/* Game metrics — left edge. Progress and rewards only; no lives. */}
+          <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none flex flex-col gap-1.5">
+            <MetricTile label="Balls kicked" value={hud.greenBusts} total={hud.orbsTotal * 2} tone="text-emerald-400" />
+            <MetricTile label="This leg" value={hud.orbsBurst} total={hud.orbsTotal} tone="text-[#00E5CC]" />
+            <MetricTile label="Kosha" value={hud.gear} tone="text-amber-300" />
+            <MetricTile label="Leans" value={hud.redBusts} tone="text-red-400" />
           </div>
         </>
       )}

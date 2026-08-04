@@ -200,14 +200,47 @@ export function MissionIntroLayer({ intro, onContinue, onBack }: MissionIntroLay
 
           <FadeUp index={5}>
             {panel === 'mission' ? (
-              <div className="grid grid-cols-2 gap-3">
-                {intro.measures.map((m, idx) => (
-                  <div key={idx} className="rounded-xl border border-white/8 bg-white/[0.03] p-3">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{m.key}</p>
-                    <p className="text-[15px] font-bold text-slate-50 mt-0.5 leading-snug">{m.value}</p>
-                    <p className="text-[11.5px] text-slate-400 mt-1 leading-snug">{m.note}</p>
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  {intro.measures.map((m, idx) => (
+                    <div key={idx} className="rounded-xl border border-white/8 bg-white/[0.03] p-3">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{m.key}</p>
+                      <p className="text-[15px] font-bold text-slate-50 mt-0.5 leading-snug">{m.value}</p>
+                      <p className="text-[11.5px] text-slate-400 mt-1 leading-snug">{m.note}</p>
+                    </div>
+                  ))}
+                </div>
+
+                {intro.ramp && (
+                  <div className="rounded-xl border border-white/8 bg-white/[0.03] px-4 py-3.5">
+                    <p
+                      className="text-[10px] font-semibold uppercase tracking-[0.1em]"
+                      style={{ color: 'var(--mi-accent)' }}
+                    >
+                      {intro.ramp.label}
+                    </p>
+                    <ol className="mt-2.5 space-y-2.5">
+                      {intro.ramp.rows.map((row, idx) => (
+                        <li key={idx} className="flex items-start gap-3">
+                          <span
+                            className="flex-shrink-0 mt-[3px] px-2 py-[3px] rounded-md text-[10px] font-bold tabular-nums leading-none border"
+                            style={{
+                              background: 'var(--mi-accent-soft)',
+                              borderColor: 'var(--mi-accent-border)',
+                              color: 'var(--mi-accent)',
+                            }}
+                          >
+                            {row.at}
+                          </span>
+                          <p className="text-[12.5px] text-slate-300 leading-relaxed">{row.text}</p>
+                        </li>
+                      ))}
+                    </ol>
+                    <p className="text-[12px] text-slate-400 leading-relaxed mt-3 pt-3 border-t border-white/8">
+                      {intro.ramp.tail}
+                    </p>
                   </div>
-                ))}
+                )}
               </div>
             ) : (
               <div className="space-y-3">

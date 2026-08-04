@@ -25,6 +25,17 @@ export interface MissionStep {
   detail: string;
 }
 
+/**
+ * Optional plain-English explanation of how a level speeds up, shown under the
+ * measure tiles in the "The mission" tab. Only games whose difficulty ramps on
+ * a clock need this — omit it everywhere else and nothing renders.
+ */
+export interface MissionRamp {
+  label: string;
+  rows: readonly { at: string; text: string }[];
+  tail: string;
+}
+
 export interface MissionIntro {
   scene: MissionScene;
   /** [accent, accentSoft, accentBorder] — re-points the screen accent per mission */
@@ -40,6 +51,8 @@ export interface MissionIntro {
   forge: { item: string; rest: string }; // item is bolded
   measures: readonly MissionMeasure[]; // exactly 4
   steps: readonly MissionStep[]; // exactly 4
+  /** Optional — renders under the measure tiles when present. */
+  ramp?: MissionRamp;
 }
 
 export const AQUA = ['#22D3EE', 'rgba(34,211,238,.13)', 'rgba(34,211,238,.32)'] as const;
@@ -57,21 +70,33 @@ export const MISSION_INTRO: Record<string, MissionIntro> = {
     chips: ['Reflex score + Muscle Age', '30 seconds', 'Sit or stand'],
     hook: {
       lead: 'The King cannot pay his army.',
-      rest: 'The money is in the Sunderbans — not on the seabed, but inside the fish. Feed enough fish and one of them gives you a pearl. You get 30 seconds, and every fish you miss takes a pearl with it.',
+      rest: 'The pearls that will pay for it are out in the Sunderbans, carried by the fish. Reach out and catch a fish with your hand. Catch five of the same colour and a pearl breaks loose into the water — then catch the pearl too, before it drifts away. You get 30 seconds.',
     },
-    forge: { item: 'The Mukut', rest: ' — a crown of pearls, and the money that pays for the whole war.' },
+    forge: {
+      item: 'The Mukut',
+      rest: " — the King's crown of pearls, built one level at a time. Level 1 lays the first row, and gives your reflex its first honest reading: how quickly your hand moves once your eye has found the fish.",
+    },
     measures: [
       { key: 'Checks', value: 'Hand speed', note: 'How fast your hands answer your eyes' },
-      { key: 'Gets busier', value: 'Every 10s', note: 'Slow at first, crowded at the end' },
+      { key: 'Gets busier', value: 'Every 10s', note: '1 fish a second, then 2, then 3 — and each one swims faster' },
       { key: 'You move', value: 'Arms only', note: 'Reach wide. You never touch the phone' },
       { key: 'You get', value: 'Reflex Muscle Age', note: 'A score out of 100, and a body age' },
     ],
     steps: [
       { title: 'Get both hands on screen', detail: 'Sit or stand about 1.5 m back, arms a little away from your body.' },
-      { title: 'Move your hand onto a fish', detail: 'That feeds it. The camera does the work — no tapping the phone.' },
-      { title: 'Feed 5 fish of one colour', detail: 'A pearl comes out. Catch it within 3 seconds or it floats away.' },
+      { title: 'Move your hand onto a fish', detail: 'That catches it. The camera does the work — you never tap the phone.' },
+      { title: 'Catch 5 fish of one colour', detail: 'A pearl breaks loose and drifts across the water. Catch it within 3 seconds or it is gone.' },
       { title: 'Do not slow down at the end', detail: 'The last 10 seconds are the busiest and count the most.' },
     ],
+    ramp: {
+      label: 'How the speed builds',
+      rows: [
+        { at: '0-10s', text: 'One fish a second, and each one takes 6 seconds to swim across. Easy to see, easy to reach.' },
+        { at: '10-20s', text: 'Two fish a second, crossing in 4 seconds. You stop having time to plan a move.' },
+        { at: '20-30s', text: 'Three fish a second, crossing in 2 seconds. This last stretch is where your real reflex shows.' },
+      ],
+      tail: 'Levels 2 and 3 keep the same 10-second steps, but every fish moves about twice as fast from the very first second.',
+    },
   },
   'fish-tap-l2': {
     scene: 'water',
@@ -83,21 +108,33 @@ export const MISSION_INTRO: Record<string, MissionIntro> = {
     chips: ['Reflex score + Muscle Age', '30 seconds', 'Sit or stand'],
     hook: {
       lead: 'You swim deeper, under the roots of the drowned trees.',
-      rest: 'Down here the fish stop being easy. They come at you from the left and the right at the same time. The big grey ones are worth double — and three of them alone will give you a pearl.',
+      rest: 'Down here the fish stop being easy. They come at you from the left and the right at the same time, and big grey ones move among them. Catch five of one colour, or three greys, and a pearl breaks loose — then catch the pearl before it drifts away. Still 30 seconds.',
     },
-    forge: { item: 'The Mukut', rest: ' — every pearl you bring up pays for the war ahead.' },
+    forge: {
+      item: 'The Mukut',
+      rest: ' — the second row of the crown. What grows here is not only pearls: it is how fast you react when you cannot predict which side to look at.',
+    },
     measures: [
       { key: 'Checks', value: 'Watching both sides', note: 'Two edges of the screen at once' },
-      { key: 'New here', value: 'Fish from both sides', note: 'Not just the left any more' },
+      { key: 'New here', value: 'Fish from both sides', note: 'Not just one side any more' },
       { key: 'Worth double', value: 'The big grey fish', note: 'Three greys = one pearl' },
       { key: 'You get', value: 'Reflex Muscle Age', note: 'Speed when things get messy' },
     ],
     steps: [
       { title: 'Get both hands on screen', detail: '1.5 m back, hands clearly visible, room reasonably lit.' },
       { title: 'Watch the left and the right', detail: 'From the first second. Fish now come from both edges.' },
-      { title: 'Go for the big grey fish first', detail: 'They are worth double, and three of them give a pearl.' },
+      { title: 'Go for the big grey fish first', detail: 'They are worth double, and catching three of them breaks a pearl loose.' },
       { title: 'Reach in front of the pearl', detail: 'It moves in a curve and disappears after 3 seconds.' },
     ],
+    ramp: {
+      label: 'How the speed builds',
+      rows: [
+        { at: '0-10s', text: 'One fish a second, crossing in 4 seconds — already the hardest speed Level 1 ever reached.' },
+        { at: '10-20s', text: 'Two fish a second, crossing in 2 seconds, arriving from both edges at once.' },
+        { at: '20-30s', text: 'Three fish a second, crossing in 1 second, with grey fish still coming throughout.' },
+      ],
+      tail: 'Level 3 holds this same speed but opens all four edges, so there is no safe side left to watch.',
+    },
   },
   'fish-tap': {
     scene: 'water',
@@ -109,9 +146,12 @@ export const MISSION_INTRO: Record<string, MissionIntro> = {
     chips: ['Reflex score + Muscle Age', '30 seconds', 'Sit or stand'],
     hook: {
       lead: 'This is where the Ganga finally meets the sea.',
-      rest: 'The water is rough and the fish come from all four sides. It is your last dive. After 15 seconds three huge black fish arrive — your hands cannot touch them, so you hit them with your head.',
+      rest: 'The water is rough and fish come at you from all four edges at their fastest. Five of one colour or three greys still breaks a pearl loose, but here a pearl sinks in two seconds. After 15 seconds three huge black fish arrive — your hands cannot touch them, so you hit them with your head.',
     },
-    forge: { item: 'The Mukut', rest: ' — the last pearls, and the three best ones go into the crown itself.' },
+    forge: {
+      item: 'The Mukut',
+      rest: ' — the crown is closed here. Level 3 is the full reflex test: four edges, the quickest fish, the shortest pearls. Finish it and you have both the crown and your complete Reflex Muscle Age.',
+    },
     measures: [
       { key: 'Checks', value: 'Fast choices', note: 'Right target, right body part, no pausing' },
       { key: 'New here', value: 'Fish from 4 sides', note: 'Top, bottom, left and right' },
@@ -124,6 +164,15 @@ export const MISSION_INTRO: Record<string, MissionIntro> = {
       { title: 'At 15 seconds, watch for the warning', detail: 'Three black fish are coming.' },
       { title: 'Hit the black fish with your head', detail: 'Your hands will not work on them. Pearls now last only 2 seconds.' },
     ],
+    ramp: {
+      label: 'How the speed builds',
+      rows: [
+        { at: '0-10s', text: 'One fish a second, crossing in 4 seconds — but now it can enter from any of the four edges.' },
+        { at: '10-20s', text: 'Two fish a second, crossing in 2 seconds. The first black fish surfaces at 15 seconds.' },
+        { at: '20-30s', text: 'Three fish a second, crossing in 1 second, with more black fish at 18 and 21 seconds.' },
+      ],
+      tail: 'This is the fastest the hunt ever gets, and pearls last only 2 seconds here — a pearl you notice late is a pearl you lose.',
+    },
   },
   'great-warrior-l1': {
     scene: 'arena',
