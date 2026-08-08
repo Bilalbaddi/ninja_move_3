@@ -4,6 +4,8 @@
 // Direct port of scoring.js — logic is identical, only TypeScript types added.
 // DO NOT MODIFY SCORING LOGIC.
 
+import { bonusUplift, clampMusculage, type BonusInput } from '@/lib/scoring/musculage-bonus';
+
 const BAND_PCT = [60, 70, 80, 90, 100];
 
 // Y axis (60%): Reflex Capacity Score (totalPoints 0–100) → band index 0..4
@@ -81,6 +83,9 @@ export interface ScoreResult {
   recTitle: string;
   recommendation: string;
   plausible: boolean;
+  bonusUpliftPct: number;
+  preConditionedWithBonus: number;
+  conditionedWithBonus: number;
 }
 
 export function calculateScores(rawData: {
@@ -92,7 +97,7 @@ export function calculateScores(rawData: {
   spawnedW2: number;
   w1Points: number;
   w2Points: number;
-}, userAge: number): ScoreResult {
+}, userAge: number, bonus?: BonusInput | null): ScoreResult {
   const totalPoints = guardNaN(rawData.totalPoints, 0);
   const w3Points    = guardNaN(rawData.w3Points,    0);
   const w3TapsRaw   = guardNaN(rawData.w3Taps,      0);
@@ -123,15 +128,29 @@ export function calculateScores(rawData: {
     0,
   );
 
+  // --- BONUS TRACK (musculage only) -----------------------------------------
+  // Collectibles lift the pre-conditioned score and may move the player into a
+  // higher age-norm row, as the design document describes. preConditioned,
+  // ageNormFactor and conditioned above are DELIBERATELY untouched.
+  const bonusUpliftPct        = bonusUplift(bonus);
+  const preConditionedWithBonus = preConditioned + bonusUpliftPct;
+  const preCondBandB          = getPreCondBand(preConditionedWithBonus);
+  const ageNormFactorB        = AGE_NORM_MATRIX[preCondBandB]?.[ageBand] ?? 1;
+  const conditionedWithBonus  = guardNaN(
+    Math.max(0, preConditionedWithBonus * ageNormFactorB),
+    0,
+  );
+
   let musculage: number;
   let musculageWarning = false;
-  if (conditioned <= 0) {
+  if (conditionedWithBonus <= 0) {
     musculage = userAge * 3;
     musculageWarning = true;
   } else {
-    musculage = userAge / (conditioned / 100);
+    musculage = userAge / (conditionedWithBonus / 100);
   }
   musculage = guardNaN(musculage, userAge * 2);
+  musculage = clampMusculage(musculage, userAge);
   musculage = Math.round(musculage * 10) / 10;
 
   const ageDiff = musculage - userAge;
@@ -193,5 +212,8 @@ export function calculateScores(rawData: {
     sri:  Math.round(sri * 10) / 10,
     pointsPresented: Math.round(pointsPresented * 10) / 10,
     interpretation, recTitle, recommendation, plausible,
+    bonusUpliftPct:          Math.round(bonusUpliftPct * 10) / 10,
+    preConditionedWithBonus: Math.round(preConditionedWithBonus * 10) / 10,
+    conditionedWithBonus:    Math.round(conditionedWithBonus * 10) / 10,
   };
 }

@@ -4,6 +4,8 @@
 // Direct port of scoring.js — logic is identical, only TypeScript types added.
 // DO NOT MODIFY SCORING LOGIC.
 
+import { clampMusculage } from '@/lib/scoring/musculage-bonus';
+
 // Band index 0..4 → percentage fraction (not %)
 const BAND_PCT = [0.61, 0.71, 0.81, 0.91, 1.00];
 
@@ -88,14 +90,7 @@ export function computeCDE(greenBusts: number, redBusts: number, age: number, pe
   const effectivePct   = conditionedPct - (penalPoints || 0);
   const displayScore   = Math.min(100, Math.max(0, effectivePct));   // cap display at 100
   const condFraction   = Math.max(0.01, effectivePct / 100);
-  let musculage         = Math.round(age / condFraction);
-
-  // Cap the muscle age to a sensible band relative to the real age. The Excel framework, conditioned
-  // score, and displayScore are UNCHANGED — this only bounds the final musculage so a low score can
-  // never read as 2–3× the real age.
-  const MUS_MAX = Math.round(age * 1.5);                // never worse than 1.5× real age
-  const MUS_MIN = Math.max(18, Math.round(age * 0.7));  // safety floor (best legit ≈ 0.8× age)
-  musculage = Math.min(MUS_MAX, Math.max(MUS_MIN, musculage));
+  const musculage      = Math.round(clampMusculage(age / condFraction, age));
 
   return {
     xb: pre.xb, yb: pre.yb,

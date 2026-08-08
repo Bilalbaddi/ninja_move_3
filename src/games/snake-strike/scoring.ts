@@ -4,6 +4,8 @@
 // Direct port of scoring.js — logic is identical, only TypeScript types added.
 // DO NOT MODIFY SCORING LOGIC.
 
+import { clampMusculage } from '@/lib/scoring/musculage-bonus';
+
 // Band index 0..4 → percentage fraction (not %)
 const BAND_PCT = [0.61, 0.71, 0.81, 0.91, 1.00];
 
@@ -88,7 +90,7 @@ export function computeCDE(greenBusts: number, redBusts: number, age: number, pe
   const effectivePct   = conditionedPct - (penalPoints || 0);
   const displayScore   = Math.min(100, Math.max(0, effectivePct));   // cap display at 100
   const condFraction   = Math.max(0.01, effectivePct / 100);
-  const musculage      = Math.round(age / condFraction);              // uncapped → best run < bio age
+  const musculage      = Math.round(clampMusculage(age / condFraction, age));              // uncapped → best run < bio age
   return {
     xb: pre.xb, yb: pre.yb,
     preCondPct, cohort, factor,
