@@ -4,6 +4,8 @@
 // Direct port of scoring.js — logic is identical, only TypeScript types added.
 // DO NOT MODIFY SCORING LOGIC.
 
+import { clampMusculage } from '@/lib/scoring/musculage-bonus';
+
 const BAND_PCT = [60, 70, 80, 90, 100];
 
 // Y axis (60%): PAA — peak shoulder-flexion angle (avg deg) → band index 0..4
@@ -183,6 +185,7 @@ export function calculateScores(rawData: {
     musculage = userAge / (conditioned / 100);
   }
   musculage = guardNaN(musculage, userAge * 2);
+  musculage = clampMusculage(musculage, userAge);
   musculage = Math.round(musculage * 10) / 10;
 
   // Per-leg percentages

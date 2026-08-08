@@ -4,6 +4,8 @@
 // Direct port of scoring.js — logic is identical, only TypeScript types added.
 // DO NOT MODIFY SCORING LOGIC.
 
+import { bonusUplift, clampMusculage, type BonusInput } from '@/lib/scoring/musculage-bonus';
+
 // Band index 0..4 → percentage fraction (not %)
 const BAND_PCT = [0.61, 0.71, 0.81, 0.91, 1.00];
 
@@ -74,11 +76,17 @@ export interface CDEResult {
   effectivePct:   number;
   displayScore:   number;
   musculage:      number;
+  bonusUpliftPct?: number;
+  preCondPctWithBonus?: number;
+  conditionedPctWithBonus?: number;
+  effectivePctWithBonus?: number;
 }
 
 // Full pipeline: green hits + trap steps + age → musculage + display score
 // penalPoints = 0 (traps are priced into red band — no double-count)
-export function computeCDE(greenBusts: number, redBusts: number, age: number, penalPoints: number): CDEResult {
+export function computeCDE(greenBusts: number, redBusts: number, age: number, penalPoints: number,
+  bonus?: BonusInput | null,
+): CDEResult {
   const pre        = preConditioned(greenBusts, redBusts);
   const preCondPct = pre.value * 100;
   const cohort     = ageCohortIdx(age);
@@ -87,12 +95,25 @@ export function computeCDE(greenBusts: number, redBusts: number, age: number, pe
   const conditionedPct = preCondPct * factor;                         // may exceed 100
   const effectivePct   = conditionedPct - (penalPoints || 0);
   const displayScore   = Math.min(100, Math.max(0, effectivePct));   // cap display at 100
-  const condFraction   = Math.max(0.01, effectivePct / 100);
-  const musculage      = Math.round(age / condFraction);              // uncapped → best run < bio age
+
+  // --- BONUS TRACK (musculage only) ---------------------------------------
+  // Collectibles lift the pre-conditioned % and may therefore move the player
+  // into a higher age-norm row, exactly as the design document describes.
+  // preCondPct / factor / conditionedPct / effectivePct / displayScore above
+  // are DELIBERATELY untouched.
+  const uplift         = bonusUplift(bonus);
+  const preCondPctB    = preCondPct + uplift;
+  const factorB        = AGE_NORM_MATRIX[preCondRowIdx(preCondPctB)][cohort];
+  const conditionedPctB = preCondPctB * factorB;
+  const effectivePctB  = conditionedPctB - (penalPoints || 0);
+  const condFractionB  = Math.max(0.01, effectivePctB / 100);
+  const musculage      = Math.round(clampMusculage(age / condFractionB, age));
   return {
     xb: pre.xb, yb: pre.yb,
     preCondPct, cohort, factor,
     conditionedPct, penalPoints: (penalPoints || 0),
     effectivePct, displayScore, musculage,
+    bonusUpliftPct: uplift, preCondPctWithBonus: preCondPctB,
+    conditionedPctWithBonus: conditionedPctB, effectivePctWithBonus: effectivePctB,
   };
 }

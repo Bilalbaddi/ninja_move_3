@@ -44,7 +44,7 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
   const rawData = rawDataRec as unknown as RawGameData;
 
   const scores = useMemo(
-    () => computeCDE(rawData.greenBusts ?? 0, rawData.redBusts ?? 0, profile.age, 0),
+    () => computeCDE(rawData.greenBusts ?? 0, rawData.redBusts ?? 0, profile.age, 0, { points: rawData.bonusPoints ?? 0, ceiling: rawData.bonusCeiling ?? 0 }),
     [rawData, profile.age],
   );
 

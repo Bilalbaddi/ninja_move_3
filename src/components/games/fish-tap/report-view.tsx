@@ -27,7 +27,7 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
   const rawData = rawDataRec as unknown as RawGameData;
 
   const scores = useMemo(
-    () => calculateScores(rawData, profile.age),
+    () => calculateScores(rawData, profile.age, { points: rawData.bonusPoints ?? 0, ceiling: rawData.bonusCeiling ?? 0 }),
     [rawData, profile.age],
   );
 

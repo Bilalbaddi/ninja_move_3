@@ -56,8 +56,8 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
   // calibrated scale before banding. Proportion is preserved exactly.
   const scores = useMemo(() => {
     const greenBustsScaled = Math.round((rawData.greenBusts / rawData.targetsPresented) * 24);
-    return computeCDE(greenBustsScaled, rawData.redBusts, profile.age, 0);
-  }, [rawData.greenBusts, rawData.targetsPresented, rawData.redBusts, profile.age]);
+    return computeCDE(greenBustsScaled, rawData.redBusts, profile.age, 0, { points: rawData.bonusPoints ?? 0, ceiling: rawData.bonusCeiling ?? 0 });
+  }, [rawData.greenBusts, rawData.targetsPresented, rawData.redBusts, rawData.bonusPoints, rawData.bonusCeiling, profile.age]);
 
   const ageDiff    = scores.musculage - profile.age;
   const hColor     = heroColor(ageDiff);
