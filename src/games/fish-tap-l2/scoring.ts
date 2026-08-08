@@ -4,7 +4,7 @@
 // Direct port of scoring.js — logic is identical, only TypeScript types added.
 // DO NOT MODIFY SCORING LOGIC.
 
-import { bonusUplift, clampMusculage, type BonusInput } from '@/lib/scoring/musculage-bonus';
+import { clampMusculage, computeMusculage, type BonusInput } from '@/lib/scoring/musculage-bonus';
 
 const BAND_PCT = [60, 70, 80, 90, 100];
 
@@ -128,29 +128,30 @@ export function calculateScores(rawData: {
     0,
   );
 
-  // --- BONUS TRACK (musculage only) -----------------------------------------
-  // Collectibles lift the pre-conditioned score and may move the player into a
-  // higher age-norm row, as the design document describes. preConditioned,
-  // ageNormFactor and conditioned above are DELIBERATELY untouched.
-  const bonusUpliftPct        = bonusUplift(bonus);
-  const preConditionedWithBonus = preConditioned + bonusUpliftPct;
-  const preCondBandB          = getPreCondBand(preConditionedWithBonus);
-  const ageNormFactorB        = AGE_NORM_MATRIX[preCondBandB]?.[ageBand] ?? 1;
-  const conditionedWithBonus  = guardNaN(
-    Math.max(0, preConditionedWithBonus * ageNormFactorB),
-    0,
-  );
+  // --- MUSCULAGE TRACK -------------------------------------------------------
+  // Base is rescaled onto the design document's 120-point base ceiling and the
+  // collectible layer is added on the same scale. preConditioned, ageNormFactor
+  // and conditioned above are DELIBERATELY untouched.
+  const mus = computeMusculage({
+    preCondPct: preConditioned,
+    ageFactor:  ageNormFactor,
+    age:        userAge,
+    penaltyPoints: 0,
+    bonus,
+  });
+  const bonusUpliftPct          = mus.bonusUpliftPct;
+  const preConditionedWithBonus = mus.preCondDocPct;
+  const conditionedWithBonus    = mus.conditionedDocPct;
 
   let musculage: number;
   let musculageWarning = false;
-  if (conditionedWithBonus <= 0) {
-    musculage = userAge * 3;
+  if (mus.effectiveDocPct <= 0) {
+    musculage = clampMusculage(userAge * 3, userAge);
     musculageWarning = true;
   } else {
-    musculage = userAge / (conditionedWithBonus / 100);
+    musculage = mus.musculage;
   }
   musculage = guardNaN(musculage, userAge * 2);
-  musculage = clampMusculage(musculage, userAge);
   musculage = Math.round(musculage * 10) / 10;
 
   const ageDiff = musculage - userAge;

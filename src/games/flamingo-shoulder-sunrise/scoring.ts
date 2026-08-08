@@ -4,7 +4,7 @@
 // Direct port of scoring.js — logic is identical, only TypeScript types added.
 // DO NOT MODIFY SCORING LOGIC.
 
-import { clampMusculage } from '@/lib/scoring/musculage-bonus';
+import { clampMusculage, computeMusculage } from '@/lib/scoring/musculage-bonus';
 
 const BAND_PCT = [60, 70, 80, 90, 100];
 
@@ -175,17 +175,26 @@ export function calculateScores(rawData: {
     0,
   );
 
-  // Step 5: Musculage
+  // --- MUSCULAGE TRACK -------------------------------------------------------
+  // Base is rescaled onto the design document's 120-point base ceiling. This game
+  // has no collectible layer. preConditioned, ageNormFactor and conditioned above
+  // are DELIBERATELY untouched.
+  const mus = computeMusculage({
+    preCondPct: preConditioned,
+    ageFactor:  ageNormFactor || 1,
+    age:        userAge,
+    penaltyPoints: 0,
+  });
+
   let musculage: number;
   let musculageWarning = false;
-  if (conditioned <= 0) {
-    musculage        = userAge * 3;
+  if (mus.effectiveDocPct <= 0) {
+    musculage        = clampMusculage(userAge * 3, userAge);
     musculageWarning = true;
   } else {
-    musculage = userAge / (conditioned / 100);
+    musculage = mus.musculage;
   }
   musculage = guardNaN(musculage, userAge * 2);
-  musculage = clampMusculage(musculage, userAge);
   musculage = Math.round(musculage * 10) / 10;
 
   // Per-leg percentages

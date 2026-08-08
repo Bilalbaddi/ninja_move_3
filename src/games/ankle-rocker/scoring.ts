@@ -6,7 +6,7 @@
 // penalPoints = once-counted penal deductions (5/10/15), applied separately.
 // DO NOT MODIFY SCORING LOGIC.
 
-import { clampMusculage } from '@/lib/scoring/musculage-bonus';
+import { computeMusculage } from '@/lib/scoring/musculage-bonus';
 
 // Band index 0..4 — percentage fraction (not %)
 const BAND_PCT = [0.61, 0.71, 0.81, 0.91, 1.00];
@@ -91,8 +91,8 @@ export function computeCDE(greenBusts: number, redBusts: number, age: number, pe
   const conditionedPct = preCondPct * factor;                       // may exceed 100
   const effectivePct   = conditionedPct - (penalPoints || 0);
   const displayScore   = Math.min(100, Math.max(0, effectivePct));  // cap DISPLAY at 100
-  const condFraction   = Math.max(0.01, effectivePct / 100);
-  const musculage      = Math.round(clampMusculage(age / condFraction, age));            // UNCAPPED — best run < bio age
+  const mus            = computeMusculage({ preCondPct, ageFactor: factor, age, penaltyPoints: penalPoints || 0 });
+  const musculage      = Math.round(mus.musculage);
   return {
     xb: pre.xb, yb: pre.yb,
     preCondPct, cohort, factor,

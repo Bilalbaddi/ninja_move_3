@@ -6,7 +6,7 @@
 
 // Great Warrior — relaxed, level-aware scoring. Framework identical to High Front Kick;
 // only the green band is recalibrated to a hit-rate so hitting the available orbs scores well.
-import { bonusUplift, clampMusculage, type BonusInput } from '@/lib/scoring/musculage-bonus';
+import { computeMusculage, type BonusInput } from '@/lib/scoring/musculage-bonus';
 
 const MAX_ORBS = 8;   // 4 orbs × 2 legs — one clean pass per leg (all three levels)
 
@@ -101,24 +101,18 @@ export function computeCDE(greenBusts: number, redBusts: number, age: number, pe
   const effectivePct   = conditionedPct - (penalPoints || 0);
   const displayScore   = Math.min(100, Math.max(0, effectivePct));   // cap display at 100
 
-  // --- BONUS TRACK (musculage only) ---------------------------------------
-  // Collectibles lift the pre-conditioned % and may therefore move the player
-  // into a higher age-norm row, exactly as the design document describes.
-  // preCondPct / factor / conditionedPct / effectivePct / displayScore above
-  // are DELIBERATELY untouched.
-  const uplift         = bonusUplift(bonus);
-  const preCondPctB    = preCondPct + uplift;
-  const factorB        = AGE_NORM_MATRIX[preCondRowIdx(preCondPctB)][cohort];
-  const conditionedPctB = preCondPctB * factorB;
-  const effectivePctB  = conditionedPctB - (penalPoints || 0);
-  const condFractionB  = Math.max(0.01, effectivePctB / 100);
-  const musculage      = Math.round(clampMusculage(age / condFractionB, age));
+  // --- MUSCULAGE TRACK -----------------------------------------------------
+  // Base is rescaled onto the design document's 120-point base ceiling and the
+  // collectible layer is added on the same scale. preCondPct / factor /
+  // conditionedPct / effectivePct / displayScore above are DELIBERATELY untouched.
+  const mus            = computeMusculage({ preCondPct, ageFactor: factor, age, penaltyPoints: penalPoints || 0, bonus });
+  const musculage      = Math.round(mus.musculage);
   return {
     xb: pre.xb, yb: pre.yb,
     preCondPct, cohort, factor,
     conditionedPct, penalPoints: (penalPoints || 0),
     effectivePct, displayScore, musculage,
-    bonusUpliftPct: uplift, preCondPctWithBonus: preCondPctB,
-    conditionedPctWithBonus: conditionedPctB, effectivePctWithBonus: effectivePctB,
+    bonusUpliftPct: mus.bonusUpliftPct, preCondPctWithBonus: mus.preCondDocPct,
+    conditionedPctWithBonus: mus.conditionedDocPct, effectivePctWithBonus: mus.effectiveDocPct,
   };
 }

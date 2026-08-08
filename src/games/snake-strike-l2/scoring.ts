@@ -3,7 +3,7 @@
 // Same scoring framework as snake-strike (Level 3); green band scored against this level's MAX_GREEN.
 // Direct port of scoring.js — logic is identical, only TypeScript types added.
 
-import { clampMusculage } from '@/lib/scoring/musculage-bonus';
+import { computeMusculage } from '@/lib/scoring/musculage-bonus';
 
 // Snake Strike — same scoring framework; green band scored against this level's target ceiling.
 const MAX_GREEN = 8;   // Level 1 = 5 ; Level 2 = 8   (Level 3 keeps its raw 18-ceiling bands)
@@ -93,8 +93,8 @@ export function computeCDE(greenBusts: number, redBusts: number, age: number, pe
   const conditionedPct = preCondPct * factor;                         // may exceed 100
   const effectivePct   = conditionedPct - (penalPoints || 0);
   const displayScore   = Math.min(100, Math.max(0, effectivePct));   // cap display at 100
-  const condFraction   = Math.max(0.01, effectivePct / 100);
-  const musculage      = Math.round(clampMusculage(age / condFraction, age));              // uncapped → best run < bio age
+  const mus            = computeMusculage({ preCondPct, ageFactor: factor, age, penaltyPoints: penalPoints || 0 });
+  const musculage      = Math.round(mus.musculage);
   return {
     xb: pre.xb, yb: pre.yb,
     preCondPct, cohort, factor,
