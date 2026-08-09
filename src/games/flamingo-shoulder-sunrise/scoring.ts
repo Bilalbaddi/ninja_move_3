@@ -4,7 +4,10 @@
 // Direct port of scoring.js — logic is identical, only TypeScript types added.
 // DO NOT MODIFY SCORING LOGIC.
 
-import { clampMusculage, computeMusculage } from '@/lib/scoring/musculage-bonus';
+import {
+  clampMusculage, computeMusculage,
+  AGE_NORM_ROW_LABELS, preCondRowIdx, ageNormFactor as ageNormFactor_,
+} from '@/lib/scoring/musculage-bonus';
 
 const BAND_PCT = [60, 70, 80, 90, 100];
 
@@ -35,15 +38,6 @@ function computeMatrix(yBand: number, xBand: number, yWeight: number, xWeight: n
 const FA6_DROP_PENALTY = 0.04;   // each leg-drop breach costs 4% of ROM score
 const FA6_BSF_FLOOR    = 0.80;   // balance can never pull score below 80% of ROM value
 
-// Pre-conditioned band for age-norm lookup
-function getPreCondBand(score: number): string {
-  if (score >= 90) return '90-100';
-  if (score >= 75) return '75-89';
-  if (score >= 50) return '50-74';
-  if (score >= 25) return '25-49';
-  return '<25';
-}
-
 // Age cohort
 function getAgeBand(age: number): string {
   if (age >= 18 && age <= 39) return '18-39';
@@ -52,15 +46,6 @@ function getAgeBand(age: number): string {
   if (age <= 69) return '60-69';
   return '70+';
 }
-
-// Age normalisation matrix (same across all Kriya Move games)
-const AGE_NORM_MATRIX: Record<string, Record<string, number>> = {
-  '90-100': { '18-39': 1.00, '40-49': 1.05, '50-59': 1.10, '60-69': 1.15, '70+': 1.20 },
-  '75-89':  { '18-39': 0.90, '40-49': 1.00, '50-59': 1.05, '60-69': 1.10, '70+': 1.15 },
-  '50-74':  { '18-39': 0.85, '40-49': 0.90, '50-59': 1.00, '60-69': 1.05, '70+': 1.10 },
-  '25-49':  { '18-39': 0.80, '40-49': 0.85, '50-59': 0.90, '60-69': 1.00, '70+': 1.05 },
-  '<25':    { '18-39': 0.75, '40-49': 0.80, '50-59': 0.85, '60-69': 0.90, '70+': 1.00 },
-};
 
 function guardNaN(val: number, fallback: number): number {
   return (isNaN(val) || !isFinite(val)) ? fallback : val;
@@ -95,6 +80,12 @@ function checkPlausibility(raw: {
 }
 
 export interface ScoreResult {
+  baseScore: number;
+  bonusScore: number;
+  totalWithBonus: number;
+  conditionedNoBonus: number;
+  conditionedWithBonus: number;
+  musculageNoBonus: number;
   leg1Net: number;
   leg2Net: number;
   totalScore: number;
@@ -164,10 +155,10 @@ export function calculateScores(rawData: {
   // Final pre-conditioned score (clamp 0..100)
   const preConditioned = Math.max(0, Math.min(100, romPreCond * balanceStabilityFactor));
 
-  // Step 3: Age normalisation
-  const preCondBand   = getPreCondBand(preConditioned);
+  // Step 3: Age normalisation — SINGLE shared table, identical to the 22 green/red games.
+  const preCondBand   = AGE_NORM_ROW_LABELS[preCondRowIdx(preConditioned)];
   const ageBand       = getAgeBand(userAge);
-  const ageNormFactor = AGE_NORM_MATRIX[preCondBand]?.[ageBand] ?? 1;
+  const ageNormFactor = ageNormFactor_(preConditioned, userAge);
 
   // Step 4: Conditioned score
   const conditioned = guardNaN(
@@ -188,7 +179,7 @@ export function calculateScores(rawData: {
 
   let musculage: number;
   let musculageWarning = false;
-  if (mus.effectiveDocPct <= 0) {
+  if (mus.conditionedWithBonus <= 0) {
     musculage        = clampMusculage(userAge * 3, userAge);
     musculageWarning = true;
   } else {
@@ -245,6 +236,12 @@ export function calculateScores(rawData: {
   }
 
   return {
+    baseScore:            Math.round(mus.baseScore * 10) / 10,
+    bonusScore:           Math.round(mus.bonusScore * 10) / 10,
+    totalWithBonus:       Math.round(mus.totalScore * 10) / 10,
+    conditionedNoBonus:   Math.round(mus.conditionedNoBonus * 10) / 10,
+    conditionedWithBonus: Math.round(mus.conditionedWithBonus * 10) / 10,
+    musculageNoBonus:     Math.round(mus.musculageNoBonus * 10) / 10,
     leg1Net:         Math.round(leg1Net),
     leg2Net:         Math.round(leg2Net),
     totalScore:      Math.round(leg1Net + leg2Net),

@@ -34,36 +34,10 @@ export function preConditioned(g: number, r: number): { xb: number; yb: number; 
   return { xb, yb, value: 0.70 * BAND_PCT[xb] + 0.30 * BAND_PCT[yb] };
 }
 
-// Excel age-norm matrix — 6 rows (pre-cond % band) × 5 cols (age cohort)
-// Rows: ≥95, ≥90, ≥80, ≥70, ≥60, <60
-// Cols: 18-39, 40-49, 50-59, 60-69, 70+
-export const AGE_NORM_MATRIX: number[][] = [
-  [1.05, 1.10, 1.15, 1.20, 1.25],
-  [1.00, 1.05, 1.10, 1.15, 1.20],
-  [0.95, 1.00, 1.05, 1.10, 1.15],
-  [0.85, 0.95, 1.00, 1.05, 1.10],
-  [0.75, 0.85, 0.95, 1.00, 1.05],
-  [0.65, 0.75, 0.85, 0.95, 1.00],
-];
-
-export const AGE_COHORTS = ['18–39', '40–49', '50–59', '60–69', '70+'];
-
-export function preCondRowIdx(pct: number): number {
-  if (pct >= 95) return 0;
-  if (pct >= 90) return 1;
-  if (pct >= 80) return 2;
-  if (pct >= 70) return 3;
-  if (pct >= 60) return 4;
-  return 5;
-}
-
-export function ageCohortIdx(age: number): number {
-  if (age <= 39) return 0;
-  if (age <= 49) return 1;
-  if (age <= 59) return 2;
-  if (age <= 69) return 3;
-  return 4;
-}
+// Age normalisation comes from the SINGLE shared table — see
+// src/lib/scoring/musculage-bonus.ts. Re-exported so report screens keep working.
+import { AGE_NORM_MATRIX, AGE_COHORTS, preCondRowIdx, ageCohortIdx } from '@/lib/scoring/musculage-bonus';
+export { AGE_NORM_MATRIX, AGE_COHORTS, preCondRowIdx, ageCohortIdx };
 
 export interface CDEResult {
   xb:             number;

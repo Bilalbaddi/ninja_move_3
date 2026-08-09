@@ -27,6 +27,50 @@ export const MUSCULAGE_MIN_FACTOR = 0.5;
 /** Absolute lower bound in years, regardless of MUSCULAGE_MIN_FACTOR. */
 export const MUSCULAGE_ABSOLUTE_FLOOR = 14;
 
+/* ===========================================================================
+ * THE SINGLE AGE-NORMALISATION TABLE
+ * ---------------------------------------------------------------------------
+ * Source of truth: the clinical age-normalisation sheet. ONE table, used by
+ * every engine. Rows chosen by the PRE-conditioned score, columns by age.
+ * The <60 row is unreachable in play (the ladder floors at 60/61); it is kept
+ * only as an arithmetic guard.
+ * ========================================================================= */
+export const AGE_NORM_MATRIX: number[][] = [
+  [1.05, 1.10, 1.15, 1.20, 1.25],
+  [1.00, 1.05, 1.10, 1.15, 1.20],
+  [0.95, 1.00, 1.05, 1.10, 1.15],
+  [0.85, 0.95, 1.00, 1.05, 1.10],
+  [0.75, 0.85, 0.95, 1.00, 1.05],
+  [0.65, 0.75, 0.85, 0.95, 1.00],
+];
+
+export const AGE_COHORTS = ['18–39', '40–49', '50–59', '60–69', '70+'];
+export const AGE_NORM_ROW_LABELS = ['95–100', '90–94.99', '80–89.99', '70–79.99', '60–69.99', 'Below 60'];
+
+/** Row index from the PRE-conditioned score. */
+export function preCondRowIdx(pct: number): number {
+  if (pct >= 95) return 0;
+  if (pct >= 90) return 1;
+  if (pct >= 80) return 2;
+  if (pct >= 70) return 3;
+  if (pct >= 60) return 4;
+  return 5;
+}
+
+/** Column index from the player's age. */
+export function ageCohortIdx(age: number): number {
+  if (age <= 39) return 0;
+  if (age <= 49) return 1;
+  if (age <= 59) return 2;
+  if (age <= 69) return 3;
+  return 4;
+}
+
+/** The one lookup every engine must use. */
+export function ageNormFactor(preCondPct: number, age: number): number {
+  return AGE_NORM_MATRIX[preCondRowIdx(preCondPct)][ageCohortIdx(age)];
+}
+
 export interface BonusInput {
   /** Collectible bonus points the player actually earned this session. */
   points: number;
@@ -48,16 +92,24 @@ export interface MusculageInput {
 }
 
 export interface MusculageResult {
-  bonusUpliftPct: number;
-  /** (preCondPct x BASE_SCALE) + uplift — the design-doc pre-conditioned score. */
-  preCondDocPct: number;
-  /** preCondDocPct x ageFactor — the design-doc conditioned score. */
-  conditionedDocPct: number;
-  /** conditionedDocPct − penalties. */
-  effectiveDocPct: number;
-  /** Raw (unrounded) muscle age, already clamped. Caller rounds. */
+  /** Banded performance on the 120-point base scale, BEFORE any bonus. */
+  baseScore: number;
+  /** The collectible bonus, on the same 120-point scale. 0 when there is none. */
+  bonusScore: number;
+  /** baseScore + bonusScore — the pre-conditioned score that gets age-adjusted. */
+  totalScore: number;
+
+  /** baseScore × ageFactor — penalties applied. The "without bonus" figure. */
+  conditionedNoBonus: number;
+  /** totalScore × ageFactor — penalties applied. The "with bonus" figure. */
+  conditionedWithBonus: number;
+
+  /** Muscle age the player would have had with NO bonus. Raw, already clamped. */
+  musculageNoBonus: number;
+  /** Muscle age including the bonus. Raw, already clamped. Caller rounds. */
   musculage: number;
-  /** True when the clamp actually bit. */
+
+  /** True when the clamp bit on the with-bonus figure. */
   clamped: boolean;
 }
 
@@ -86,10 +138,15 @@ export function clampMusculage(musculage: number, age: number): number {
 /**
  * The single muscle-age pipeline for all three engines.
  *
- *   preCondDoc  = preCondPct x BASE_SCALE + bonusUplift
- *   condDoc     = preCondDoc x ageFactor
- *   effDoc      = condDoc − penaltyPoints        (penalties AFTER age norm)
- *   musculage   = clamp( age / (effDoc / 100) )
+ *   baseScore    = preCondPct × BASE_SCALE          (0 .. 120)
+ *   bonusScore   = BONUS_MAX_UPLIFT × bonusRatio    (0 .. 30)
+ *   totalScore   = baseScore + bonusScore
+ *   conditioned  = totalScore × ageFactor − penalties
+ *   musculage    = clamp( age / (conditioned / 100) )
+ *
+ * The same chain is run a second time with bonusScore forced to 0, so the
+ * report can show what the player scored WITHOUT the bonus alongside the
+ * figure WITH it.
  */
 export function computeMusculage(input: MusculageInput): MusculageResult {
   const preCondPct = isFinite(input.preCondPct) ? input.preCondPct : 0;
@@ -97,20 +154,25 @@ export function computeMusculage(input: MusculageInput): MusculageResult {
   const age        = input.age;
   const penalty    = isFinite(Number(input.penaltyPoints)) ? Number(input.penaltyPoints) : 0;
 
-  const upliftPct         = bonusUplift(input.bonus);
-  const preCondDocPct     = preCondPct * BASE_SCALE + upliftPct;
-  const conditionedDocPct = preCondDocPct * ageFactor;
-  const effectiveDocPct   = conditionedDocPct - penalty;
+  const baseScore  = preCondPct * BASE_SCALE;
+  const bonusScore = bonusUplift(input.bonus);
+  const totalScore = baseScore + bonusScore;
 
-  const raw     = age / Math.max(0.01, effectiveDocPct / 100);
-  const clamped = clampMusculage(raw, age);
+  const conditionedNoBonus   = baseScore  * ageFactor - penalty;
+  const conditionedWithBonus = totalScore * ageFactor - penalty;
+
+  const rawNoBonus   = age / Math.max(0.01, conditionedNoBonus / 100);
+  const rawWithBonus = age / Math.max(0.01, conditionedWithBonus / 100);
+  const clampedWith  = clampMusculage(rawWithBonus, age);
 
   return {
-    bonusUpliftPct: upliftPct,
-    preCondDocPct,
-    conditionedDocPct,
-    effectiveDocPct,
-    musculage: clamped,
-    clamped: clamped !== raw,
+    baseScore,
+    bonusScore,
+    totalScore,
+    conditionedNoBonus,
+    conditionedWithBonus,
+    musculageNoBonus: clampMusculage(rawNoBonus, age),
+    musculage: clampedWith,
+    clamped: clampedWith !== rawWithBonus,
   };
 }

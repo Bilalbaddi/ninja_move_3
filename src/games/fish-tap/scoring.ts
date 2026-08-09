@@ -4,7 +4,10 @@
 // Direct port of scoring.js — logic is identical, only TypeScript types added.
 // DO NOT MODIFY SCORING LOGIC.
 
-import { clampMusculage, computeMusculage, type BonusInput } from '@/lib/scoring/musculage-bonus';
+import {
+  clampMusculage, computeMusculage, type BonusInput,
+  AGE_NORM_ROW_LABELS, preCondRowIdx, ageNormFactor as ageNormFactor_,
+} from '@/lib/scoring/musculage-bonus';
 
 const BAND_PCT = [60, 70, 80, 90, 100];
 
@@ -30,14 +33,6 @@ function computeMatrix(yBand: number, xBand: number, yWeight: number, xWeight: n
   return yWeight * BAND_PCT[yBand] + xWeight * BAND_PCT[xBand];
 }
 
-function getPreCondBand(score: number): string {
-  if (score >= 90) return '90-100';
-  if (score >= 75) return '75-89';
-  if (score >= 50) return '50-74';
-  if (score >= 25) return '25-49';
-  return '<25';
-}
-
 function getAgeBand(age: number): string {
   if (age >= 18 && age <= 39) return '18-39';
   if (age <= 49) return '40-49';
@@ -45,14 +40,6 @@ function getAgeBand(age: number): string {
   if (age <= 69) return '60-69';
   return '70+';
 }
-
-const AGE_NORM_MATRIX: Record<string, Record<string, number>> = {
-  '90-100': { '18-39': 1.00, '40-49': 1.05, '50-59': 1.10, '60-69': 1.15, '70+': 1.20 },
-  '75-89':  { '18-39': 0.90, '40-49': 1.00, '50-59': 1.05, '60-69': 1.10, '70+': 1.15 },
-  '50-74':  { '18-39': 0.85, '40-49': 0.90, '50-59': 1.00, '60-69': 1.05, '70+': 1.10 },
-  '25-49':  { '18-39': 0.80, '40-49': 0.85, '50-59': 0.90, '60-69': 1.00, '70+': 1.05 },
-  '<25':    { '18-39': 0.75, '40-49': 0.80, '50-59': 0.85, '60-69': 0.90, '70+': 1.00 },
-};
 
 function guardNaN(val: number, fallback: number): number {
   return (isNaN(val) || !isFinite(val)) ? fallback : val;
@@ -83,9 +70,12 @@ export interface ScoreResult {
   recTitle: string;
   recommendation: string;
   plausible: boolean;
-  bonusUpliftPct: number;
-  preConditionedWithBonus: number;
+  baseScore: number;
+  bonusScore: number;
+  totalScore: number;
+  conditionedNoBonus: number;
   conditionedWithBonus: number;
+  musculageNoBonus: number;
 }
 
 export function calculateScores(rawData: {
@@ -119,9 +109,10 @@ export function calculateScores(rawData: {
 
   const preConditioned = computeMatrix(yBand, xBand, 0.60, 0.40);
 
-  const preCondBand   = getPreCondBand(preConditioned);
+  // SINGLE age-normalisation table — identical to the 22 green/red games.
+  const preCondBand   = AGE_NORM_ROW_LABELS[preCondRowIdx(preConditioned)];
   const ageBand       = getAgeBand(userAge);
-  const ageNormFactor = AGE_NORM_MATRIX[preCondBand]?.[ageBand] ?? 1;
+  const ageNormFactor = ageNormFactor_(preConditioned, userAge);
 
   const conditioned = guardNaN(
     Math.max(0, preConditioned * ageNormFactor),
@@ -139,13 +130,9 @@ export function calculateScores(rawData: {
     penaltyPoints: 0,
     bonus,
   });
-  const bonusUpliftPct          = mus.bonusUpliftPct;
-  const preConditionedWithBonus = mus.preCondDocPct;
-  const conditionedWithBonus    = mus.conditionedDocPct;
-
   let musculage: number;
   let musculageWarning = false;
-  if (mus.effectiveDocPct <= 0) {
+  if (mus.conditionedWithBonus <= 0) {
     musculage = clampMusculage(userAge * 3, userAge);
     musculageWarning = true;
   } else {
@@ -213,8 +200,11 @@ export function calculateScores(rawData: {
     sri:  Math.round(sri * 10) / 10,
     pointsPresented: Math.round(pointsPresented * 10) / 10,
     interpretation, recTitle, recommendation, plausible,
-    bonusUpliftPct:          Math.round(bonusUpliftPct * 10) / 10,
-    preConditionedWithBonus: Math.round(preConditionedWithBonus * 10) / 10,
-    conditionedWithBonus:    Math.round(conditionedWithBonus * 10) / 10,
+    baseScore:            Math.round(mus.baseScore * 10) / 10,
+    bonusScore:           Math.round(mus.bonusScore * 10) / 10,
+    totalScore:           Math.round(mus.totalScore * 10) / 10,
+    conditionedNoBonus:   Math.round(mus.conditionedNoBonus * 10) / 10,
+    conditionedWithBonus: Math.round(mus.conditionedWithBonus * 10) / 10,
+    musculageNoBonus:     Math.round(mus.musculageNoBonus * 10) / 10,
   };
 }
