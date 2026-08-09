@@ -172,7 +172,7 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
               { label: 'Your age group (Age cohort)',                       value: AGE_COHORTS[scores.cohort],                              colour: 'text-white' },
               { label: 'Adjustment made for your age (Age-norm factor)',                  value: `× ${scores.factor}`,                                    colour: 'text-[#00E5CC]' },
               { label: 'Score after age adjustment (Conditioned)',                      value: `${scores.conditionedPct.toFixed(1)}%${capped}`,         colour: 'text-white' },
-              { label: 'Score before bonus (base, out of 120)', value: `${scores.baseScore?.toFixed(1)}`, colour: 'text-white' },
+              { label: 'Score before bonus (base, out of 100)', value: `${scores.baseScore?.toFixed(1)}`, colour: 'text-white' },
               { label: 'Bonus points earned', value: `+${scores.bonusScore?.toFixed(1)}`, colour: 'text-yellow-400' },
               { label: 'Score after bonus (base + bonus)', value: `${scores.totalScore?.toFixed(1)}`, colour: 'text-white' },
               { label: 'Age-adjusted score WITHOUT bonus', value: `${scores.conditionedNoBonus?.toFixed(1)}`, colour: 'text-slate-400' },

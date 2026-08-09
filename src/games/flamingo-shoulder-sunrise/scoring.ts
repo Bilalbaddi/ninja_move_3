@@ -167,8 +167,7 @@ export function calculateScores(rawData: {
   );
 
   // --- MUSCULAGE TRACK -------------------------------------------------------
-  // Base is rescaled onto the design document's 120-point base ceiling. This game
-  // has no collectible layer. preConditioned, ageNormFactor and conditioned above
+  // This game has no collectible layer. preConditioned, ageNormFactor and conditioned above
   // are DELIBERATELY untouched.
   const mus = computeMusculage({
     preCondPct: preConditioned,

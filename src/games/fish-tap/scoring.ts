@@ -120,8 +120,8 @@ export function calculateScores(rawData: {
   );
 
   // --- MUSCULAGE TRACK -------------------------------------------------------
-  // Base is rescaled onto the design document's 120-point base ceiling and the
-  // collectible layer is added on the same scale. preConditioned, ageNormFactor
+  // The collectible layer is added to the banded score on the same 0–100 scale.
+  // preConditioned, ageNormFactor
   // and conditioned above are DELIBERATELY untouched.
   const mus = computeMusculage({
     preCondPct: preConditioned,

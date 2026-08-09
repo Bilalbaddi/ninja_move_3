@@ -78,8 +78,8 @@ export function computeCDE(greenBusts: number, redBusts: number, age: number, pe
   const displayScore   = Math.min(100, Math.max(0, effectivePct));   // cap display at 100
 
   // --- MUSCULAGE TRACK -----------------------------------------------------
-  // Base is rescaled onto the design document's 120-point base ceiling and the
-  // collectible layer is added on the same scale. preCondPct / factor /
+  // The collectible layer is added to the banded score on the same 0–100 scale.
+  // preCondPct / factor /
   // conditionedPct / effectivePct / displayScore above are DELIBERATELY untouched.
   const mus            = computeMusculage({ preCondPct, ageFactor: factor, age, penaltyPoints: penalPoints || 0, bonus });
   const musculage      = Math.round(mus.musculage);

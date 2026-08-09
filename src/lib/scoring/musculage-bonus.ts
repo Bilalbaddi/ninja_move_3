@@ -1,21 +1,14 @@
 // musculage-bonus.ts — SHARED, PURE. No DOM, no side effects.
 //
 // Owns the entire raw-score -> muscle age step, and nothing else:
-//   1. bonusUplift()      — collectible bonus points -> uplift on the design-doc scale.
+//   1. bonusUplift()      — collectible bonus points -> uplift on the 0–100 scale.
 //   2. computeMusculage() — banded % + age factor + bonus + penalties -> bounded muscle age.
 //   3. clampMusculage()   — the bound itself, exposed for the zero-score paths.
 //
 // This module NEVER touches band thresholds, ladders, the age-norm matrices,
 // weightings, or displayScore. Those stay exactly as they are.
 
-/**
- * Maps the engines' 0–100 banded percentage onto the design document's base
- * layer, whose ceiling is 120 points in EVERY level of EVERY mission.
- * A perfect banded run therefore reads 120, exactly as the design doc specifies.
- */
-export const BASE_SCALE = 1.20;
-
-/** A full collectible haul is worth this many points on the same 120-point scale. */
+/** A full collectible haul is worth this many points on the same 0–100 scale. */
 export const BONUS_MAX_UPLIFT = 30;
 
 /** Muscle age may never exceed this multiple of the real age. */
@@ -92,9 +85,9 @@ export interface MusculageInput {
 }
 
 export interface MusculageResult {
-  /** Banded performance on the 120-point base scale, BEFORE any bonus. */
+  /** Banded performance on the 0–100 scale, BEFORE any bonus. */
   baseScore: number;
-  /** The collectible bonus, on the same 120-point scale. 0 when there is none. */
+  /** The collectible bonus, on the same 0–100 scale. 0 when there is none. */
   bonusScore: number;
   /** baseScore + bonusScore — the pre-conditioned score that gets age-adjusted. */
   totalScore: number;
@@ -138,7 +131,7 @@ export function clampMusculage(musculage: number, age: number): number {
 /**
  * The single muscle-age pipeline for all three engines.
  *
- *   baseScore    = preCondPct × BASE_SCALE          (0 .. 120)
+ *   baseScore    = preCondPct                       (0 .. 100)
  *   bonusScore   = BONUS_MAX_UPLIFT × bonusRatio    (0 .. 30)
  *   totalScore   = baseScore + bonusScore
  *   conditioned  = totalScore × ageFactor − penalties
@@ -154,7 +147,7 @@ export function computeMusculage(input: MusculageInput): MusculageResult {
   const age        = input.age;
   const penalty    = isFinite(Number(input.penaltyPoints)) ? Number(input.penaltyPoints) : 0;
 
-  const baseScore  = preCondPct * BASE_SCALE;
+  const baseScore  = preCondPct;
   const bonusScore = bonusUplift(input.bonus);
   const totalScore = baseScore + bonusScore;
 
