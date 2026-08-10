@@ -15,8 +15,8 @@ const BAND_PCT = [0.61, 0.71, 0.81, 0.91, 1.00];
 // (thresholds equal the current 17/18, 14/18, 10/18, 6/18 boundaries → identical for the 18 game)
 export function bandGreenBusts(g: number): number {
   const p = MAX_GREEN > 0 ? g / MAX_GREEN : 0;
-  if (p >= 0.94) return 4;
-  if (p >= 0.77) return 3;
+  if (p >= 0.85) return 4;
+  if (p >= 0.70) return 3;
   if (p >= 0.55) return 2;
   if (p >= 0.33) return 1;
   return 0;

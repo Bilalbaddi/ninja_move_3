@@ -11,7 +11,7 @@ const BAND_PCT = [0.61, 0.71, 0.81, 0.91, 1.00];
 
 // X axis: ordered segment activations (ceiling 15 = 5 zones × 3 waves)
 export function bandGreenBusts(g: number): number {
-  if (g >= 14) return 4;
+  if (g >= 13) return 4;
   if (g >= 11) return 3;
   if (g >= 8)  return 2;
   if (g >= 4)  return 1;

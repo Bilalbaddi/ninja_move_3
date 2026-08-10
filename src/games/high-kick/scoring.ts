@@ -16,7 +16,7 @@ const MAX_ORBS = 8;   // 4 orbs × 2 legs — one clean pass per leg
 // X axis: GREEN orb busts as a fraction of the available orbs (RELAXED — was raw-count ≥22 for top).
 export function bandGreenBusts(g: number): number {
   const p = MAX_ORBS > 0 ? g / MAX_ORBS : 0;
-  if (p >= 0.75) return 4;   // hit ~75%+ of the 8 orbs → top band (≈6+)
+  if (p >= 0.85) return 4;   // hit ~85%+ of the 8 orbs → top band (≈7+)
   if (p >= 0.55) return 3;   // ≈5+
   if (p >= 0.38) return 2;   // ≈3+
   if (p >= 0.20) return 1;   // ≈2+

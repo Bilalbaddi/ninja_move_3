@@ -16,7 +16,7 @@ const BAND_PCT = [0.61, 0.71, 0.81, 0.91, 1.00];
 // X axis: GREEN orb busts as a fraction of this level's available orbs (RELAXED).
 export function bandGreenBusts(g: number): number {
   const p = MAX_ORBS > 0 ? g / MAX_ORBS : 0;
-  if (p >= 0.75) return 4;   // hit ~75%+ of available orbs → top band
+  if (p >= 0.85) return 4;   // hit ~85%+ of available orbs → top band (7+ of 8)
   if (p >= 0.55) return 3;
   if (p >= 0.38) return 2;
   if (p >= 0.20) return 1;

@@ -11,7 +11,7 @@ const BAND_PCT = [0.61, 0.71, 0.81, 0.91, 1.00];
 
 // X axis: green step hits (ceiling 24: 8 targets × 3 tiers)
 export function bandGreenBusts(g: number): number {
-  if (g >= 22) return 4;
+  if (g >= 20) return 4;
   if (g >= 17) return 3;
   if (g >= 12) return 2;
   if (g >= 6)  return 1;

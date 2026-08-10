@@ -11,7 +11,7 @@ const BAND_PCT = [0.61, 0.71, 0.81, 0.91, 1.00];
 
 // X axis: clean strikes (ceiling 18 — 6 strikes × 3 tiers)
 export function bandGreenBusts(g: number): number {
-  if (g >= 17) return 4;
+  if (g >= 16) return 4;
   if (g >= 14) return 3;
   if (g >= 10) return 2;
   if (g >= 6)  return 1;

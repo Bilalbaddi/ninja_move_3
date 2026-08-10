@@ -11,7 +11,7 @@ const BAND_PCT = [0.61, 0.71, 0.81, 0.91, 1.00];
 
 // X axis: green ball busts (ceiling 9: 3 balls × 3 cycles)
 export function bandGreenBusts(g: number): number {
-  if (g >= 9) return 4;
+  if (g >= 8) return 4;
   if (g >= 7) return 3;
   if (g >= 5) return 2;
   if (g >= 3) return 1;
