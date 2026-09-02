@@ -1,0 +1,37 @@
+// scoring.ts — The Ghat Akhada scoring pipeline (PURE — no DOM)
+//
+// Thin wrapper around the shared Ten Worlds spine (see
+// src/lib/scoring/ten-worlds-spine.ts). This game does NOT use the legacy
+// computeCDE()/computeMusculage() engines — see the build prompt §0 for why.
+
+import { computeTenWorldsScore, computeMuscleMood, type TenWorldsScoreResult, type MuscleMood } from '@/lib/scoring/ten-worlds-spine';
+import type { RawGameData } from './types';
+
+/** This game's own bonus ceiling — the doc's stated 5×5 mitti ceiling (25) +
+ *  6×12 Guru's Challenge ceiling (72) = 97. The mitti tokens themselves only
+ *  practically reach 4 (20 pts) from 20 real prints — see build prompt §4.3 —
+ *  but this constant stays at the doc's stated 97 since that is the number
+ *  computeMuscleMood()'s rule 6 and the Appendix cross-check math depend on. */
+export const BONUS_CEILING = 97;
+
+export interface GhatAkhadaScoreResult extends TenWorldsScoreResult {
+  muscleMood: MuscleMood;
+}
+
+export function computeGhatAkhadaScore(rawData: RawGameData, age: number): GhatAkhadaScoreResult {
+  const result = computeTenWorldsScore({
+    baseScore: rawData.baseScore,
+    bonusScore: rawData.bonusScore,
+    age,
+  });
+
+  const muscleMood = computeMuscleMood({
+    played: true,
+    conditionedPct: result.conditionedPct,
+    bonusScore: rawData.bonusScore,
+    bonusCeiling: BONUS_CEILING,
+    consecutiveMissedCollectibleWindows: rawData.consecutiveMissedMittiWindows,
+  });
+
+  return { ...result, muscleMood };
+}

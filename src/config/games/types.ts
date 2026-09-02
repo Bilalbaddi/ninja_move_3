@@ -110,6 +110,15 @@ export interface GameConfig {
    * `category`.
    */
   isGreatWarriorMission?: boolean;
+  /**
+   * Marks this game as part of the "New Games" batch — the 30 games added
+   * after the original Kriya V3 port. Drives the dedicated "NEW GAMES"
+   * filter tab on the Movement Play launcher
+   * (`src/components/move/game-catalog.tsx`) purely for discoverability; it
+   * does not remove the game from its normal `category` tab and does not
+   * affect scoring, motion selection, or anything else.
+   */
+  isNewGame?: boolean;
   sortOrder: number;
   description: string;
   basicInfo?: GameBasicInfo;

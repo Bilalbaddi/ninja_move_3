@@ -1,0 +1,219 @@
+// calibration.ts — The Kabaddi Raiders of Haryana: supine, side-on calibration gate
+// (see build spec §4.1)
+//
+// Player calibrates lying on their back, hips and knees tracked. The key
+// measurement — hip-curl distance, knees-to-chest travel — reads far more
+// reliably from a side-on camera view than a front-facing one (build spec's
+// Ground Rule 1, same convention as The Zanskar Ice Crossing and The
+// Mallakhamb Pole), so the instruction copy explicitly asks for a side-on
+// framing, lying down.
+
+import { drawSkeleton, drawSupineGhost, drawCalibrationInstruction } from './ui';
+import { playCalibrationBeep, playRisingTone, speak } from './audio';
+import type { NormalizedLandmark, CalibrationData, CheckItem, FrameCallback, LandmarkRoles } from './types';
+
+const GAME = {
+  VIS_MIN: 0.4,
+  LYING_FLAT_TOL_K: 0.14,   // |shoulderMidY - hipMidY| must stay within this fraction of torsoLen
+  TUCK_REACH_K: 0.45,       // targetKneeY reach, as a fraction of thighLen
+  LOWER_TOL_K: 0.15,        // lowerToleranceY, as a fraction of thighLen
+  SHOULDER_LIFT_TOL_K: 0.12, // shoulderLiftTol, as a fraction of torsoLen
+  MARK_RADIUS_K: 0.5,
+};
+
+const CONFIRM_DURATION = 700;
+const TIMEOUT_DURATION = 30000;
+
+export interface CalibrationCallbacks {
+  startDetectionLoop: (cb: FrameCallback) => void;
+  stopDetectionLoop:  () => void;
+  onMessageUpdate:    (msg: string) => void;
+  onChecklistUpdate:  (items: CheckItem[]) => void;
+  onProgressUpdate:   (frac: number) => void;
+  onTimerUpdate:      (text: string) => void;
+  onTimeout:          () => void;
+  onComplete:         (data: CalibrationData) => void;
+}
+
+export interface CalibrationEngine {
+  start: () => void;
+  stop:  () => void;
+}
+
+function _dist2d(a: { x: number; y: number }, b: { x: number; y: number }): number {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function _getRoles(lm: NormalizedLandmark[]): LandmarkRoles | null {
+  const vis = (l: NormalizedLandmark | undefined) => (l?.visibility ?? 0) >= GAME.VIS_MIN;
+  const ls = lm[11], rs = lm[12], lh = lm[23], rh = lm[24];
+  const lk = lm[25], rk = lm[26], la = lm[27], ra = lm[28];
+  if (![ls, rs, lh, rh, lk, rk, la, ra].every(vis)) return null;
+  return {
+    leftShoulder: ls, rightShoulder: rs, leftHip: lh, rightHip: rh,
+    leftKnee: lk, rightKnee: rk, leftAnkle: la, rightAnkle: ra,
+  };
+}
+
+export function createCalibrationEngine(callbacks: CalibrationCallbacks): CalibrationEngine {
+  let calibrating      = false;
+  let calibStartTime   = 0;
+  let holdStartTime    = 0;
+  let isHolding        = false;
+  let risingTonePlayed = false;
+
+  function _onFrame(landmarks: NormalizedLandmark[] | null, ctx: CanvasRenderingContext2D, w: number, h: number): void {
+    if (!calibrating) return;
+
+    const now     = performance.now();
+    const elapsed = now - calibStartTime;
+
+    callbacks.onTimerUpdate((elapsed / 1000).toFixed(0) + 's / 30s');
+    drawSupineGhost(ctx, w, h);
+
+    if (elapsed > TIMEOUT_DURATION) {
+      calibrating = false;
+      callbacks.stopDetectionLoop();
+      callbacks.onTimeout();
+      speak('Calibration timed out. Please try again.', 'high');
+      return;
+    }
+
+    if (!landmarks) {
+      drawCalibrationInstruction(ctx, w, h, 'Step back — camera cannot see you, side-on');
+      callbacks.onMessageUpdate('Lie on your back, side-on to the camera, full body in frame');
+      callbacks.onChecklistUpdate([
+        { label: 'Full body in frame, side-on',      pass: false },
+        { label: 'Lying flat on your back, relaxed', pass: false },
+      ]);
+      callbacks.onProgressUpdate(0);
+      holdStartTime = 0; isHolding = false; risingTonePlayed = false;
+      return;
+    }
+
+    drawSkeleton(landmarks, ctx, w, h);
+
+    const roles = _getRoles(landmarks);
+    const bodyVisible = !!roles;
+
+    let lyingFlat = false;
+
+    if (roles) {
+      const shoulderMidY = (roles.leftShoulder.y + roles.rightShoulder.y) / 2;
+      const hipMidY       = (roles.leftHip.y + roles.rightHip.y) / 2;
+      const torsoLen      = _dist2d(
+        { x: (roles.leftShoulder.x + roles.rightShoulder.x) / 2, y: shoulderMidY },
+        { x: (roles.leftHip.x + roles.rightHip.x) / 2, y: hipMidY },
+      );
+      lyingFlat = Math.abs(hipMidY - shoulderMidY) < Math.max(0.03, torsoLen * GAME.LYING_FLAT_TOL_K);
+    }
+
+    const allPassed = bodyVisible && lyingFlat;
+
+    let msg: string;
+    if (!bodyVisible) {
+      msg = 'Get your shoulders, hips, knees and ankles all in frame, side-on';
+    } else if (!lyingFlat) {
+      msg = 'Lie flat on your back, hips and shoulders level with the floor';
+    } else {
+      msg = 'Hold still…';
+    }
+
+    drawCalibrationInstruction(ctx, w, h, msg);
+    callbacks.onMessageUpdate(msg);
+    callbacks.onChecklistUpdate([
+      { label: 'Full body in frame, side-on',      pass: bodyVisible },
+      { label: 'Lying flat on your back, relaxed', pass: lyingFlat },
+    ]);
+
+    if (allPassed && roles) {
+      if (!isHolding) {
+        holdStartTime    = now;
+        isHolding        = true;
+        risingTonePlayed = false;
+      }
+      if (!risingTonePlayed) {
+        playRisingTone(CONFIRM_DURATION);
+        risingTonePlayed = true;
+      }
+      const frac = Math.min(1, (now - holdStartTime) / CONFIRM_DURATION);
+      callbacks.onProgressUpdate(frac);
+      if (now - holdStartTime >= CONFIRM_DURATION) {
+        _calibSuccess(roles);
+      }
+    } else {
+      holdStartTime    = 0;
+      isHolding        = false;
+      risingTonePlayed = false;
+      callbacks.onProgressUpdate(0);
+    }
+  }
+
+  function _calibSuccess(roles: LandmarkRoles): void {
+    calibrating = false;
+    callbacks.stopDetectionLoop();
+
+    const shoulderMid = {
+      x: (roles.leftShoulder.x + roles.rightShoulder.x) / 2,
+      y: (roles.leftShoulder.y + roles.rightShoulder.y) / 2,
+    };
+    const hipMid = {
+      x: (roles.leftHip.x + roles.rightHip.x) / 2,
+      y: (roles.leftHip.y + roles.rightHip.y) / 2,
+    };
+    const kneeMid = {
+      x: (roles.leftKnee.x + roles.rightKnee.x) / 2,
+      y: (roles.leftKnee.y + roles.rightKnee.y) / 2,
+    };
+    const ankleMid = {
+      x: (roles.leftAnkle.x + roles.rightAnkle.x) / 2,
+      y: (roles.leftAnkle.y + roles.rightAnkle.y) / 2,
+    };
+
+    const torsoLen = Math.max(0.05, _dist2d(shoulderMid, hipMid));
+    const thighLen = Math.max(0.05, (
+      _dist2d(roles.leftHip, roles.leftKnee) + _dist2d(roles.rightHip, roles.rightKnee)
+    ) / 2);
+
+    const restKneeY     = kneeMid.y;
+    const restShoulderY = shoulderMid.y;
+    const tuckReach      = Math.max(0.04, thighLen * GAME.TUCK_REACH_K);
+
+    const data: CalibrationData = {
+      shoulderMid, hipMid, kneeMid, ankleMid,
+      torsoLen, thighLen,
+      restKneeY, restShoulderY,
+      targetKneeY: restKneeY - tuckReach,
+      lowerToleranceY: Math.max(0.02, thighLen * GAME.LOWER_TOL_K),
+      shoulderLiftTol: Math.max(0.02, torsoLen * GAME.SHOULDER_LIFT_TOL_K),
+      markRadius: Math.max(0.03, thighLen * GAME.MARK_RADIUS_K),
+      timestamp: Date.now(),
+    };
+
+    playCalibrationBeep();
+    callbacks.onComplete(data);
+  }
+
+  return {
+    start(): void {
+      calibrating      = true;
+      calibStartTime   = performance.now();
+      holdStartTime    = 0;
+      isHolding        = false;
+      risingTonePlayed = false;
+
+      const msg = 'Lie on your back, side-on to the camera, full body in frame, legs relaxed';
+      callbacks.onMessageUpdate(msg);
+      callbacks.onChecklistUpdate([]);
+      callbacks.onProgressUpdate(0);
+      callbacks.onTimerUpdate('');
+      speak('Lie down on your back, side-on to the camera, full body visible, legs relaxed. Then hold still to begin.', 'high');
+      callbacks.startDetectionLoop(_onFrame);
+    },
+
+    stop(): void {
+      calibrating = false;
+      callbacks.stopDetectionLoop();
+    },
+  };
+}

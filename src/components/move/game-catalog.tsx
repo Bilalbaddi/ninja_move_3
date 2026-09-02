@@ -24,15 +24,18 @@ import { getGameMotion } from '@/config/move/motion-map';
 
 /**
  * A launcher filter key is either 'all', one of the real clinical
- * categories, or the synthetic 'mission' tab — which groups the 9 Great
+ * categories, the synthetic 'mission' tab — which groups the 9 Great
  * Warrior Mission games (config.isGreatWarriorMission === true) regardless
- * of their own category. A game's `category` field is never touched by
- * this; it still drives everything else (scoring lookups, motion fallback,
- * the card's own colour and label).
+ * of their own category — or the synthetic 'new' tab, which groups the 30
+ * games added after the original Kriya V3 port (config.isNewGame === true)
+ * purely for discoverability. A game's `category` field is never touched by
+ * either synthetic tab; it still drives everything else (scoring lookups,
+ * motion fallback, the card's own colour and label), and games flagged
+ * 'new' still appear under their normal category tab too.
  */
-type FilterKey = GameCategory | 'all' | 'mission';
+type FilterKey = GameCategory | 'all' | 'mission' | 'new';
 
-/** Filter chip options — 'all' plus every game category, then Mission. */
+/** Filter chip options — 'all' plus every game category, then Mission and New Games. */
 const FILTER_CATEGORIES: FilterKey[] = [
   'all',
   'balance',
@@ -40,6 +43,7 @@ const FILTER_CATEGORIES: FilterKey[] = [
   'rom',
   'mobility',
   'mission',
+  'new',
 ];
 
 /**
@@ -54,6 +58,7 @@ const CATEGORY_LABEL: Record<FilterKey, string> = {
   mobility: 'MOBILITY',
   posture: 'POSTURE',
   mission: 'MISSION',
+  new: 'NEW GAMES',
 };
 
 /** Accent used for the ALL chip (prototype fallback color). */
@@ -61,6 +66,9 @@ const ALL_CHIP_COLOR = '#14b8a6';
 
 /** Accent used for the MISSION chip — matches the Great Warrior Mission's amber branding. */
 const MISSION_CHIP_COLOR = '#FFB547';
+
+/** Accent used for the NEW GAMES chip — kept distinct from every clinical category color. */
+const NEW_GAMES_CHIP_COLOR = '#22c55e';
 
 /** Props for the GameCatalog component */
 export interface GameCatalogProps {
@@ -79,6 +87,7 @@ export function GameCatalog({ games }: GameCatalogProps) {
       FILTER_CATEGORIES.filter((c) => {
         if (c === 'all') return true;
         if (c === 'mission') return games.some((g) => g.isGreatWarriorMission === true);
+        if (c === 'new') return games.some((g) => g.isNewGame === true);
         return games.some((g) => g.category === c);
       }),
     [games],
@@ -87,11 +96,13 @@ export function GameCatalog({ games }: GameCatalogProps) {
   /**
    * Filtered + sorted game list.
    *
-   * 'all' shows every visible game, mission games included. 'mission' shows
-   * only the 9 Great Warrior Mission games. Every other tab (balance, reflex,
-   * rom, mobility) excludes mission games — they've moved to the dedicated
-   * Mission tab and no longer appear under their old category tab, even
-   * though their `category` field is untouched.
+   * 'all' shows every visible game, mission and new games included. 'mission'
+   * shows only the 9 Great Warrior Mission games. 'new' shows only the 30
+   * games added after the original Kriya V3 port — this tab is purely
+   * additive and doesn't remove those games from their normal category tab.
+   * Every other tab (balance, reflex, rom, mobility) excludes mission games
+   * — they've moved to the dedicated Mission tab and no longer appear under
+   * their old category tab, even though their `category` field is untouched.
    */
   const filteredGames = useMemo(() => {
     let filtered: GameConfig[];
@@ -99,6 +110,8 @@ export function GameCatalog({ games }: GameCatalogProps) {
       filtered = games;
     } else if (activeFilter === 'mission') {
       filtered = games.filter((g) => g.isGreatWarriorMission === true);
+    } else if (activeFilter === 'new') {
+      filtered = games.filter((g) => g.isNewGame === true);
     } else {
       filtered = games.filter((g) => g.category === activeFilter && !g.isGreatWarriorMission);
     }
@@ -121,7 +134,9 @@ export function GameCatalog({ games }: GameCatalogProps) {
               ? ALL_CHIP_COLOR
               : cat === 'mission'
                 ? MISSION_CHIP_COLOR
-                : CATEGORY_META[cat].color;
+                : cat === 'new'
+                  ? NEW_GAMES_CHIP_COLOR
+                  : CATEGORY_META[cat].color;
           return (
             <button
               key={cat}

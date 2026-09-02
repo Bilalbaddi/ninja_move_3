@@ -31,6 +31,36 @@ import { crossBodyReachConfig } from './cross-body-reach.config';
 import { waveSweepL2Config } from './wave-sweep-l2.config';
 import { waveSweepL3Config } from './wave-sweep-l3.config';
 import { waveSweepL4Config } from './wave-sweep-l4.config';
+import { nagadaDuelConfig } from './nagada-duel.config';
+import { flamingoWatchRannConfig } from './flamingo-watch-rann.config';
+import { ghatAkhadaConfig } from './ghat-akhada.config';
+import { sonmargSnowSignalConfig } from './sonmarg-snow-signal.config';
+import { livingRootBridgeConfig } from './living-root-bridge.config';
+import { pugmarkTrailConfig } from './pugmark-trail.config';
+import { konarkWheelConfig } from './konark-wheel.config';
+import { jasmineStringersMaduraiConfig } from './jasmine-stringers-madurai.config';
+import { rasLilaManipurConfig } from './ras-lila-manipur.config';
+import { baisakhiHarvestConfig } from './baisakhi-harvest.config';
+import { mallakhambPoleConfig } from './mallakhamb-pole.config';
+import { bihuBoatRaceConfig } from './bihu-boat-race.config';
+import { netHaulersNeilIslandConfig } from './net-haulers-neil-island.config';
+import { zanskarIceCrossingConfig } from './zanskar-ice-crossing.config';
+import { mangoOrchardsAndhraConfig } from './mango-orchards-andhra.config';
+import { yakshaganaCountConfig } from './yakshagana-count.config';
+import { gaurDanceBastarConfig } from './gaur-dance-bastar.config';
+import { kandiBearersKedarnathConfig } from './kandi-bearers-kedarnath.config';
+import { coralDiversLakshadweepConfig } from './coral-divers-lakshadweep.config';
+import { hornbillWatchConfig } from './hornbill-watch.config';
+import { slateRoofersNaggarConfig } from './slate-roofers-naggar.config';
+import { kabaddiRaidersHaryanaConfig } from './kabaddi-raiders-haryana.config';
+import { netMendersGoaConfig } from './net-menders-goa.config';
+import { bathukammaFlowerStackConfig } from './bathukamma-flower-stack.config';
+import { seraikellaChhauConfig } from './seraikella-chhau.config';
+import { kadaiStirChandniChowkConfig } from './kadai-stir-chandni-chowk.config';
+import { pottersWheelAurovilleConfig } from './potters-wheel-auroville.config';
+import { hojagiriDanceConfig } from './hojagiri-dance.config';
+import { cherawBambooDanceConfig } from './cheraw-bamboo-dance.config';
+import { yakTrailSikkimConfig } from './yak-trail-sikkim.config';
 import type { GameConfig } from './types';
 
 export type { GameConfig };
@@ -65,6 +95,36 @@ export const ALL_GAME_CONFIGS: GameConfig[] = [
   waveSweepL2Config,
   waveSweepL3Config,
   waveSweepL4Config,
+  nagadaDuelConfig,
+  flamingoWatchRannConfig,
+  ghatAkhadaConfig,
+  sonmargSnowSignalConfig,
+  livingRootBridgeConfig,
+  pugmarkTrailConfig,
+  konarkWheelConfig,
+  jasmineStringersMaduraiConfig,
+  rasLilaManipurConfig,
+  baisakhiHarvestConfig,
+  mallakhambPoleConfig,
+  bihuBoatRaceConfig,
+  netHaulersNeilIslandConfig,
+  zanskarIceCrossingConfig,
+  mangoOrchardsAndhraConfig,
+  yakshaganaCountConfig,
+  gaurDanceBastarConfig,
+  kandiBearersKedarnathConfig,
+  coralDiversLakshadweepConfig,
+  hornbillWatchConfig,
+  slateRoofersNaggarConfig,
+  kabaddiRaidersHaryanaConfig,
+  netMendersGoaConfig,
+  bathukammaFlowerStackConfig,
+  seraikellaChhauConfig,
+  kadaiStirChandniChowkConfig,
+  pottersWheelAurovilleConfig,
+  hojagiriDanceConfig,
+  cherawBambooDanceConfig,
+  yakTrailSikkimConfig,
 ];
 
 export function getGameConfig(id: string): GameConfig | undefined {
