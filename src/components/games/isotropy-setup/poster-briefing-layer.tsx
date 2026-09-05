@@ -28,8 +28,14 @@ const BASE_BG = '#0A0E17';
 
 /** The hero photographs are 16:9 landscape with their subject at the edges. */
 const HERO_ASPECT = '1672 / 941';
-/** 110% of the hero's own height — where the top-blend scrim finishes at solid base colour. */
-const HERO_BLEND_ASPECT = '1672 / 1035.1';
+
+/**
+ * The sharp photo dissolves into the blurred fill layer below it via a mask
+ * rather than an opaque scrim — a painted-on scrim can only hide a seam
+ * against flat base colour, and below the photo is now a blurred image, not
+ * flat colour, so painting over it would put the void back.
+ */
+const HERO_MASK = 'linear-gradient(180deg, #000 0%, #000 68%, transparent 100%)';
 
 /**
  * Player-facing category labels for the poster eyebrow. Matches each
@@ -102,27 +108,53 @@ export function PosterBriefingLayer({ config, palette, onContinue }: PosterBrief
             </>
           ) : (
             <>
-              {/* The photo sits at the top at its own aspect ratio, full width, so the
-                  subject at its left/right edges survives — then dissolves into BASE_BG
-                  well past its own bottom edge rather than ending in a hard line. */}
+              {/* Layer 1 — a massively blurred, scaled-up copy of the same photo fills
+                  the entire viewport with its colour and light, so a 16:9 image can
+                  cover a 9:19.5 phone screen without a flat-colour void beneath it. */}
+              <div className="absolute inset-0" aria-hidden="true">
+                <FallbackImage
+                  src={content.poster.heroImage}
+                  alt=""
+                  palette={palette}
+                  className="absolute inset-0 w-full h-full"
+                  fit="cover"
+                  objectPosition={content.poster.heroObjectPosition ?? 'center'}
+                  style={{ transform: 'scale(1.15)', filter: 'blur(48px) saturate(1.15) brightness(0.55)' }}
+                />
+              </div>
+
+              {/* Layer 2 — depth wash: darkens the lower screen so the title, hook and
+                  CTA stay readable against the blurred fill. */}
+              <div
+                className="absolute inset-0"
+                style={{
+                  background: `linear-gradient(180deg, transparent 0%, rgba(10,14,23,0.35) 45%, rgba(10,14,23,0.92) 100%)`,
+                }}
+              />
+
+              {/* Layer 3 — the sharp photo, full width at its own aspect ratio so the
+                  subject at its left/right edges survives, dissolved into the blurred
+                  fill by a mask (not a scrim) so there is no seam. */}
               <FallbackImage
                 src={content.poster.heroImage}
                 alt={`${config.name} hero`}
                 palette={palette}
-                className="absolute inset-x-0 top-0 w-full block"
-                style={{ aspectRatio: HERO_ASPECT }}
+                className="absolute inset-x-0 top-0 left-0 right-0 w-full block"
+                style={{
+                  aspectRatio: HERO_ASPECT,
+                  maskImage: HERO_MASK,
+                  WebkitMaskImage: HERO_MASK,
+                }}
                 fit="cover"
                 objectPosition={content.poster.heroObjectPosition ?? 'center'}
               />
+
+              {/* Layer 4 — top scrim keeps the lockup legible over a bright sky. */}
               <div
                 className="absolute inset-x-0 top-0"
                 style={{
-                  aspectRatio: HERO_BLEND_ASPECT,
-                  // A light fade at the very top keeps the lockup readable over a bright
-                  // sky without darkening the photo itself — it clears by 16% of the
-                  // image's own height, well above where the title block starts. The
-                  // photo then stays fully clear until it dissolves into BASE_BG.
-                  background: `linear-gradient(180deg, rgba(10,14,23,0.45) 0%, transparent 16%, transparent 30%, ${BASE_BG} 100%)`,
+                  height: 180,
+                  background: 'linear-gradient(180deg, rgba(10,14,23,0.55) 0%, transparent 100%)',
                 }}
               />
             </>
