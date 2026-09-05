@@ -12,6 +12,21 @@
 import { VISIBLE_GAME_CONFIGS } from '@/config/games';
 import { GameCatalog } from '@/components/move/game-catalog';
 
+// BRANCH-ONLY DEMO SCOPING — feat/new_games-ui-chagned
+// Restricts the visible game catalogue to the 5 games under review.
+// REVERT THIS BEFORE MERGING TO main.
+const DEMO_VISIBLE_GAMES = [
+  'nagada-duel',
+  'kabaddi-raiders-haryana',
+  'bhangra-kickback',
+  'mallakhamb-pole',
+  'living-root-bridge',
+] as const;
+
+const DEMO_GAME_CONFIGS = VISIBLE_GAME_CONFIGS.filter((game) =>
+  (DEMO_VISIBLE_GAMES as readonly string[]).includes(game.id),
+);
+
 export default function LandingPage() {
   return (
     <div className="rdx-page">
@@ -33,7 +48,7 @@ export default function LandingPage() {
           </div>
 
           {/* Filters + animated game grid */}
-          <GameCatalog games={VISIBLE_GAME_CONFIGS} />
+          <GameCatalog games={DEMO_GAME_CONFIGS} />
         </main>
       </div>
     </div>
