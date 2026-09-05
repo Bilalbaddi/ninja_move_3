@@ -15,10 +15,23 @@ export interface FallbackImageProps {
   alt: string;
   palette: GamePalette;
   className?: string;
+  style?: React.CSSProperties;
+  /** CSS `object-fit` for the rendered `<img>`. Default `cover`. */
+  fit?: React.CSSProperties['objectFit'];
+  /** CSS `object-position` for the rendered `<img>`. Default `center`. */
+  objectPosition?: string;
 }
 
 /** Image with a gradient-in-accent-colours fallback if `src` fails to load. */
-export function FallbackImage({ src, alt, palette, className = '' }: FallbackImageProps) {
+export function FallbackImage({
+  src,
+  alt,
+  palette,
+  className = '',
+  style,
+  fit = 'cover',
+  objectPosition = 'center',
+}: FallbackImageProps) {
   const [failed, setFailed] = useState(false);
 
   if (failed || !src) {
@@ -27,6 +40,7 @@ export function FallbackImage({ src, alt, palette, className = '' }: FallbackIma
         className={className}
         style={{
           background: `linear-gradient(155deg, ${palette.accentSoft} 0%, #0A0E17 65%)`,
+          ...style,
         }}
         aria-label={alt}
         role="img"
@@ -42,6 +56,7 @@ export function FallbackImage({ src, alt, palette, className = '' }: FallbackIma
       className={className}
       loading="eager"
       onError={() => setFailed(true)}
+      style={{ objectFit: fit, objectPosition, ...style }}
     />
   );
 }

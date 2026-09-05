@@ -17,6 +17,7 @@ export const nagadaDuelConfig: GameConfig = {
   isotropySetup: {
     poster: {
       heroImage: '/games/nagada-duel/nagada-duel-hero.webp',
+      heroFit: 'top-blend',
       hook:
         'Two nagadas face each other across the sand. The champion calls the beat — you answer with your body, or the fire between you dims.',
       ctaLabel: 'Enter the Duel',

@@ -17,6 +17,7 @@ export const livingRootBridgeConfig: GameConfig = {
   isotropySetup: {
     poster: {
       heroImage: '/games/living-root-bridge/living-root-bridge-hero.webp',
+      heroFit: 'top-blend',
       hook:
         'Deep in the Khasi Hills, tree roots have grown into a bridge strong enough for a whole village to cross. Every crossing starts the same way — heel down, toes lifted, one steady step at a time.',
       ctaLabel: 'Cross the Bridge',

@@ -17,6 +17,7 @@ export const bhangraKickbackConfig: GameConfig = {
   isotropySetup: {
     poster: {
       heroImage: '/games/bhangra-kickback/bhangra-kickback-hero.webp',
+      heroFit: 'top-blend',
       hook:
         'The dhol picks up, and the circle answers — feet quick, arms high, one sharp kick thrown back on every beat. Land it clean and the circle roars for you.',
       ctaLabel: 'Join the Circle',

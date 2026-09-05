@@ -112,6 +112,16 @@ export interface IsotropySetupContent {
     hook: string;
     /** Primary CTA label, e.g. "Enter the Duel". */
     ctaLabel: string;
+    /**
+     * How the hero image fills the poster screen. `top-blend` — for a
+     * landscape source whose subject sits at the left/right edges — pins the
+     * image at the top at its natural aspect ratio and dissolves it into the
+     * base background; `cover` — for a portrait source — fills the screen
+     * edge to edge. Defaults to `top-blend` when unset.
+     */
+    heroFit?: 'cover' | 'top-blend';
+    /** `object-position` for the hero image when `heroFit` is `cover`. */
+    heroObjectPosition?: string;
   };
   briefing: {
     /** Eyebrow line, e.g. "ONE RUN · 30 SECONDS". */

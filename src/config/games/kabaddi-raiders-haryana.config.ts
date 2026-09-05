@@ -17,6 +17,7 @@ export const kabaddiRaidersHaryanaConfig: GameConfig = {
   isotropySetup: {
     poster: {
       heroImage: '/games/kabaddi-raiders-haryana/kabaddi-raiders-haryana-hero.webp',
+      heroFit: 'top-blend',
       hook:
         "The chalk line waits, and so do the defenders — but the raid is won on your back first. Knees pulled tight to the marker, again and again, until the tuck is instinct.",
       ctaLabel: 'Enter the Raid',

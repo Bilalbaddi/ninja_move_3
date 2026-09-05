@@ -17,6 +17,7 @@ export const mallakhambPoleConfig: GameConfig = {
   isotropySetup: {
     poster: {
       heroImage: '/games/mallakhamb-pole/mallakhamb-pole-hero.webp',
+      heroFit: 'top-blend',
       hook:
         'The pole waits in a quiet hall, polished smooth by years of grip. Before anyone is allowed near it, the guru asks for one thing first: a flat, raised, motionless hold on the ground.',
       ctaLabel: 'Take the Hold',

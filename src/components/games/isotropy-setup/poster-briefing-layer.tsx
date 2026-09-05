@@ -12,7 +12,7 @@
  * Fresh implementation — no code or copy carried over from those files.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import type { GameCategory, GameConfig } from '@/config/games/types';
 import type { GamePalette } from '@/config/games/palette';
@@ -20,6 +20,16 @@ import { FallbackImage } from './fallback-image';
 import { PillButton } from './pill-button';
 import { SectionLabel } from './section-label';
 import { SafetyStrip } from './safety-strip';
+import { BrandLockup } from './brand-lockup';
+import { ShareRow } from './share-row';
+
+/** Base background colour the hero image dissolves into — matches every other screen. */
+const BASE_BG = '#0A0E17';
+
+/** The hero photographs are 16:9 landscape with their subject at the edges. */
+const HERO_ASPECT = '1672 / 941';
+/** 110% of the hero's own height — where the top-blend scrim finishes at solid base colour. */
+const HERO_BLEND_ASPECT = '1672 / 1035.1';
 
 /**
  * Player-facing category labels for the poster eyebrow. Matches each
@@ -51,36 +61,87 @@ type Step = 'poster' | 'briefing';
 /** Screens 1+2 of the isotropy-styled reskin: mission poster then mission brief. */
 export function PosterBriefingLayer({ config, palette, onContinue }: PosterBriefingLayerProps) {
   const [step, setStep] = useState<Step>('poster');
+  const [shareUrl, setShareUrl] = useState('');
   const content = config.isotropySetup;
+
+  useEffect(() => {
+    if (!content) return;
+    setShareUrl((current) => current || `${window.location.origin}/app/games/${config.id}`);
+  }, [config.id, content]);
+
   if (!content) return null;
 
   const eyebrow = EYEBROW_LABEL[config.category];
 
   if (step === 'poster') {
-    return (
-      <div className="relative min-h-screen bg-[#0A0E17] overflow-hidden flex flex-col">
-        <FallbackImage
-          src={content.poster.heroImage}
-          alt={`${config.name} hero`}
-          palette={palette}
-          className="absolute inset-x-0 top-0 w-full aspect-[1672/941]"
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(10,14,23,0.55) 0%, rgba(10,14,23,0.15) 35%, rgba(10,14,23,0.55) 65%, rgba(10,14,23,0.96) 100%)',
-          }}
-        />
+    const heroFit = content.poster.heroFit ?? 'top-blend';
 
-        <div className="relative z-10 px-5 pt-6">
-          <p className="text-[11px] font-bold tracking-[0.14em] text-slate-100">ISOTROPY</p>
-          <p className="text-[9px] font-medium tracking-[0.12em] text-slate-400 mt-0.5">
-            SCIENCE BEHIND MUSCLES
-          </p>
+    return (
+      <div
+        className="relative flex flex-col justify-between overflow-hidden"
+        style={{ minHeight: '100svh', background: BASE_BG }}
+      >
+        {/* ── BACKGROUND ────────────────────────────────────────────────── */}
+        <div className="absolute inset-0 z-0" style={{ background: BASE_BG }}>
+          {heroFit === 'cover' ? (
+            <>
+              <FallbackImage
+                src={content.poster.heroImage}
+                alt={`${config.name} hero`}
+                palette={palette}
+                className="absolute inset-0 w-full h-full"
+                fit="cover"
+                objectPosition={content.poster.heroObjectPosition ?? 'center'}
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background: `linear-gradient(180deg, ${BASE_BG} 0%, transparent 22%, transparent 44%, ${BASE_BG} 94%)`,
+                }}
+              />
+            </>
+          ) : (
+            <>
+              {/* The photo sits at the top at its own aspect ratio, full width, so the
+                  subject at its left/right edges survives — then dissolves into BASE_BG
+                  well past its own bottom edge rather than ending in a hard line. */}
+              <FallbackImage
+                src={content.poster.heroImage}
+                alt={`${config.name} hero`}
+                palette={palette}
+                className="absolute inset-x-0 top-0 w-full block"
+                style={{ aspectRatio: HERO_ASPECT }}
+                fit="cover"
+                objectPosition={content.poster.heroObjectPosition ?? 'center'}
+              />
+              <div
+                className="absolute inset-x-0 top-0"
+                style={{
+                  aspectRatio: HERO_BLEND_ASPECT,
+                  // A light fade at the very top keeps the lockup readable over a bright
+                  // sky without darkening the photo itself — it clears by 16% of the
+                  // image's own height, well above where the title block starts. The
+                  // photo then stays fully clear until it dissolves into BASE_BG.
+                  background: `linear-gradient(180deg, rgba(10,14,23,0.45) 0%, transparent 16%, transparent 30%, ${BASE_BG} 100%)`,
+                }}
+              />
+            </>
+          )}
         </div>
 
-        <div className="relative z-10 flex-1 flex flex-col justify-end px-5 pb-6">
+        {/* ── LOCKUP ────────────────────────────────────────────────────── */}
+        <header
+          className="relative z-10 px-5"
+          style={{ paddingTop: 'calc(18px + env(safe-area-inset-top))' }}
+        >
+          <BrandLockup size="md" tagline />
+        </header>
+
+        {/* ── TITLE, HOOK, CTA, SHARE ───────────────────────────────────── */}
+        <div
+          className="relative z-10 px-5"
+          style={{ paddingBottom: 'calc(28px + env(safe-area-inset-bottom))' }}
+        >
           <p
             className="text-[10px] font-bold uppercase tracking-[0.2em] mb-2"
             style={{ color: palette.accent }}
@@ -99,6 +160,12 @@ export function PosterBriefingLayer({ config, palette, onContinue }: PosterBrief
               {content.poster.ctaLabel}
             </PillButton>
           </div>
+
+          {shareUrl !== '' && (
+            <div className="mt-4">
+              <ShareRow url={shareUrl} text={content.poster.hook} />
+            </div>
+          )}
         </div>
       </div>
     );
