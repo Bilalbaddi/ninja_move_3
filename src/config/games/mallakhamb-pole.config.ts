@@ -13,6 +13,35 @@ export const mallakhambPoleConfig: GameConfig = {
   description:
     'A flat, raised, motionless table hold — the isometric base every Mallakhamb pole position is built from. 30 seconds, 15 table-hold opportunities, with a rapid 8-second Kolhapur Exhibition at the 20-second mark.',
 
+  usesIsotropySetup: true,
+  isotropySetup: {
+    poster: {
+      heroImage: '/games/mallakhamb-pole/mallakhamb-pole-hero.webp',
+      hook:
+        'The pole waits in a quiet hall, polished smooth by years of grip. Before anyone is allowed near it, the guru asks for one thing first: a flat, raised, motionless hold on the ground.',
+      ctaLabel: 'Take the Hold',
+    },
+    briefing: {
+      runLabel: 'ONE RUN · 30 SECONDS',
+      sceneImage: '/games/mallakhamb-pole/mallakhamb-pole-scene.webp',
+      sceneCaption: 'Polished teak, rope binding, and the mat where every student proves the hold first.',
+      doTiles: ['LIFT TO THE LINE', 'HOLD STEADY'],
+      movementSentence:
+        'Lift your hips to the glowing line and hold them level without sagging — the camera reads the hold, you never touch the phone.',
+      outcomeLine: 'You get a Balance score and a Muscle Age for this run.',
+      ctaLabel: 'Continue',
+    },
+    levelCard: {
+      cardImage: '/games/mallakhamb-pole/mallakhamb-pole-card.webp',
+      storyLine: 'One run on the ground — fifteen table holds, then the Kolhapur Exhibition at 0:20.',
+      tags: [
+        { label: '30 SECONDS' },
+        { label: '15 TABLE HOLDS' },
+        { label: 'KOLHAPUR EXHIBITION AT 0:20' },
+      ],
+    },
+  },
+
   basicInfo: {
     tagline:
       'Mallakhamb — literally "wrestler\'s pole" — is one of India\'s oldest gymnastic disciplines, a wooden pole polished with castor oil that a student climbs, wraps around and holds impossible-looking positions on. Long before anyone is allowed near the pole itself, the guru makes them prove a flat, raised, motionless "table" hold on the ground — the isometric strength base every pole position is built from. You are that beginner, earning the pole one held table at a time.',
