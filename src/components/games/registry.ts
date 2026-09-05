@@ -598,4 +598,14 @@ export const GAME_COMPONENTS: Record<string, GameComponents> = {
       { ssr: false },
     ) as ComponentType<ReportViewProps>,
   },
+  'bhangra-kickback': {
+    GameLayer: dynamic(
+      () => import('./bhangra-kickback/game-layer').then(m => ({ default: m.GameLayer })),
+      { ssr: false },
+    ) as ComponentType<GameLayerProps>,
+    ReportView: dynamic(
+      () => import('./bhangra-kickback/report-view').then(m => ({ default: m.ReportView })),
+      { ssr: false },
+    ) as ComponentType<ReportViewProps>,
+  },
 };

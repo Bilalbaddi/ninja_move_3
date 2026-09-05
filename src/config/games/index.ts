@@ -61,6 +61,7 @@ import { pottersWheelAurovilleConfig } from './potters-wheel-auroville.config';
 import { hojagiriDanceConfig } from './hojagiri-dance.config';
 import { cherawBambooDanceConfig } from './cheraw-bamboo-dance.config';
 import { yakTrailSikkimConfig } from './yak-trail-sikkim.config';
+import { bhangraKickbackConfig } from './bhangra-kickback.config';
 import type { GameConfig } from './types';
 
 export type { GameConfig };
@@ -125,6 +126,7 @@ export const ALL_GAME_CONFIGS: GameConfig[] = [
   hojagiriDanceConfig,
   cherawBambooDanceConfig,
   yakTrailSikkimConfig,
+  bhangraKickbackConfig,
 ];
 
 export function getGameConfig(id: string): GameConfig | undefined {
