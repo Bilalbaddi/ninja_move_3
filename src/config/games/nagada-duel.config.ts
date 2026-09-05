@@ -13,6 +13,31 @@ export const nagadaDuelConfig: GameConfig = {
   description:
     'Answer the champion drummer\'s beat — forearms down on the low DHA, hands up on the high TA, and hold still on a decoy. 30 seconds, with a 7-second rapid-fire storm round.',
 
+  usesIsotropySetup: true,
+  isotropySetup: {
+    poster: {
+      heroImage: '/games/nagada-duel/nagada-duel-hero.webp',
+      hook:
+        'Two nagadas face each other across the sand. The champion calls the beat — you answer with your body, or the fire between you dims.',
+      ctaLabel: 'Enter the Duel',
+    },
+    briefing: {
+      runLabel: 'ONE RUN · 30 SECONDS',
+      sceneImage: '/games/nagada-duel/nagada-duel-scene.webp',
+      sceneCaption: 'A desert fort at night, lit by lamps, two drums waiting for the first strike.',
+      doTiles: ['FOREARMS DOWN', 'HANDS UP'],
+      movementSentence:
+        'Drop to your forearms on the low beat, push up to your hands on the high beat, hold still on a decoy — the camera reads your plank, you never touch the phone.',
+      outcomeLine: 'You get a Reflex score and a Muscle Age for this duel.',
+      ctaLabel: 'Continue',
+    },
+    levelCard: {
+      cardImage: '/games/nagada-duel/nagada-duel-card.webp',
+      storyLine: 'One run against the champion drummer, with a rapid-fire storm partway through.',
+      tags: [{ label: '30 SECONDS' }, { label: 'STORM ROUND' }],
+    },
+  },
+
   basicInfo: {
     tagline:
       'Every winter the desert forts of the Thar hold a night of drumming under the stars, and every generation the reigning champion is challenged by an apprentice who thinks their reflexes are finally fast enough. You are that apprentice. The duel is fought not on the dhol itself but on the sand in front of it: when the champion\'s beat calls for the low strike, you drop to your forearms; when it calls for the high strike, you push back up to your hands. Answer too slowly, or answer to the wrong beat, and the fire between you dims a little more. Answer clean and fast, and it throws a spark.',
