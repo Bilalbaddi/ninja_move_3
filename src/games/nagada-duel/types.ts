@@ -9,6 +9,19 @@ export interface NormalizedLandmark {
   visibility?: number;
 }
 
+/**
+ * MediaPipe "world landmark" — metric 3D position (meters, hip-centred),
+ * immune to the perspective foreshortening that distorts angles computed
+ * from NormalizedLandmark's image-space x/y. Same 33-point indexing as
+ * NormalizedLandmark. May be unavailable on a given frame (see game-layer.tsx).
+ */
+export interface WorldLandmark {
+  x: number;
+  y: number;
+  z: number;
+  visibility?: number;
+}
+
 export interface CheckItem {
   label: string;
   pass: boolean;
@@ -58,10 +71,17 @@ export interface CalibrationUIState {
   showTimeout: boolean;
 }
 
-/** Frame callback type used by the detection loop. */
+/**
+ * Frame callback type used by the detection loop. `worldLm` is appended as a
+ * trailing parameter (not inserted earlier in the list) so that consumers
+ * which don't need it — e.g. activity.ts's position classifier — remain
+ * valid without any change: a callback declared with fewer parameters is
+ * assignable to a type that declares more.
+ */
 export type FrameCallback = (
   lm: NormalizedLandmark[] | null,
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
+  worldLm: WorldLandmark[] | null,
 ) => void;

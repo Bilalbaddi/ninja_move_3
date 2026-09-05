@@ -13,7 +13,7 @@ import { createCalibrationEngine, type CalibrationEngine } from '@/games/nagada-
 import { createActivityEngine, type ActivityEngine } from '@/games/nagada-duel/activity';
 import { cancelAllSpeech } from '@/games/nagada-duel/audio';
 import type {
-  RawGameData, FrameCallback, CalibrationUIState, HUDState,
+  RawGameData, FrameCallback, CalibrationUIState, HUDState, WorldLandmark,
 } from '@/games/nagada-duel/types';
 import type { GameResult } from '@/lib/game/use-game-store';
 import { CalibrationOverlay } from '@/components/games/calibration-overlay';
@@ -59,6 +59,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     let lastDetectionTime          = 0;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let lastLandmarks: any         = null;
+    let lastWorldLandmarks: WorldLandmark[] | null = null;
     let fpsBuffer: number[]        = [];
     let adaptiveSkip               = 1;
     let frameCount                 = 0;
@@ -93,7 +94,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       if (!poseLandmarker || !video || video.readyState < 2) {
-        frameCallback?.(null, ctx, canvas.width, canvas.height);
+        frameCallback?.(null, ctx, canvas.width, canvas.height, null);
         lastDetectionTime = now;
         return;
       }
@@ -101,10 +102,18 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       try {
         const result = poseLandmarker.detectForVideo(video, now);
         let fresh = false;
-        if (result?.landmarks?.length > 0) { lastLandmarks = result.landmarks[0]; fresh = true; }
-        frameCallback?.(fresh ? lastLandmarks : null, ctx, canvas.width, canvas.height);
+        if (result?.landmarks?.length > 0) {
+          lastLandmarks = result.landmarks[0];
+          lastWorldLandmarks = result.worldLandmarks?.[0] ?? null;
+          fresh = true;
+        }
+        frameCallback?.(
+          fresh ? lastLandmarks : null,
+          ctx, canvas.width, canvas.height,
+          fresh ? lastWorldLandmarks : null,
+        );
       } catch {
-        frameCallback?.(null, ctx, canvas.width, canvas.height);
+        frameCallback?.(null, ctx, canvas.width, canvas.height, null);
       }
       lastDetectionTime = now;
     }
