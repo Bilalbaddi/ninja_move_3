@@ -13,6 +13,35 @@ export const kabaddiRaidersHaryanaConfig: GameConfig = {
   description:
     'A tight, fast reverse-crunch knee-tuck lying on your back — 30 seconds, 20 tuck opportunities, with a rapid 8-second Final Raid at the 20-second mark.',
 
+  usesIsotropySetup: true,
+  isotropySetup: {
+    poster: {
+      heroImage: '/games/kabaddi-raiders-haryana/kabaddi-raiders-haryana-hero.webp',
+      hook:
+        "The chalk line waits, and so do the defenders — but the raid is won on your back first. Knees pulled tight to the marker, again and again, until the tuck is instinct.",
+      ctaLabel: 'Enter the Raid',
+    },
+    briefing: {
+      runLabel: 'ONE RUN · 30 SECONDS',
+      sceneImage: '/games/kabaddi-raiders-haryana/kabaddi-raiders-haryana-scene.webp',
+      sceneCaption: 'A village kabaddi ground at dusk, chalk lines pressed into packed earth, dust still hanging from the last raid.',
+      doTiles: ['KNEES TO MARKER', 'LOWER WITH CONTROL'],
+      movementSentence:
+        'Lying on your back, curl your knees up to the glowing marker and lower with control, shoulders flat on the ground — at 0:20 the Final Raid hits, eight rapid tucks in eight seconds.',
+      outcomeLine: 'You get a Range of Motion score and a Muscle Age for this raid.',
+      ctaLabel: 'Continue',
+    },
+    levelCard: {
+      cardImage: '/games/kabaddi-raiders-haryana/kabaddi-raiders-haryana-card.webp',
+      storyLine: 'One raid drill against the clock — twenty tucks, then eight rapid ones in the Final Raid at 0:20.',
+      tags: [
+        { label: '30 SECONDS' },
+        { label: '20 TUCKS' },
+        { label: 'FINAL RAID AT 0:20' },
+      ],
+    },
+  },
+
   basicInfo: {
     tagline:
       "Haryana's village kabaddi grounds fill every evening with raiders and defenders, and the raider's whole game depends on a tight, fast knee-tuck to slip under a grasping arm and back across the line before the breath runs out. You are training on the mud pitch before your first real raid, drilling the tuck until it's instinct.",
