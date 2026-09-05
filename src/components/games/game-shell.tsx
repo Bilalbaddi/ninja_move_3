@@ -28,6 +28,10 @@ import { InstructionsLayer } from './instructions-layer';
 import { InstructionsLayerV2 } from './instructions-layer-v2';
 import { DetailedInstructionsLayer } from './detailed-instructions-layer';
 import { GAME_COMPONENTS } from './registry';
+import { getGamePalette } from '@/config/games/palette';
+import { PosterBriefingLayer } from './isotropy-setup/poster-briefing-layer';
+import { LevelConfirmAboutYouLayer } from './isotropy-setup/level-confirm-about-you-layer';
+import { CameraConsentGate } from './isotropy-setup/camera-consent-gate';
 
 interface GameShellProps {
   config: GameConfig;
@@ -72,6 +76,21 @@ export function GameShell({ config }: GameShellProps) {
   }
 
   // ── Layer 2a: basic info (v5 intro) ─────────────────────────────────────────
+  // Isotropy-reskin games (`usesIsotropySetup`) get the mission-poster +
+  // briefing pair instead of the standard BasicInfoLayer. Checked first so
+  // it takes priority; every other game's basic_info branches are untouched.
+  if (currentLayer === 'basic_info' && config.usesIsotropySetup && config.isotropySetup) {
+    return (
+      <div className="min-h-screen bg-[#0A0E17]">
+        <PosterBriefingLayer
+          config={config}
+          palette={getGamePalette(config.id)}
+          onContinue={() => goToLayer('instructions')}
+        />
+      </div>
+    );
+  }
+
   // Great Warrior Mission games (those carrying `missionInfo`) get the tabbed
   // variant. Every other game keeps the original single-scroll BasicInfoLayer.
   if (currentLayer === 'basic_info' && config.basicInfo) {
@@ -115,6 +134,38 @@ export function GameShell({ config }: GameShellProps) {
   }
 
   // ── Layer 2b: instructions ───────────────────────────────────────────────────
+  // Isotropy-reskin games get the single-level-confirm + about-you screen
+  // instead of the standard instruction carousel. Checked first, same as
+  // the basic_info branch above.
+  if (currentLayer === 'instructions' && config.usesIsotropySetup && config.isotropySetup) {
+    return (
+      <div className="min-h-screen bg-[#0A0E17]">
+        <LevelConfirmAboutYouLayer
+          config={config}
+          palette={getGamePalette(config.id)}
+          onReady={(profile) => {
+            setPlayerProfile(profile);
+            goToLayer('camera_consent');
+          }}
+          onBack={() => goToLayer('basic_info')}
+        />
+      </div>
+    );
+  }
+
+  // ── Layer 2b*: camera-consent gate (isotropy-reskin games only) ──────────────
+  if (currentLayer === 'camera_consent' && config.usesIsotropySetup) {
+    return (
+      <div className="min-h-screen bg-[#0A0E17]">
+        <CameraConsentGate
+          gameName={config.name}
+          palette={getGamePalette(config.id)}
+          onGranted={() => goToLayer('playing')}
+        />
+      </div>
+    );
+  }
+
   // v5 UX: if the config provides `swipeSlides`, use the image-first carousel
   // (InstructionsLayerV2). Otherwise fall back to the legacy text list so games
   // that haven't been migrated keep working.

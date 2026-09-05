@@ -93,6 +93,52 @@ export interface DetailedInstructions {
   }>;
 }
 
+/** One selectable-card pill tag on the level-confirm card, e.g. "30 SECONDS". */
+export interface IsotropyLevelTag {
+  label: string;
+}
+
+/**
+ * Content for the reskinned pre-game flow shared by the isotropy-styled
+ * "New Games" batch (Nagada Duel and its siblings). Present ONLY on games
+ * that also set `usesIsotropySetup: true` — its presence/absence does not
+ * change anything for a game that doesn't opt in.
+ */
+export interface IsotropySetupContent {
+  poster: {
+    /** Full-bleed hero image behind the mission-poster screen. */
+    heroImage: string;
+    /** Two-to-three line hook shown under the title. */
+    hook: string;
+    /** Primary CTA label, e.g. "Enter the Duel". */
+    ctaLabel: string;
+  };
+  briefing: {
+    /** Eyebrow line, e.g. "ONE RUN · 30 SECONDS". */
+    runLabel: string;
+    /** Scene card image. */
+    sceneImage: string;
+    /** One sentence placing the player in the world, over the scene image. */
+    sceneCaption: string;
+    /** The two "what you do" tile labels, short caps. */
+    doTiles: [string, string];
+    /** One plain sentence describing the movement + that the camera does the work. */
+    movementSentence: string;
+    /** Which score + Muscle Age line, read from the real category. */
+    outcomeLine: string;
+    /** CTA label, e.g. "Continue". */
+    ctaLabel: string;
+  };
+  levelCard: {
+    /** Image band for the single level-confirm card. */
+    cardImage: string;
+    /** One-line story sentence on the card. */
+    storyLine: string;
+    /** Pill tags on the card — real duration + one real mechanic. */
+    tags: IsotropyLevelTag[];
+  };
+}
+
 export interface GameConfig {
   id: string;
   name: string;
@@ -101,6 +147,17 @@ export interface GameConfig {
   durationSeconds: number;
   isKriya360: boolean;
   isVisible?: boolean;
+  /**
+   * Opts this game into the reskinned isotropy-styled pre-game flow (mission
+   * poster → briefing → single-level confirm + about-you → camera consent
+   * gate) instead of the standard age_gender → basic_info → instructions
+   * sequence. Present ONLY on the five "New Games" batch reskin activities.
+   * Requires `isotropySetup` to also be set. Absent/false ⇒ zero behaviour
+   * change — the game keeps today's standard flow.
+   */
+  usesIsotropySetup?: boolean;
+  /** Content for the reskinned flow. Only read when `usesIsotropySetup` is true. */
+  isotropySetup?: IsotropySetupContent;
   /**
    * Marks this game as one of the 9 Great Warrior Mission games (Pearl Spot
    * Hunt, Smash of a Soldier, Boots on Ground — 3 levels each). Present ONLY

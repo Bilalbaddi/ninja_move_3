@@ -15,6 +15,12 @@ export type GameLayer =
   | 'instructions'
   | 'detailed_instructions'
   | 'calibration'
+  /**
+   * Camera-consent gate for games with `config.usesIsotropySetup`. Reached
+   * only from the shell's isotropy-reskin `instructions` branch — inert for
+   * every other game, which never calls `goToLayer('camera_consent')`.
+   */
+  | 'camera_consent'
   | 'playing'
   | 'complete'
   | 'report';
@@ -71,6 +77,21 @@ export const useGameStore = create<GameState>()((set, get) => ({
   error: null,
 
   startGame: (config, existingProfile) => {
+    // Isotropy-reskin games collect age/gender inside their own combined
+    // level-confirm + about-you screen (see LevelConfirmAboutYouLayer), so
+    // the standalone age_gender layer is always skipped for them — not just
+    // when a profile already exists.
+    if (config.usesIsotropySetup) {
+      set({
+        gameConfig: config,
+        currentLayer: 'basic_info',
+        playerProfile: existingProfile ?? null,
+        gameResult: null,
+        error: null,
+      });
+      return;
+    }
+
     const skipAgeGender =
       existingProfile != null &&
       existingProfile.age > 0 &&
