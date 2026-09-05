@@ -13,6 +13,35 @@ export const livingRootBridgeConfig: GameConfig = {
   description:
     'A controlled heel-walk crossing — heel down, toes lifted, on every step. 30 seconds, 24 clean-step opportunities, with a building rain-and-mist distraction and wet root marks to avoid.',
 
+  usesIsotropySetup: true,
+  isotropySetup: {
+    poster: {
+      heroImage: '/games/living-root-bridge/living-root-bridge-hero.webp',
+      hook:
+        'Deep in the Khasi Hills, tree roots have grown into a bridge strong enough for a whole village to cross. Every crossing starts the same way — heel down, toes lifted, one steady step at a time.',
+      ctaLabel: 'Cross the Bridge',
+    },
+    briefing: {
+      runLabel: 'ONE RUN · 30 SECONDS',
+      sceneImage: '/games/living-root-bridge/living-root-bridge-scene.webp',
+      sceneCaption: 'Wet root-wood underfoot, mist rising off the gorge below.',
+      doTiles: ['HEEL DOWN', 'TOES UP'],
+      movementSentence:
+        'Plant your heel on each glowing mark and hold your toes lifted for a moment — the camera reads the step, you never touch the phone.',
+      outcomeLine: 'You get a Balance score and a Muscle Age for this run.',
+      ctaLabel: 'Continue',
+    },
+    levelCard: {
+      cardImage: '/games/living-root-bridge/living-root-bridge-card.webp',
+      storyLine: 'One steady crossing — twenty-four heel-down steps, with rain pearls for every clean streak.',
+      tags: [
+        { label: '30 SECONDS' },
+        { label: '24 CLEAN STEPS' },
+        { label: 'RAIN PEARLS ON STREAK' },
+      ],
+    },
+  },
+
   basicInfo: {
     tagline:
       'Deep in the Khasi Hills, villagers have spent centuries guiding the roots of rubber fig trees across gorge rivers, until the roots themselves become a living bridge — jingkieng jri, strong enough to carry a whole village and still growing. Crossing one on wet, uneven root-wood is safest heel-first, toes lifted, weight controlled — the way every Nongriat child learns to walk before they are trusted on the bridge alone, from the dry village steps to a crossing in the full monsoon.',
