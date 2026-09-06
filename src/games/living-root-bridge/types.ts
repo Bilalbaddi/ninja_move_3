@@ -32,23 +32,25 @@ export interface CalibrationData {
   legLength: number;
   floorY: number;
   markRadius: number;
+  /** On-screen foot length (toe-to-heel), used to scale the toe-lift / heel-stay
+   *  gates so they mean the same thing regardless of how far back the player stands. */
+  footLen: number;
   timestamp: number;
 }
 
-/** Landmark role bundle used every frame — both feet, always. */
+/** Landmark role bundle used every frame — only the roles the engine actually
+ *  reads at runtime: both ankles (support-shift decoy check) and both
+ *  heel/foot-index pairs (toe-lift check). Hips, knees and shoulders are not
+ *  read by anything downstream, so they are not gated on here — requiring
+ *  them cost every frame where those landmarks (but not the feet) dipped
+ *  below the visibility floor. */
 export interface LandmarkRoles {
-  leftHip: NormalizedLandmark;
-  rightHip: NormalizedLandmark;
-  leftKnee: NormalizedLandmark;
-  rightKnee: NormalizedLandmark;
   leftAnkle: NormalizedLandmark;
   rightAnkle: NormalizedLandmark;
   leftHeel: NormalizedLandmark;
   rightHeel: NormalizedLandmark;
   leftFootIndex: NormalizedLandmark;
   rightFootIndex: NormalizedLandmark;
-  leftShoulder: NormalizedLandmark;
-  rightShoulder: NormalizedLandmark;
 }
 
 /** Full raw data returned after the 30-second round — feeds scoring.ts directly. */

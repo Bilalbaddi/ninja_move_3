@@ -16,6 +16,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Droplet } from 'lucide-react';
 import { createCalibrationEngine, type CalibrationEngine } from '@/games/living-root-bridge/calibration';
 import { createActivityEngine, type ActivityEngine } from '@/games/living-root-bridge/activity';
+import { BONUS_CEILING } from '@/games/living-root-bridge/scoring';
 import { cancelAllSpeech } from '@/games/living-root-bridge/audio';
 import type {
   RawGameData, FrameCallback, CalibrationUIState, HUDState,
@@ -90,7 +91,9 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         if (fpsBuffer.length >= 10) {
           const avg = fpsBuffer.reduce((a, b) => a + b, 0) / fpsBuffer.length;
           const fps = 1000 / avg;
-          if (fps < 12 && adaptiveSkip < 3) adaptiveSkip++;
+          // Capped at 2 (not 3) for this game: the 450ms hold needs at least
+          // ~15 evaluations per second to sample enough frames to accumulate.
+          if (fps < 12 && adaptiveSkip < 2) adaptiveSkip++;
           else if (fps > 20 && adaptiveSkip > 1) adaptiveSkip--;
         }
       }
@@ -133,7 +136,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       // rawScore: simple percentage of the pre-conditioned ceiling for the store.
       // Real Ten Worlds pipeline is computed in ReportView via computeLivingRootBridgeScore.
       const totalPoints = rawData.baseScore + rawData.bonusScore;
-      const rawScore = Math.round(Math.min(100, Math.max(0, (totalPoints / 150) * 100)));
+      const rawScore = Math.round(Math.min(100, Math.max(0, (totalPoints / (120 + BONUS_CEILING)) * 100)));
 
       setPhase('done');
       onCompleteRef.current({

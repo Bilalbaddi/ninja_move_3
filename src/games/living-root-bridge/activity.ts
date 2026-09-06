@@ -40,22 +40,58 @@ import type {
 const GAME = {
   DURATION_MS: 30000,
   PHASE_BOUNDARIES_MS: [0, 10000, 20000, 30000],
-  PHASE_STEP_COUNTS: [6, 8, 10],       // sums to the hard-capped 24 (build spec §4.4)
+  // Even split (was [6, 8, 10]) — with the WINDOW_SLACK_MIN floor below, every
+  // gap this produces is >=1175ms, comfortably clearing the HOLD_MS + slack
+  // floor. Still sums to the hard-capped 24 (build spec §4.4).
+  PHASE_STEP_COUNTS: [8, 8, 8],
   STREAK_WINDOW: 5,
   MAX_PEARLS: 4,                       // practically reachable — see build prompt §4.3
-  DECOY_STRIDE: 4,                     // roughly one wet-root mark per four real ones
+  // With STREAK_WINDOW=5, a stride of 6 (was 4) leaves at least one clean run
+  // of 5 consecutive real steps reachable between decoys in every stretch —
+  // a stride of 4 could land a decoy inside every 5-step pearl window.
+  DECOY_STRIDE: 6,
   PTS_REAL: 5,
   PTS_PEARL: 5,
   HOLD_MS: 450,                        // "held briefly" — build spec §4.2
-  TOE_LIFT_THRESH: 0.028,
-  HEEL_STAY_TOL: 0.02,
+  // A dropped or noisy frame must not discard the hold the player has already
+  // earned. Hold time accumulates (see ActiveStep.holdAccumMs) and only decays
+  // after a lapse longer than this.
+  HOLD_LAPSE_GRACE_MS: 150,
+  // Toe-lift / heel-stay gates, scaled to the player's own on-screen foot
+  // length (cal.footLen) rather than an absolute fraction of frame height —
+  // otherwise the gates mean something different depending on how far back
+  // the player stands. A normal standing toe raise clears roughly a third to
+  // half of the foot's own length; do not tune further without a real capture.
+  TOE_LIFT_K: 0.35,
+  HEEL_STAY_K: 0.45,
   EMA_LIFT: 0.35,
-  SUPPORT_SHIFT_TOL_K: 0.20,           // fraction of shoulderW — decoy weight-shift tolerance
+  // Fraction of shoulderW the non-stepping foot's ankle may drift sideways
+  // before the wet-root decoy counts as stepped-on. Raised from 0.20 because
+  // the vertical ankle travel produced by the toe raise itself (the movement
+  // being tested) is not a weight-shift fault — see _checkSupportShift.
+  SUPPORT_SHIFT_TOL_K: 0.35,
+  SUPPORT_SHIFT_DWELL_MS: 200,         // shift must persist this long before it counts — one noisy frame can't fault the player
+  // Slow re-baseline of the resting toe/heel/ankle position, updated only
+  // between steps. Absorbs postural drift over the 30s round; too slow for a
+  // single toe lift or decoy shift to move it.
+  REST_BASELINE_EMA: 0.03,
   VIS_MIN: 0.4,
-  WINDOW_MS_MIN: 550,
+  // pose_landmarker_lite under-reports foot confidence at the standing
+  // distance this activity requires; the heel/foot-index landmarks get their
+  // own, lower visibility floor rather than the general one.
+  FOOT_VIS_MIN: 0.25,
   WINDOW_MS_MAX: 1900,
+  // Every scheduled step's window must clear HOLD_MS with this much slack —
+  // a window with less than a full hold's worth of margin means one noisy
+  // frame fails the step. See _buildRealSchedule.
+  WINDOW_SLACK_MIN: 450,
   DECOY_WINDOW_MS: 900,
 };
+
+// Exported so scoring.ts can derive BONUS_CEILING from the engine's actual
+// reachable pearl count instead of restating it — see build fix §6.
+export const MAX_PEARLS = GAME.MAX_PEARLS;
+export const PTS_PEARL = GAME.PTS_PEARL;
 
 interface ScheduledStep { timeMs: number; windowMs: number; side: 'RIGHT' | 'LEFT'; }
 interface ScheduledDecoy { timeMs: number; windowMs: number; }
@@ -66,31 +102,34 @@ interface ActiveStep {
   markPos: Vec2;
   startMs: number;
   deadlineMs: number;
-  holding: boolean;
-  holdStartMs: number;
+  holdAccumMs: number;
+  lastInHoldMs: number;    // timestamp of the last frame with inHold true; 0 = no run in progress
+  lastSeenMs: number;      // timestamp of the last frame with sighted landmarks
   resolved: boolean;
 }
 
 interface ActiveDecoy {
   pos: Vec2;
   deadlineMs: number;
+  lastSeenMs: number;
+  shiftStartMs: number;    // timestamp the current support-shift dwell started; 0 = not shifted
   resolved: boolean;
-}
-
-function _dist2d(a: Vec2, b: Vec2): number {
-  return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
 function _getRoles(lm: NormalizedLandmark[]): LandmarkRoles | null {
   const vis = (l: NormalizedLandmark | undefined) => (l?.visibility ?? 0) >= GAME.VIS_MIN;
-  const lh = lm[23], rh = lm[24], lk = lm[25], rk = lm[26];
+  const visFoot = (l: NormalizedLandmark | undefined) => (l?.visibility ?? 0) >= GAME.FOOT_VIS_MIN;
   const la = lm[27], ra = lm[28], lHeel = lm[29], rHeel = lm[30];
-  const lToe = lm[31], rToe = lm[32], ls = lm[11], rs = lm[12];
-  if (![lh, rh, lk, rk, la, ra, lHeel, rHeel, lToe, rToe, ls, rs].every(vis)) return null;
+  const lToe = lm[31], rToe = lm[32];
+  // Only the landmarks the engine actually reads at runtime: ankles for the
+  // decoy's support-shift check, heel/foot-index for the toe-lift check.
+  // Hips, knees and shoulders are not gated on — see the LandmarkRoles
+  // comment in types.ts.
+  if (!vis(la) || !vis(ra)) return null;
+  if (![lHeel, rHeel, lToe, rToe].every(visFoot)) return null;
   return {
-    leftHip: lh, rightHip: rh, leftKnee: lk, rightKnee: rk,
     leftAnkle: la, rightAnkle: ra, leftHeel: lHeel, rightHeel: rHeel,
-    leftFootIndex: lToe, rightFootIndex: rToe, leftShoulder: ls, rightShoulder: rs,
+    leftFootIndex: lToe, rightFootIndex: rToe,
   };
 }
 
@@ -118,7 +157,7 @@ function _buildRealSchedule(): ScheduledStep[] {
   for (let i = 0; i < times.length; i++) {
     const nextT = i + 1 < times.length ? times[i + 1] : times[i] + 1300;
     const gap = nextT - times[i];
-    const windowMs = Math.max(GAME.WINDOW_MS_MIN, Math.min(GAME.WINDOW_MS_MAX, Math.round(gap * 0.65)));
+    const windowMs = Math.max(GAME.HOLD_MS + GAME.WINDOW_SLACK_MIN, Math.min(GAME.WINDOW_MS_MAX, Math.round(gap * 0.65)));
     out.push({ timeMs: times[i], windowMs, side: sides[i] });
   }
   return out;
@@ -161,6 +200,16 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   let leftToeLiftEma: number | null = null;
   let rightToeLiftEma: number | null = null;
 
+  // Slow-rebaselined resting positions (defect §5) — primed from cal on the
+  // first sighted frame, then drift with the player's posture between steps.
+  let leftToeRestLive = 0;
+  let rightToeRestLive = 0;
+  let leftHeelRestLive = 0;
+  let rightHeelRestLive = 0;
+  let leftAnkleRestLive: Vec2 = { x: 0, y: 0 };
+  let rightAnkleRestLive: Vec2 = { x: 0, y: 0 };
+  let restLivePrimed = false;
+
   let realSchedule: ScheduledStep[] = [];
   let realIdx = 0;
   let activeStep: ActiveStep | null = null;
@@ -188,6 +237,11 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   function _resetState() {
     leftToeLiftEma = null;
     rightToeLiftEma = null;
+
+    restLivePrimed = false;
+    leftToeRestLive = rightToeRestLive = leftHeelRestLive = rightHeelRestLive = 0;
+    leftAnkleRestLive = { x: 0, y: 0 };
+    rightAnkleRestLive = { x: 0, y: 0 };
 
     realSchedule = _buildRealSchedule();
     decoySchedule = _buildDecoySchedule(realSchedule);
@@ -235,13 +289,40 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     };
   }
 
+  function _primeRestBaseline() {
+    if (!cal) return;
+    leftToeRestLive = cal.leftToeRestY;
+    rightToeRestLive = cal.rightToeRestY;
+    leftHeelRestLive = cal.leftHeelRestY;
+    rightHeelRestLive = cal.rightHeelRestY;
+    leftAnkleRestLive = { ...cal.leftAnkleRest };
+    rightAnkleRestLive = { ...cal.rightAnkleRest };
+    restLivePrimed = true;
+  }
+
+  function _updateRestBaseline(roles: LandmarkRoles) {
+    const k = GAME.REST_BASELINE_EMA;
+    leftToeRestLive = k * roles.leftFootIndex.y + (1 - k) * leftToeRestLive;
+    rightToeRestLive = k * roles.rightFootIndex.y + (1 - k) * rightToeRestLive;
+    leftHeelRestLive = k * roles.leftHeel.y + (1 - k) * leftHeelRestLive;
+    rightHeelRestLive = k * roles.rightHeel.y + (1 - k) * rightHeelRestLive;
+    leftAnkleRestLive = {
+      x: k * roles.leftAnkle.x + (1 - k) * leftAnkleRestLive.x,
+      y: k * roles.leftAnkle.y + (1 - k) * leftAnkleRestLive.y,
+    };
+    rightAnkleRestLive = {
+      x: k * roles.rightAnkle.x + (1 - k) * rightAnkleRestLive.x,
+      y: k * roles.rightAnkle.y + (1 - k) * rightAnkleRestLive.y,
+    };
+  }
+
   function _activateStep(idx: number, now: number) {
     if (!cal) return;
     const s = realSchedule[idx];
     activeStep = {
       idx, side: s.side, markPos: _markOriginForSide(s.side),
       startMs: now, deadlineMs: now + s.windowMs,
-      holding: false, holdStartMs: 0, resolved: false,
+      holdAccumMs: 0, lastInHoldMs: 0, lastSeenMs: now, resolved: false,
     };
     sfxMarkAppear();
   }
@@ -250,21 +331,21 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     const bl = cal!;
     const toeY = side === 'RIGHT' ? roles.rightFootIndex.y : roles.leftFootIndex.y;
     const heelY = side === 'RIGHT' ? roles.rightHeel.y : roles.leftHeel.y;
-    const toeRestY = side === 'RIGHT' ? bl.rightToeRestY : bl.leftToeRestY;
-    const heelRestY = side === 'RIGHT' ? bl.rightHeelRestY : bl.leftHeelRestY;
+    const toeRestY = side === 'RIGHT' ? rightToeRestLive : leftToeRestLive;
+    const heelRestY = side === 'RIGHT' ? rightHeelRestLive : leftHeelRestLive;
 
     const liftRaw = toeRestY - toeY;
     const ema = side === 'RIGHT'
       ? (rightToeLiftEma = rightToeLiftEma === null ? liftRaw : GAME.EMA_LIFT * liftRaw + (1 - GAME.EMA_LIFT) * rightToeLiftEma)
       : (leftToeLiftEma = leftToeLiftEma === null ? liftRaw : GAME.EMA_LIFT * liftRaw + (1 - GAME.EMA_LIFT) * leftToeLiftEma);
 
-    const heelsDown = Math.abs(heelY - heelRestY) < GAME.HEEL_STAY_TOL;
-    return { lifted: ema > GAME.TOE_LIFT_THRESH, heelsDown };
+    const heelsDown = Math.abs(heelY - heelRestY) < bl.footLen * GAME.HEEL_STAY_K;
+    return { lifted: ema > bl.footLen * GAME.TOE_LIFT_K, heelsDown };
   }
 
   function _resolveStepClean(a: ActiveStep) {
     cleanStepsCompleted++;
-    if (a.idx < 12) earlySteps++; else lateSteps++;
+    if (a.idx < realSchedule.length / 2) earlySteps++; else lateSteps++;
     _onCleanStep();
     sfxCleanStep();
     a.resolved = true;
@@ -277,26 +358,54 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     a.resolved = true;
   }
 
-  function _processReal(roles: LandmarkRoles, now: number, elapsed: number) {
+  function _processReal(roles: LandmarkRoles | null, now: number, elapsed: number) {
+    // Scheduling and deadline expiry must run on every frame — a frame the
+    // camera could not read is not a step the player failed. A sustained
+    // blind stretch can still cross a later step's scheduled activation time
+    // (real time keeps moving so the round can progress once vision
+    // returns); when that happens with no vision THIS frame, the abandoned
+    // step is retired neutrally rather than stumbled — the camera couldn't
+    // see it fail.
     while (realIdx < realSchedule.length && realSchedule[realIdx].timeMs <= elapsed) {
-      if (activeStep && !activeStep.resolved) _resolveStepStumble(activeStep);
+      if (activeStep && !activeStep.resolved) {
+        if (roles) _resolveStepStumble(activeStep);
+        else activeStep.resolved = true;
+      }
       _activateStep(realIdx, now);
       realIdx++;
     }
     const a = activeStep;
     if (!a || a.resolved) return;
 
+    if (!roles) {
+      // A blind frame must not restart or fail the hold: push the deadline
+      // out by exactly the blind interval, and freeze the hold-lapse clock
+      // the same way so an in-progress hold isn't silently decayed.
+      const dt = Math.max(0, now - a.lastSeenMs);
+      a.deadlineMs += dt;
+      if (a.lastInHoldMs > 0 && now - a.lastInHoldMs <= GAME.HOLD_LAPSE_GRACE_MS) a.lastInHoldMs += dt;
+      a.lastSeenMs = now;
+      return;
+    }
+    a.lastSeenMs = now;
+
     const { lifted, heelsDown } = _footLift(roles, a.side);
     const inHold = lifted && heelsDown;
 
     if (inHold) {
-      if (!a.holding) { a.holding = true; a.holdStartMs = now; }
-      if (now - a.holdStartMs >= GAME.HOLD_MS) {
+      // Accumulate hold time rather than requiring an unbroken run — a lapse
+      // under HOLD_LAPSE_GRACE_MS keeps the progress already earned; a longer
+      // one starts the hold over.
+      const gap = a.lastInHoldMs > 0 ? now - a.lastInHoldMs : 0;
+      a.holdAccumMs = gap > GAME.HOLD_LAPSE_GRACE_MS ? 0 : a.holdAccumMs + gap;
+      a.lastInHoldMs = now;
+      if (a.holdAccumMs >= GAME.HOLD_MS) {
         _resolveStepClean(a);
         return;
       }
-    } else {
-      a.holding = false;
+    } else if (a.lastInHoldMs > 0 && now - a.lastInHoldMs > GAME.HOLD_LAPSE_GRACE_MS) {
+      a.holdAccumMs = 0;
+      a.lastInHoldMs = 0;
     }
 
     if (now >= a.deadlineMs) {
@@ -312,18 +421,30 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       x: Math.max(0.05, Math.min(0.95, bl.markOriginX + (realSchedule[Math.min(realIdx, realSchedule.length - 1)]?.side === 'RIGHT' ? -bl.shoulderW * 0.5 : bl.shoulderW * 0.5))),
       y: Math.max(0.10, Math.min(0.9, bl.floorY - bl.legLength * 0.05)),
     };
-    activeDecoy = { pos, deadlineMs: now + s.windowMs, resolved: false };
+    activeDecoy = { pos, deadlineMs: now + s.windowMs, lastSeenMs: now, shiftStartMs: 0, resolved: false };
   }
 
-  function _checkSupportShift(roles: LandmarkRoles): boolean {
+  function _checkSupportShift(roles: LandmarkRoles, now: number, d: ActiveDecoy): boolean {
     const bl = cal!;
     const tol = bl.shoulderW * GAME.SUPPORT_SHIFT_TOL_K;
-    const lShift = _dist2d(roles.leftAnkle, bl.leftAnkleRest);
-    const rShift = _dist2d(roles.rightAnkle, bl.rightAnkleRest);
-    return lShift > tol || rShift > tol;
+    // A wet-root fault is a sideways weight transfer onto the other foot, not
+    // the vertical ankle travel that the toe raise itself produces. Compare
+    // the horizontal axis only, and only on the foot that is NOT stepping —
+    // when no real step is active, fall back to whichever ankle has drifted
+    // more, since neither foot is "the stepping foot" in that case.
+    const activeSide = activeStep && !activeStep.resolved ? activeStep.side : null;
+    const supportSide: 'LEFT' | 'RIGHT' | null = activeSide === 'RIGHT' ? 'LEFT' : activeSide === 'LEFT' ? 'RIGHT' : null;
+
+    const leftShiftX = Math.abs(roles.leftAnkle.x - leftAnkleRestLive.x);
+    const rightShiftX = Math.abs(roles.rightAnkle.x - rightAnkleRestLive.x);
+    const shiftX = supportSide === 'LEFT' ? leftShiftX : supportSide === 'RIGHT' ? rightShiftX : Math.max(leftShiftX, rightShiftX);
+
+    if (shiftX <= tol) { d.shiftStartMs = 0; return false; }
+    if (d.shiftStartMs === 0) d.shiftStartMs = now;
+    return now - d.shiftStartMs >= GAME.SUPPORT_SHIFT_DWELL_MS;
   }
 
-  function _processDecoy(roles: LandmarkRoles, now: number, elapsed: number) {
+  function _processDecoy(roles: LandmarkRoles | null, now: number, elapsed: number) {
     while (decoyIdx < decoySchedule.length && decoySchedule[decoyIdx].timeMs <= elapsed) {
       if (activeDecoy && !activeDecoy.resolved) { wetRootMarksAvoided++; activeDecoy.resolved = true; }
       _activateDecoy(decoyIdx, now);
@@ -332,7 +453,15 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     const d = activeDecoy;
     if (!d || d.resolved) return;
 
-    if (_checkSupportShift(roles)) {
+    if (!roles) {
+      const dt = Math.max(0, now - d.lastSeenMs);
+      d.deadlineMs += dt;
+      d.lastSeenMs = now;
+      return;
+    }
+    d.lastSeenMs = now;
+
+    if (_checkSupportShift(roles, now, d)) {
       wetRootMarksSteppedOn++;
       sfxWetRootStepped();
       _breakStreak();
@@ -377,17 +506,23 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
     ctx.clearRect(0, 0, w, h);
 
-    if (lm) {
-      drawSkeleton(lm, ctx, w, h);
-      const roles = _getRoles(lm);
-      if (roles) {
-        _processReal(roles, now, elapsed);
-        _processDecoy(roles, now, elapsed);
-      }
+    if (lm) drawSkeleton(lm, ctx, w, h);
+    const roles = lm ? _getRoles(lm) : null;
+
+    if (roles) {
+      // Rebaseline only between steps, so a toe lift or decoy shift in
+      // progress can never drag its own resting reference.
+      if (!restLivePrimed) _primeRestBaseline();
+      if (!activeStep || activeStep.resolved) _updateRestBaseline(roles);
     }
 
+    // Scheduling and deadline expiry must run on every frame — a frame the
+    // camera could not read is not a step the player failed.
+    _processReal(roles, now, elapsed);
+    _processDecoy(roles, now, elapsed);
+
     if (activeStep && !activeStep.resolved) {
-      const holdFrac = activeStep.holding ? Math.min(1, (now - activeStep.holdStartMs) / GAME.HOLD_MS) : 0;
+      const holdFrac = Math.min(1, activeStep.holdAccumMs / GAME.HOLD_MS);
       drawFootprintMark(ctx, activeStep.markPos, w, h, cal.markRadius, activeStep.side, holdFrac);
     }
     if (activeDecoy && !activeDecoy.resolved) {

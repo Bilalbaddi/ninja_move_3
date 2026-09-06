@@ -48,6 +48,8 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
   let _ewmaShoulderW = 0;
   let _ewmaLegLength = 0;
   let _ewmaFloorY = 0;
+  let _ewmaLeftFootLen = 0;
+  let _ewmaRightFootLen = 0;
 
   const _ema = (v: number, p: number, a: number) => (p === 0 ? v : a * v + (1 - a) * p);
   const _dist = (a: { x: number; y: number }, b: { x: number; y: number }) =>
@@ -125,6 +127,8 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
         const shW = Math.hypot(rs.x - ls.x, rs.y - ls.y);
         const legLen = _dist(hipMid, ankleMid);
         const floorY = Math.max(lHeel.y, rHeel.y, lToe.y, rToe.y);
+        const lFootLen = _dist(lToe, lHeel);
+        const rFootLen = _dist(rToe, rHeel);
 
         _ewmaLeftHeelY = _ema(lHeel.y, _ewmaLeftHeelY, GAME.CALIB_EMA);
         _ewmaRightHeelY = _ema(rHeel.y, _ewmaRightHeelY, GAME.CALIB_EMA);
@@ -141,6 +145,8 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
         _ewmaShoulderW = _ema(shW, _ewmaShoulderW, GAME.CALIB_EMA);
         _ewmaLegLength = _ema(legLen, _ewmaLegLength, GAME.CALIB_EMA);
         _ewmaFloorY = _ema(floorY, _ewmaFloorY, GAME.CALIB_EMA);
+        _ewmaLeftFootLen = _ema(lFootLen, _ewmaLeftFootLen, GAME.CALIB_EMA);
+        _ewmaRightFootLen = _ema(rFootLen, _ewmaRightFootLen, GAME.CALIB_EMA);
       }
     } else {
       _prevAnkleMid = null;
@@ -191,6 +197,9 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
       legLength: Math.max(0.15, _ewmaLegLength),
       floorY: _ewmaFloorY,
       markRadius: Math.max(0.03, _ewmaShoulderW * GAME.MARK_RADIUS_K),
+      // On-screen foot length, used to scale the toe-lift / heel-stay gates so
+      // they mean the same thing regardless of how far back the player stands.
+      footLen: Math.max(0.02, (_ewmaLeftFootLen + _ewmaRightFootLen) / 2),
       timestamp: Date.now(),
     };
 
@@ -210,6 +219,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
       _ewmaLeftAnkle = { x: 0, y: 0 };
       _ewmaRightAnkle = { x: 0, y: 0 };
       _ewmaShoulderW = _ewmaLegLength = _ewmaFloorY = 0;
+      _ewmaLeftFootLen = _ewmaRightFootLen = 0;
 
       callbacks.onMessageUpdate('Step back so your full body is visible, down to your feet.');
       callbacks.onChecklistUpdate([
