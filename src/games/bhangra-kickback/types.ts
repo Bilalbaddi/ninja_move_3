@@ -21,56 +21,70 @@ export interface CheckItem {
   pass: boolean;
 }
 
-/** Personalised baseline captured once the standing calibration locks. */
+/** Personalised baseline captured once the standing, side-on calibration
+ *  locks (see calibration.ts header for why this is now side-on rather than
+ *  front-facing — a front view cannot see hip extension, only vertical knee
+ *  lift, which is a different exercise). */
 export interface CalibrationData {
   hipMid: Vec2;
   hipWidth: number;
-  /** Average hip-to-knee distance, standing straight — scales the kickback
-   *  target and tolerances. */
+  /** Average hip-to-knee distance, standing straight, aspect-corrected (see
+   *  calibration.ts _dist2d) — the unit the live extension measurement
+   *  normalises against. */
   thighLen: number;
-  leftKneeRest: Vec2;
-  rightKneeRest: Vec2;
-  /** How far upward (vertical, y-axis — image convention, so a smaller y is
-   *  "up") from the resting knee the glowing mark sits — thighLen * a fixed
-   *  fraction. Only hips and knees are tracked (see build prompt §1), so the
-   *  bent-leg "backward and up" kickback is read as vertical knee lift
-   *  relative to its standing rest position, the same single-axis
-   *  simplification the sibling Kalbelia Knee Open game applies on the
-   *  lateral axis for its outward knee-open (see activity.ts header). */
-  kickReachY: number;
-  /** How close to the resting knee's y-position the knee must return during
-   *  LOWER to count as coming back down with control. */
-  lowerToleranceY: number;
+  /** +1 or -1 — the raw-landmark x-direction that counts as "backward" (away
+   *  from the direction the player is facing). Fixed to the convention shown
+   *  by the calibration ghost overlay and instruction copy ("stand side-on,
+   *  facing the left edge of your screen") rather than measured live: at a
+   *  relaxed standing rest the hip-knee-ankle column is nearly vertical by
+   *  construction (the leg hangs under gravity regardless of which way the
+   *  player faces), so its x-offset sign is noise, not a facing signal. See
+   *  activity.ts's _extension for how this is applied. */
+  facingSign: 1 | -1;
+  /** Knee height below the hip at rest, per leg (knee.y - hip.y) — used only
+   *  to draw the glowing target marker at a natural knee height. Not part of
+   *  the gate: the gate is entirely hip-relative on the x-axis (see
+   *  activity.ts), so it is immune to the player drifting toward/away from
+   *  the camera over the round, unlike the old frozen-Y-coordinate gate. */
+  leftKneeRestOffsetY: number;
+  rightKneeRestOffsetY: number;
   markRadius: number;
   /** Hip midpoint at calibration — the "belly"/core reference point required
-   *  by the build prompt's tracked-landmark list. Only hips and knees are
-   *  raw MediaPipe landmarks here; belly is this derived midpoint, shown in
-   *  the calibration checklist and drawn during play as a core indicator
-   *  (see activity.ts header for why it is not used as a hard fault gate). */
+   *  by the build prompt's tracked-landmark list. Only hips, knees and
+   *  ankles are raw MediaPipe landmarks here; belly is this derived
+   *  midpoint, shown in the calibration checklist and drawn during play as a
+   *  core indicator (see activity.ts header for why it is not used as a hard
+   *  fault gate). */
   bellyNeutral: Vec2;
   timestamp: number;
 }
 
-/** Landmark role bundle used every frame — hips and knees only, per the
- *  build prompt's "standing with support, hips, knees and belly tracked"
- *  (belly is derived from the hip pair, not a separate raw landmark). */
+/** Landmark role bundle used by calibration — hips, knees and ankles, per
+ *  the build prompt's tracked-landmark list plus the ankle pair Option A's
+ *  side-on hip-extension read requires (see activity.ts header). Belly is
+ *  derived from the hip pair, not a separate raw landmark. Gameplay uses its
+ *  own trimmed RuntimeRoles (see activity.ts) that drops ankles, since a
+ *  real kickback's ankle can pass out of frame/behind the standing leg mid
+ *  motion and ankles aren't part of the live gate. */
 export interface LandmarkRoles {
   leftHip: NormalizedLandmark;
   rightHip: NormalizedLandmark;
   leftKnee: NormalizedLandmark;
   rightKnee: NormalizedLandmark;
+  leftAnkle: NormalizedLandmark;
+  rightAnkle: NormalizedLandmark;
 }
 
 /** Full raw data returned after the 30-second round — feeds scoring.ts directly. */
 export interface RawGameData {
-  cleanKicksCompleted: number;          // out of 20
+  cleanKicksCompleted: number;          // out of BASE_KICK_COUNT (activity.ts)
   kicksIncomplete: number;
   dholBeatsCollected: number;           // 0..4
-  baisakhiBeatKicksCompleted: number;   // 0..8
+  baisakhiBeatKicksCompleted: number;   // out of BAISAKHI_KICK_COUNT (activity.ts)
   longestCleanStreak: number;
   consecutiveMissedBeatWindows: number; // longest run this session
-  baseScore: number;                    // cleanKicksCompleted * 6, clamped [0,120]
-  bonusScore: number;                   // dholBeatsCollected*5 + baisakhiBeatKicksCompleted*8
+  baseScore: number;                    // cleanKicksCompleted * PTS_BASE, clamped [0,120]
+  bonusScore: number;                   // dholBeatsCollected*PTS_BEAT + baisakhiBeatKicksCompleted*PTS_BAISAKHI
 }
 
 /** HUD state surfaced to the React overlay during the round. */

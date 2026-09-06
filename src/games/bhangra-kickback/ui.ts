@@ -14,11 +14,14 @@ const CORAL = '#FF6F59';
 const GREEN = '#22C55E';
 const PURPLE = '#a855f7';
 
-// Standing skeleton — hips and knees only (see build prompt §0/§1).
+// Standing skeleton — hips, knees and ankles (see build prompt §0/§1 and
+// calibration.ts header for why ankles were added for the side-on fix).
 const CONNECTIONS: [number, number][] = [
   [23, 24],
   [23, 25],
   [24, 26],
+  [25, 27],
+  [26, 28],
 ];
 
 export function drawSkeleton(
@@ -42,7 +45,7 @@ export function drawSkeleton(
   }
 
   const kneeHighlight = new Set([25, 26]);
-  const allJoints = [23, 24, 25, 26];
+  const allJoints = [23, 24, 25, 26, 27, 28];
   for (const idx of allJoints) {
     const lm = landmarks[idx];
     if (!lm || (lm.visibility ?? 0) < 0.2) continue;
@@ -321,16 +324,27 @@ export function drawCountdown(
   ctx.restore();
 }
 
-// Ghost figure — standing tall, one bent knee kicked back and up.
+// Ghost figure — side-on profile, standing tall, bent knee kicked BACKWARD
+// (hip extension) rather than lifted vertically (see calibration.ts header —
+// this is the FIX_BHANGRA_KICKBACK.md §2 Option A side-on redesign).
+//
+// Drawn in raw (unmirrored) canvas coordinates, exactly like the live
+// skeleton — the CSS scaleX(-1) mirror on the canvas element flips both
+// identically for display, so a fixed drawing convention here stays
+// consistent with what a real player's mirrored landmarks look like. Front
+// (head/chest) is drawn toward +x; the kicking leg extends toward -x
+// (backward), matching CalibrationData.facingSign's fixed +1 convention —
+// this is why the instruction copy says "facing the left edge of your
+// screen" (that raw +x front direction is what a selfie-mirrored display
+// shows on the viewer's left; see types.ts CalibrationData note).
 export function drawStandingKickbackGhost(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
 ): void {
-  const cx = w / 2;
-  const shoulderY = h * 0.30;
-  const hipY = h * 0.56;
-  const sw = w * 0.10;
+  const hipX = w * 0.46, hipY = h * 0.56;
+  const shoulderX = w * 0.47, shoulderY = h * 0.30;
+  const headR = 16;
 
   ctx.save();
   ctx.globalAlpha = 0.16;
@@ -338,24 +352,25 @@ export function drawStandingKickbackGhost(
   ctx.lineWidth = 2;
   ctx.setLineDash([8, 6]);
 
-  ctx.beginPath(); ctx.arc(cx, shoulderY - h * 0.09, 16, 0, Math.PI * 2); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx, shoulderY - h * 0.09 + 16); ctx.lineTo(cx, hipY); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx - sw, shoulderY); ctx.lineTo(cx + sw, shoulderY); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx - sw * 0.7, hipY); ctx.lineTo(cx + sw * 0.7, hipY); ctx.stroke();
+  // Head + spine, tipped very slightly toward the front (+x) foot.
+  ctx.beginPath(); ctx.arc(shoulderX + w * 0.01, shoulderY - h * 0.09, headR, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(shoulderX, shoulderY - h * 0.09 + headR); ctx.lineTo(hipX, hipY); ctx.stroke();
 
-  // Standing leg, straight down.
-  ctx.beginPath(); ctx.moveTo(cx - sw * 0.4, hipY); ctx.lineTo(cx - sw * 0.4, h * 0.93); ctx.stroke();
+  // Standing (front) leg, straight down toward +x.
+  const standFootX = hipX + w * 0.05;
+  ctx.beginPath(); ctx.moveTo(hipX, hipY); ctx.lineTo(standFootX, h * 0.93); ctx.stroke();
 
-  // Bent knee, kicked back and lifted (drawn as raised, foreshortened thigh).
-  const kneeX = cx + sw * 0.5, kneeY = hipY + h * 0.10;
-  const footX = cx + sw * 0.3, footY = hipY - h * 0.02;
-  ctx.beginPath(); ctx.moveTo(cx + sw * 0.4, hipY); ctx.lineTo(kneeX, kneeY); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(kneeX, kneeY); ctx.lineTo(footX, footY); ctx.stroke();
+  // Kicking (back) leg — hip extension: thigh drives backward (-x) from the
+  // hip, shin trailing further back and slightly up, NOT a vertical raise.
+  const kneeX = hipX - w * 0.12, kneeY = hipY + h * 0.06;
+  const heelX = hipX - w * 0.20, heelY = hipY + h * 0.01;
+  ctx.beginPath(); ctx.moveTo(hipX, hipY); ctx.lineTo(kneeX, kneeY); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(kneeX, kneeY); ctx.lineTo(heelX, heelY); ctx.stroke();
   ctx.beginPath(); ctx.arc(kneeX, kneeY, 4, 0, Math.PI * 2); ctx.stroke();
 
-  // Faint drum-beat rings behind the lifted heel.
+  // Faint drum-beat rings behind the kicked-back heel.
   ctx.beginPath();
-  ctx.arc(footX, footY - 12, 10, 0, Math.PI * 2);
+  ctx.arc(heelX - 8, heelY, 10, 0, Math.PI * 2);
   ctx.stroke();
 
   ctx.setLineDash([]);

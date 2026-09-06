@@ -2,27 +2,42 @@
 // detection, alternating-leg tracking, streak tracking, and the
 // unconditional Baisakhi Beat.
 //
-// 30-second round. A hard counter of 20 base kickback opportunities is
-// scheduled across [0, ~18.5s) — the build spec's 2.1s/1.7s/1.3s three-phase
-// cadence numbers are pacing flavour only, not a formula this scheduler
-// derives its count from (the spec's own note: "roughly 20 kicks" already
-// matches the required count) — a hard counter is used instead, for the same
-// consistency reason as every sibling game in this program (see
-// pung-cholom-drummers/kalari-cat-and-cow/pearl-divers-tuticorin/
-// kumbhars-kick-wheel/kalbelia-knee-open's activity.ts header comments, and
-// this series' gaur-dance-bastar, which resolves the identical ambiguity the
-// same way).
+// FIX (see FIX_BHANGRA_KICKBACK.md — this header documents the post-fix
+// design; it replaces the original front-facing, vertical-knee-lift build):
 //
-// Each kickback is a two-part gate: KICK — the target leg (alternating
-// side-to-side) drives backward and up, read as vertical knee lift relative
-// to its standing rest position (see types.ts's CalibrationData note on why
-// a single vertical axis stands in for the true backward swing — only hips
-// and knees are tracked, so there is no ankle/heel landmark to measure the
-// literal backward travel, the same single-axis simplification the sibling
-// Kalbelia Knee Open game applies on its lateral axis) — to meet the glowing
-// mark, then LOWER — the knee returns close to its resting height with
-// control. Only completing both parts within the scheduled window scores a
-// clean kickback.
+// §2 Option A — wrong axis. A bent-leg kickback is hip EXTENSION: the knee
+// drives backward, which a front-facing camera cannot see at all (it's pure
+// z-axis motion). The original gate demanded vertical knee lift instead — a
+// front knee raise, a different exercise — so a player following the spoken
+// instruction scored zero, every session. The game is now side-on (see
+// calibration.ts), and the gate reads the real signal: the live, hip-
+// relative horizontal (x) displacement of the knee behind the hip,
+// normalised by thigh length and corrected for the frame's aspect ratio
+// (see _extension). Because both the hip and the thigh-length scale are
+// read fresh every frame — not frozen at calibration — this is also immune
+// to the player drifting toward/away from the camera mid-round (§4's
+// absolute-coordinate defect).
+//
+// §3 — a rep used to be force-faulted the instant the next scheduled kick
+// came due, so the real budget for KICK + LOWER was the inter-kick gap, not
+// windowMs + LOWER_WINDOW_MS. _buildBaseSchedule now derives a uniform
+// cadence whose spacing is never less than the true rep cost (kick window +
+// lower window), and BASE_KICK_COUNT/BAISAKHI_KICK_COUNT were reduced to the
+// largest counts that fit that true cost within the round. A rep still
+// lowering when the next marker falls due is resolved on its merits, not
+// faulted (mirrors kabaddi-raiders-haryana/activity.ts's identical fix).
+//
+// §5 — leg alternation is derived from the schedule index (_legForIndex),
+// not a mutable counter shared across the base round and the Baisakhi Beat,
+// so a dropped-frame double-activation can no longer desync which leg the
+// marker is on from which leg the schedule intends.
+//
+// 30-second round. A hard counter of BASE_KICK_COUNT base kickback
+// opportunities is scheduled across [0, ~18.5s). Each kickback is a
+// two-part gate: KICK — the target leg (alternating side-to-side) drives
+// backward, read as hip extension — to meet the glowing mark, then LOWER —
+// the knee returns close under the hip with control. Only completing both
+// parts within the scheduled window scores a clean kickback.
 //
 // Belly/core tracking: the build spec lists "belly" among the tracked
 // landmarks and calls out "core stability sustained at rising tempo" as the
@@ -32,9 +47,8 @@
 // through calibration and drawn during play as a core indicator, but is NOT
 // used as a hard fault gate.
 //
-// At exactly 0:20 the Baisakhi Beat fires UNCONDITIONALLY — 8 rapid
-// kickbacks over 8 seconds, one every ~1 second, each worth more than a
-// normal kickback.
+// At exactly 0:20 the Baisakhi Beat fires UNCONDITIONALLY — BAISAKHI_KICK_COUNT
+// rapid kickbacks over 8 seconds, each worth more than a normal kickback.
 
 import {
   drawSkeleton, drawKickMark, drawKickIndicator, drawDholBeatTallyHUD,
@@ -46,18 +60,25 @@ import {
 } from './audio';
 import type {
   NormalizedLandmark, CalibrationData, RawGameData, HUDState, FrameCallback,
-  LandmarkRoles, Vec2,
+  Vec2,
 } from './types';
 
 const GAME = {
   DURATION_MS: 30000,
   BAISAKHI_BEAT_START_MS: 20000,
   BAISAKHI_BEAT_END_MS: 28000,
-  BASE_KICK_COUNT: 20,
+  // Reduced from 20 (see _buildBaseSchedule) — a rep is KICK + LOWER, and
+  // only 10 reps of that true cost fit before the Baisakhi Beat.
+  BASE_KICK_COUNT: 10,
   STREAK_WINDOW: 5,
   MAX_BEATS: 4,
-  BAISAKHI_KICK_COUNT: 8,
-  PTS_BASE: 6,
+  // Reduced from 8 — span / count must be >= BAISAKHI_KICK_WINDOW_FIRST +
+  // BAISAKHI_LOWER_WINDOW_MS (1500ms); 8000ms / 5 = 1600ms clears that,
+  // 8000ms / 6 (1333ms) does not.
+  BAISAKHI_KICK_COUNT: 5,
+  // 120 / BASE_KICK_COUNT(10) — keeps the Ten Worlds base ceiling at exactly
+  // 120 on a perfect run.
+  PTS_BASE: 12,
   PTS_BEAT: 5,
   PTS_BAISAKHI: 8,
   VIS_MIN: 0.4,
@@ -68,6 +89,15 @@ const GAME = {
   BAISAKHI_LOWER_WINDOW_MS: 500,
   BAISAKHI_FLASH_MS: 900,
   EMA_LIMB: 0.5,
+  // Carried over unchanged from calibration.ts's old KICK_REACH_K — how far
+  // (as a fraction of thighLen) the knee must travel horizontally behind the
+  // hip to count as a full kickback. Units changed from "fraction of frame
+  // height" (vertical version) to "fraction of thigh length" (horizontal,
+  // hip-relative version) — see _extension.
+  EXTENSION_TARGET_K: 0.35,
+  // Carried over unchanged from calibration.ts's old LOWER_TOL_K — same unit
+  // change as EXTENSION_TARGET_K above.
+  EXTENSION_LOWER_TOL_K: 0.12,
 };
 
 interface ScheduledKick { timeMs: number; windowMs: number; }
@@ -86,20 +116,20 @@ function _buildBaseSchedule(): ScheduledKick[] {
   const n = GAME.BASE_KICK_COUNT;
   const start = 500;
   const end = GAME.BAISAKHI_BEAT_START_MS - 1500;
-  const span = end - start;
 
-  const times: number[] = [];
-  for (let i = 0; i < n; i++) {
-    const frac = n > 1 ? i / (n - 1) : 0;
-    times.push(Math.round(start + span * Math.pow(frac, 0.85)));
-  }
+  // A rep costs (kick window) + (lower window). The scheduler must never
+  // place the next rep closer than that, or the rep in progress is
+  // cancelled before it can finish — this was the zero-score defect.
+  const kickWindow = Math.min(
+    GAME.KICK_WINDOW_FIRST,
+    Math.max(900, Math.floor((end - start) / Math.max(1, n - 1)) - GAME.LOWER_WINDOW_MS),
+  );
+  const repCost = kickWindow + GAME.LOWER_WINDOW_MS;
+  const spacing = Math.max(repCost, Math.floor((end - start) / Math.max(1, n - 1)));
 
   const out: ScheduledKick[] = [];
   for (let i = 0; i < n; i++) {
-    const nextT = i + 1 < n ? times[i + 1] : times[i] + GAME.KICK_WINDOW_FIRST + 300;
-    const gap = nextT - times[i];
-    const windowMs = Math.max(900, Math.min(GAME.KICK_WINDOW_FIRST, Math.round(gap * 0.85)));
-    out.push({ timeMs: times[i], windowMs });
+    out.push({ timeMs: start + i * spacing, windowMs: kickWindow });
   }
   return out;
 }
@@ -119,11 +149,30 @@ function _buildBaisakhiSchedule(): ScheduledKick[] {
   return out;
 }
 
-function _getRoles(lm: NormalizedLandmark[]): LandmarkRoles | null {
+// Runtime kick detection only ever reads hips and knees — ankles are not
+// part of this gate. A real kickback's ankle can swing out of frame or
+// behind the standing leg mid-motion, so requiring it here would blind the
+// detector during the very movement it is grading (same reasoning as
+// kabaddi-raiders-haryana/activity.ts's RuntimeRoles, which drops ankles for
+// the identical reason on its own side-on gate).
+interface RuntimeRoles {
+  leftHip: NormalizedLandmark;
+  rightHip: NormalizedLandmark;
+  leftKnee: NormalizedLandmark;
+  rightKnee: NormalizedLandmark;
+}
+
+function _getRoles(lm: NormalizedLandmark[]): RuntimeRoles | null {
   const vis = (l: NormalizedLandmark | undefined) => (l?.visibility ?? 0) >= GAME.VIS_MIN;
   const lh = lm[23], rh = lm[24], lk = lm[25], rk = lm[26];
   if (![lh, rh, lk, rk].every(vis)) return null;
   return { leftHip: lh, rightHip: rh, leftKnee: lk, rightKnee: rk };
+}
+
+// Derives which leg a rep targets from its position in the schedule, not a
+// mutable shared counter — see §5 in the file header.
+function _legForIndex(i: number): 'LEFT' | 'RIGHT' {
+  return i % 2 === 0 ? 'RIGHT' : 'LEFT';
 }
 
 export interface ActivityCallbacks {
@@ -162,8 +211,6 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   let baisakhiChecked = false;
   let baisakhiFlashStartMs = 0;
 
-  let globalRepIndex = 0;
-
   let cleanKicksCompleted = 0;
   let kicksIncomplete = 0;
   let dholBeatsCollected = 0;
@@ -188,8 +235,6 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     baseIdx = 0; activeBase = null;
     baisakhiIdx = 0; activeBaisakhi = null;
     mode = 'base'; baisakhiChecked = false; baisakhiFlashStartMs = 0;
-
-    globalRepIndex = 0;
 
     cleanKicksCompleted = 0; kicksIncomplete = 0;
     dholBeatsCollected = 0; baisakhiBeatKicksCompleted = 0;
@@ -222,30 +267,45 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     }
   }
 
-  function _nextLeg(): 'LEFT' | 'RIGHT' {
-    const leg = globalRepIndex % 2 === 0 ? 'RIGHT' : 'LEFT';
-    globalRepIndex++;
-    return leg;
-  }
-
-  function _legLandmarks(roles: LandmarkRoles, leg: 'LEFT' | 'RIGHT') {
+  function _legLandmarks(roles: RuntimeRoles, leg: 'LEFT' | 'RIGHT') {
     return leg === 'RIGHT'
       ? { hip: roles.rightHip, knee: roles.rightKnee }
       : { hip: roles.leftHip, knee: roles.leftKnee };
   }
 
-  function _restKnee(leg: 'LEFT' | 'RIGHT'): Vec2 {
-    return leg === 'RIGHT' ? cal!.rightKneeRest : cal!.leftKneeRest;
+  function _kneeRestOffsetY(leg: 'LEFT' | 'RIGHT'): number {
+    return leg === 'RIGHT' ? cal!.rightKneeRestOffsetY : cal!.leftKneeRestOffsetY;
   }
 
-  function _markPos(leg: 'LEFT' | 'RIGHT'): Vec2 {
-    const rest = _restKnee(leg);
-    return { x: rest.x, y: rest.y - cal!.kickReachY };
+  // Hip-relative horizontal extension, in thigh-lengths: positive means the
+  // knee sits behind the hip (a real kickback), by _extension's sign
+  // convention (see CalibrationData.facingSign). `hip`/`knee` are this
+  // frame's live positions, never a value frozen at calibration — that is
+  // what makes this immune to the player drifting nearer/further from the
+  // camera or shifting weight over the round (§4's fix).
+  //
+  // `aspect` (frameWidth / frameHeight) rescales the x delta into the same
+  // y-normalised units as thighLen, which — like calibration.ts's _dist2d —
+  // is dominated by the leg's vertical extent. Without this correction, an
+  // x-based displacement and a mostly-y-based length scale would be mixed
+  // across two different normalisation units.
+  function _extension(hip: Vec2, knee: Vec2, aspect: number): number {
+    return ((hip.x - knee.x) * aspect * cal!.facingSign) / cal!.thighLen;
+  }
+
+  // Live hip-relative target position for the glowing mark, in raw
+  // (unmirrored) canvas-fraction coordinates — inverts _extension to find
+  // the knee x that would read exactly EXTENSION_TARGET_K. Drawn from the
+  // CURRENT hip, not the calibrated rest, so what the player sees always
+  // matches what is being tested (§4's fix).
+  function _markPos(hip: Vec2, leg: 'LEFT' | 'RIGHT', aspect: number): Vec2 {
+    const dx = (GAME.EXTENSION_TARGET_K * cal!.thighLen) / aspect;
+    return { x: hip.x - cal!.facingSign * dx, y: hip.y + _kneeRestOffsetY(leg) };
   }
 
   function _activateBase(idx: number, now: number) {
     const s = baseSchedule[idx];
-    const leg = _nextLeg();
+    const leg = _legForIndex(idx);
     activeBase = { idx, leg, startMs: now, deadlineMs: now + s.windowMs, phase: 'KICK', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false };
     sfxMarkAppear();
   }
@@ -266,10 +326,15 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     a.resolved = true;
   }
 
-  function _processBase(roles: LandmarkRoles | null, now: number, elapsed: number) {
+  function _processBase(roles: RuntimeRoles | null, aspect: number, now: number, elapsed: number) {
     if (!cal) return;
     while (baseIdx < baseSchedule.length && baseSchedule[baseIdx].timeMs <= elapsed) {
-      if (activeBase && !activeBase.resolved) _resolveBaseFault(activeBase, now);
+      if (activeBase && !activeBase.resolved) {
+        // A rep that reached KICK and was still lowering when the next
+        // marker fell is a completed kick, not a missed rep (§3's fix).
+        if (activeBase.phase === 'LOWER') _resolveBaseClean(activeBase, now);
+        else _resolveBaseFault(activeBase, now);
+      }
       _activateBase(baseIdx, now);
       baseIdx++;
     }
@@ -281,12 +346,11 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       return;
     }
 
-    const { knee } = _legLandmarks(roles, a.leg);
-    const restKnee = _restKnee(a.leg);
-    const mark = _markPos(a.leg);
+    const { hip, knee } = _legLandmarks(roles, a.leg);
+    const extension = _extension(hip, knee, aspect);
 
     if (a.phase === 'KICK') {
-      const reached = knee.y <= mark.y;
+      const reached = extension >= GAME.EXTENSION_TARGET_K;
       if (reached) {
         a.phase = 'LOWER';
         a.phaseStartMs = now;
@@ -295,7 +359,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       }
       if (now >= a.deadlineMs) { _resolveBaseFault(a, now); return; }
     } else {
-      const lowered = Math.abs(knee.y - restKnee.y) <= cal.lowerToleranceY;
+      const lowered = Math.abs(extension) <= GAME.EXTENSION_LOWER_TOL_K;
       if (lowered) { _resolveBaseClean(a, now); return; }
       if (now >= a.lowerDeadlineMs) { _resolveBaseFault(a, now); return; }
     }
@@ -303,25 +367,37 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
   function _activateBaisakhi(idx: number, now: number) {
     const s = baisakhiSchedule[idx];
-    const leg = _nextLeg();
+    const leg = _legForIndex(GAME.BASE_KICK_COUNT + idx);
     activeBaisakhi = { idx, leg, startMs: now, deadlineMs: now + s.windowMs, phase: 'KICK', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false };
     sfxMarkAppear();
   }
 
-  function _processBaisakhi(roles: LandmarkRoles | null, now: number, elapsed: number) {
+  function _processBaisakhi(roles: RuntimeRoles | null, aspect: number, now: number, elapsed: number) {
     if (!cal || mode !== 'baisakhi') return;
     while (baisakhiIdx < baisakhiSchedule.length && baisakhiSchedule[baisakhiIdx].timeMs <= elapsed) {
-      if (activeBaisakhi && !activeBaisakhi.resolved) activeBaisakhi.resolved = true;
+      if (activeBaisakhi && !activeBaisakhi.resolved) {
+        // Mirror the base layer's pre-emption fix: a rep already lowering
+        // when the next marker fell completed its kick and should be graded
+        // on its merits, not silently discarded.
+        if (activeBaisakhi.phase === 'LOWER' && roles) {
+          const { hip, knee } = _legLandmarks(roles, activeBaisakhi.leg);
+          if (Math.abs(_extension(hip, knee, aspect)) <= GAME.EXTENSION_LOWER_TOL_K) {
+            baisakhiBeatKicksCompleted++;
+            sfxKickScored();
+            lastResolveMs = now;
+          }
+        }
+        activeBaisakhi.resolved = true;
+      }
       _activateBaisakhi(baisakhiIdx, now);
       baisakhiIdx++;
     }
     const a = activeBaisakhi;
     if (a && !a.resolved && roles) {
-      const { knee } = _legLandmarks(roles, a.leg);
-      const restKnee = _restKnee(a.leg);
-      const mark = _markPos(a.leg);
+      const { hip, knee } = _legLandmarks(roles, a.leg);
+      const extension = _extension(hip, knee, aspect);
       if (a.phase === 'KICK') {
-        const reached = knee.y <= mark.y;
+        const reached = extension >= GAME.EXTENSION_TARGET_K;
         if (reached) {
           a.phase = 'LOWER';
           a.phaseStartMs = now;
@@ -330,7 +406,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
           a.resolved = true;
         }
       } else {
-        const lowered = Math.abs(knee.y - restKnee.y) <= cal.lowerToleranceY;
+        const lowered = Math.abs(extension) <= GAME.EXTENSION_LOWER_TOL_K;
         if (lowered) {
           baisakhiBeatKicksCompleted++;
           sfxKickScored();
@@ -373,6 +449,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
     const now = performance.now();
     const elapsed = now - startTime;
+    const aspect = w / h;
 
     if (elapsed >= GAME.DURATION_MS) { _endGame(); return; }
 
@@ -381,7 +458,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
     ctx.clearRect(0, 0, w, h);
 
-    let roles: LandmarkRoles | null = null;
+    let roles: RuntimeRoles | null = null;
     if (lm) {
       drawSkeleton(lm, ctx, w, h);
       const rawRoles = _getRoles(lm);
@@ -415,6 +492,23 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     // Baisakhi Beat trigger — unconditional, evaluated exactly once at 0:20.
     if (!baisakhiChecked && elapsed >= GAME.BAISAKHI_BEAT_START_MS) {
       baisakhiChecked = true;
+      // The base schedule's own end-of-round buffer (BAISAKHI_BEAT_START_MS -
+      // 1500) can still have the very last base kick lowering when this
+      // unconditional trigger fires. Same rule as the inter-kick pre-emption
+      // in _processBase: a rep already in LOWER completed its kick and is
+      // resolved on its merits, not dropped.
+      if (activeBase && !activeBase.resolved) {
+        if (activeBase.phase === 'LOWER' && roles) {
+          const { hip, knee } = _legLandmarks(roles, activeBase.leg);
+          if (Math.abs(_extension(hip, knee, aspect)) <= GAME.EXTENSION_LOWER_TOL_K) {
+            _resolveBaseClean(activeBase, now);
+          } else {
+            _resolveBaseFault(activeBase, now);
+          }
+        } else {
+          _resolveBaseFault(activeBase, now);
+        }
+      }
       mode = 'baisakhi';
       baisakhiFlashStartMs = now;
       sfxBaisakhiBeatStart();
@@ -424,26 +518,23 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     const activeKick = mode === 'baisakhi' ? activeBaisakhi : mode === 'base' ? activeBase : null;
 
     if (mode === 'base') {
-      _processBase(roles, now, elapsed);
+      _processBase(roles, aspect, now, elapsed);
     } else if (mode === 'baisakhi') {
-      _processBaisakhi(roles, now, elapsed);
+      _processBaisakhi(roles, aspect, now, elapsed);
     }
 
-    if (activeKick && !activeKick.resolved && cal) {
+    if (activeKick && !activeKick.resolved && cal && roles) {
       const deadline = activeKick.phase === 'KICK' ? activeKick.deadlineMs : activeKick.lowerDeadlineMs;
       const windowFrac = Math.max(0, 1 - (now - activeKick.phaseStartMs) / Math.max(1, deadline - activeKick.phaseStartMs));
       const flashAlpha = now - lastResolveMs < 250 ? Math.max(0, 1 - (now - lastResolveMs) / 250) : 0;
-      const mark = _markPos(activeKick.leg);
+      const { hip, knee } = _legLandmarks(roles, activeKick.leg);
+      const mark = _markPos(hip, activeKick.leg, aspect);
       drawKickMark(ctx, w, h, mark.x, mark.y, cal.markRadius, activeKick.phase, windowFrac, flashAlpha);
 
-      if (roles) {
-        const { hip, knee } = _legLandmarks(roles, activeKick.leg);
-        const restKnee = _restKnee(activeKick.leg);
-        const travelled = restKnee.y - knee.y;
-        const kickFrac = Math.max(0, Math.min(1, travelled / cal.kickReachY));
-        const reached = knee.y <= mark.y;
-        drawKickIndicator(ctx, w, h, hip.x, hip.y, kickFrac, reached);
-      }
+      const extension = _extension(hip, knee, aspect);
+      const kickFrac = Math.max(0, Math.min(1, extension / GAME.EXTENSION_TARGET_K));
+      const reached = extension >= GAME.EXTENSION_TARGET_K;
+      drawKickIndicator(ctx, w, h, hip.x, hip.y, kickFrac, reached);
     }
 
     const baisakhiFade = baisakhiFlashStartMs > 0 ? Math.max(0, 1 - (now - baisakhiFlashStartMs) / GAME.BAISAKHI_FLASH_MS) : 0;
@@ -476,7 +567,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
         streakText: '0', beatsText: `0/${GAME.MAX_BEATS}`, baisakhiBeatActive: false,
       });
 
-      speak('The dhol is calling. Kick your bent leg back and up to the mark, then lower it with control.', 'high');
+      speak('The dhol is calling. Kick your bent leg back to the mark, side-on, then lower it with control.', 'high');
       callbacks.startDetectionLoop(_onFrame);
     },
 

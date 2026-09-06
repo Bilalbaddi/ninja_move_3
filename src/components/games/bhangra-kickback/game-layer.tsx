@@ -44,7 +44,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     showTimeout: false,
   });
   const [hud, setHud] = useState<HUDState>({
-    timerText: '30s', kicksText: '0/20', streakText: '0', beatsText: '0/4', baisakhiBeatActive: false,
+    timerText: '30s', kicksText: '0/10', streakText: '0', beatsText: '0/4', baisakhiBeatActive: false,
   });
   const [poseLost, setPoseLost] = useState(false);
 
@@ -126,8 +126,10 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       cancelAllSpeech();
       // rawScore: simple percentage of the pre-conditioned ceiling for the store.
       // Real Ten Worlds pipeline is computed in ReportView via computeBhangraKickbackScore.
+      // Ceiling is 120 (base) + 60 (BONUS_CEILING, scoring.ts) = 180 — kept in
+      // sync with BAISAKHI_KICK_COUNT's reduction from 8 to 5 (see activity.ts).
       const totalPoints = rawData.baseScore + rawData.bonusScore;
-      const rawScore = Math.round(Math.min(100, Math.max(0, (totalPoints / 204) * 100)));
+      const rawScore = Math.round(Math.min(100, Math.max(0, (totalPoints / 180) * 100)));
       setPhase('done');
       onCompleteRef.current({
         rawScore,
@@ -205,7 +207,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         if (!alive) return;
         setPhase('calib');
         setCalibUI({
-          message: 'Stand facing the camera, with support like a wall or chair nearby — hips, knees and belly in frame',
+          message: 'Turn side-on to the camera, facing the left edge of your screen, with support like a wall or chair nearby — hips, knees and ankles in frame',
           checklist: [],
           progress: 0,
           timerText: '',

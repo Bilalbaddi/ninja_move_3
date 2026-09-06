@@ -36,11 +36,11 @@ const PHASES_SENTENCES = {
 
 function baisakhiBeatStat(rawData: RawGameData): V6PerfStat {
   if (rawData.baisakhiBeatKicksCompleted === 0) {
-    return { label: 'Baisakhi Beat kicks', value: '0/8 danced', color: V6.textSec };
+    return { label: 'Baisakhi Beat kicks', value: '0/5 danced', color: V6.textSec };
   }
-  return rawData.baisakhiBeatKicksCompleted === 8
-    ? { label: 'Baisakhi Beat kicks', value: 'All 8 danced', color: V6.green }
-    : { label: 'Baisakhi Beat kicks', value: `${rawData.baisakhiBeatKicksCompleted}/8 danced`, color: V6.amber };
+  return rawData.baisakhiBeatKicksCompleted === 5
+    ? { label: 'Baisakhi Beat kicks', value: 'All 5 danced', color: V6.green }
+    : { label: 'Baisakhi Beat kicks', value: `${rawData.baisakhiBeatKicksCompleted}/5 danced`, color: V6.amber };
 }
 
 export function buildReportProps(
@@ -57,8 +57,8 @@ export function buildReportProps(
   const delta = deltaPill(musculage, age);
   const trajectory = buildTrajectory(dummyTrend(age), 'mobility');
 
-  const baseRate = (rawData.cleanKicksCompleted / 20) * 100;
-  const baisakhiRate = (rawData.baisakhiBeatKicksCompleted / 8) * 100;
+  const baseRate = (rawData.cleanKicksCompleted / 10) * 100;
+  const baisakhiRate = (rawData.baisakhiBeatKicksCompleted / 5) * 100;
   const read = phasesRead(baseRate, baisakhiRate, PHASES_SENTENCES);
 
   const curve: CurvePoint[] = [
@@ -67,7 +67,7 @@ export function buildReportProps(
   ];
 
   const stats: V6PerfStat[] = [
-    { label: 'Clean kickbacks', value: `${rawData.cleanKicksCompleted}/20`, color: V6.green },
+    { label: 'Clean kickbacks', value: `${rawData.cleanKicksCompleted}/10`, color: V6.green },
     { label: 'Dhol beats', value: `${rawData.dholBeatsCollected}/4`, color: V6.amber },
     baisakhiBeatStat(rawData),
   ];
