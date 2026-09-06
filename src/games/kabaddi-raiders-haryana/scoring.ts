@@ -7,11 +7,12 @@
 import { computeTenWorldsScore, computeMuscleMood, type TenWorldsScoreResult, type MuscleMood } from '@/lib/scoring/ten-worlds-spine';
 import type { RawGameData } from './types';
 
-/** This game's own bonus ceiling — 4 raid points x 5 + 8 Final Raid tucks x 8
- *  = 20 + 64 = 84, per the build prompt §5 scoring table. Both halves of this
- *  ceiling reconcile exactly against the 20-tuck base layer (20/5 = 4 raid
- *  points, no cap needed) — see build prompt §4.3. */
-export const BONUS_CEILING = 84;
+/** This game's own bonus ceiling — 4 raid points x 5 + 5 Final Raid tucks x 8
+ *  = 20 + 40 = 60. FINAL_RAID_TUCK_COUNT was reduced from 8 to 5 (see
+ *  activity.ts _buildFinalRaidSchedule) because a rep needs
+ *  FINAL_RAID_RISE_WINDOW_FIRST + FINAL_RAID_LOWER_WINDOW_MS (1500ms) and the
+ *  8-second Final Raid only clears that at 5 reps or fewer. */
+export const BONUS_CEILING = 60;
 
 export interface KabaddiRaidersScoreResult extends TenWorldsScoreResult {
   muscleMood: MuscleMood;

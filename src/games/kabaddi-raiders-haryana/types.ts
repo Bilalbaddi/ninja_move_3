@@ -58,13 +58,13 @@ export interface LandmarkRoles {
 
 /** Full raw data returned after the 30-second round — feeds scoring.ts directly. */
 export interface RawGameData {
-  cleanTucksCompleted: number;                // out of 20
+  cleanTucksCompleted: number;                // out of 8
   tucksIncompleteOrMomentumAssisted: number;
   raidPointsCollected: number;                 // 0..4
-  finalRaidTucksCompleted: number;             // 0..8
+  finalRaidTucksCompleted: number;             // 0..5
   longestCleanStreak: number;
   consecutiveMissedRaidPointWindows: number;   // longest run this session
-  baseScore: number;                           // cleanTucksCompleted * 6, clamped [0,120]
+  baseScore: number;                           // cleanTucksCompleted * 15, clamped [0,120]
   bonusScore: number;                          // raidPointsCollected*5 + finalRaidTucksCompleted*8
 }
 

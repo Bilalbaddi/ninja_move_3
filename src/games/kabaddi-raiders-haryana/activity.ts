@@ -29,28 +29,48 @@ import {
 } from './audio';
 import type {
   NormalizedLandmark, CalibrationData, RawGameData, HUDState, FrameCallback,
-  LandmarkRoles, Vec2,
+  Vec2,
 } from './types';
 
 const GAME = {
   DURATION_MS: 30000,
   FINAL_RAID_START_MS: 20000,
   FINAL_RAID_END_MS: 28000,
-  BASE_TUCK_COUNT: 20,
+  // Reduced from 20 (see _buildBaseSchedule) — a rep is RISE + HOLD_GRACE_MS
+  // + LOWER, and only 8 reps of that true cost fit before the Final Raid.
+  BASE_TUCK_COUNT: 8,
   STREAK_WINDOW: 5,
   MAX_RAID_POINTS: 4,
-  FINAL_RAID_TUCK_COUNT: 8,
-  PTS_BASE: 6,
+  // Reduced from 8 — span / count must be >= FINAL_RAID_RISE_WINDOW_FIRST +
+  // FINAL_RAID_LOWER_WINDOW_MS (1500ms); 8000ms / 5 = 1600ms clears that,
+  // 8000ms / 6 (1333ms) does not.
+  FINAL_RAID_TUCK_COUNT: 5,
+  // 120 / BASE_TUCK_COUNT(8) — keeps the Ten Worlds base ceiling at exactly
+  // 120 on a perfect run.
+  PTS_BASE: 15,
   PTS_RAID_POINT: 5,
   PTS_FINAL_RAID: 8,
   VIS_MIN: 0.4,
   RISE_WINDOW_FIRST: 2200,
   LOWER_WINDOW_MS: 900,
+  // Grace before the LOWER clock's countdown effectively starts, so a
+  // natural pause at the top of the tuck (a reverse crunch holds briefly at
+  // full curl) doesn't eat into the 900ms lowering window. Modest — this is
+  // a tempo test, not a hold test.
+  HOLD_GRACE_MS: 400,
+  // The minimum wall-clock cost of one complete tuck: the rise window plus
+  // the full lower allowance. The scheduler must never place the next tuck
+  // closer than this, or the rep in progress is cancelled before it can
+  // finish (this was the zero-score defect).
+  MIN_REP_COST_MS: 0, // computed below in _buildBaseSchedule
   FINAL_RAID_RISE_WINDOW_FIRST: 1000,
   FINAL_RAID_RISE_WINDOW_LAST: 750,
   FINAL_RAID_LOWER_WINDOW_MS: 500,
   FINAL_RAID_FLASH_MS: 900,
   EMA_LIMB: 0.5,
+  // Rolling re-baseline of the resting knee/shoulder height. Slow enough that
+  // a tuck cannot drag it, fast enough to absorb postural drift over 30s.
+  REST_BASELINE_EMA: 0.02,
 };
 
 interface ScheduledTuck { timeMs: number; windowMs: number; }
@@ -63,26 +83,33 @@ interface ActiveTuck {
   lowerDeadlineMs: number;
   resolved: boolean;
   shoulderFaulted: boolean;
+  // Last frame this tuck was processed (sighted or blind). Used to extend
+  // the active deadline by exactly the blind interval, so a frame the
+  // camera couldn't see doesn't get graded as a failed rep.
+  lastSeenMs: number;
 }
 
 function _buildBaseSchedule(): ScheduledTuck[] {
   const n = GAME.BASE_TUCK_COUNT;
   const start = 500;
   const end = GAME.FINAL_RAID_START_MS - 1500;
-  const span = end - start;
 
-  const times: number[] = [];
-  for (let i = 0; i < n; i++) {
-    const frac = n > 1 ? i / (n - 1) : 0;
-    times.push(Math.round(start + span * Math.pow(frac, 0.85)));
-  }
+  // A rep costs (rise window) + (hold grace) + (lower window). The schedule
+  // must give it at least that much before the next rep pre-empts it.
+  const riseWindow = Math.min(
+    GAME.RISE_WINDOW_FIRST,
+    Math.max(900, Math.floor((end - start) / Math.max(1, n - 1)) - (GAME.HOLD_GRACE_MS + GAME.LOWER_WINDOW_MS)),
+  );
+  const repCost = riseWindow + GAME.HOLD_GRACE_MS + GAME.LOWER_WINDOW_MS;
+
+  // Uniform cadence — the pow(0.85) ramp made the LAST reps the tightest,
+  // which is the opposite of the intended warm-up-then-quicken feel and is
+  // what pushed every late rep below its own rise window.
+  const spacing = Math.max(repCost, Math.floor((end - start) / Math.max(1, n - 1)));
 
   const out: ScheduledTuck[] = [];
   for (let i = 0; i < n; i++) {
-    const nextT = i + 1 < n ? times[i + 1] : times[i] + GAME.RISE_WINDOW_FIRST + 300;
-    const gap = nextT - times[i];
-    const windowMs = Math.max(900, Math.min(GAME.RISE_WINDOW_FIRST, Math.round(gap * 0.85)));
-    out.push({ timeMs: times[i], windowMs });
+    out.push({ timeMs: start + i * spacing, windowMs: riseWindow });
   }
   return out;
 }
@@ -102,15 +129,23 @@ function _buildFinalRaidSchedule(): ScheduledTuck[] {
   return out;
 }
 
-function _getRoles(lm: NormalizedLandmark[]): LandmarkRoles | null {
+// Runtime tuck detection only ever reads knees and shoulders (see _onFrame
+// below) — hips and ankles are not part of this gate. Lying side-on, the
+// ankles pass behind the thighs/far leg at the exact moment a tuck folds the
+// knees toward the chest, so requiring them here would blind the detector
+// during the very motion it is grading.
+interface RuntimeRoles {
+  leftShoulder: NormalizedLandmark;
+  rightShoulder: NormalizedLandmark;
+  leftKnee: NormalizedLandmark;
+  rightKnee: NormalizedLandmark;
+}
+
+function _getRoles(lm: NormalizedLandmark[]): RuntimeRoles | null {
   const vis = (l: NormalizedLandmark | undefined) => (l?.visibility ?? 0) >= GAME.VIS_MIN;
-  const ls = lm[11], rs = lm[12], lh = lm[23], rh = lm[24];
-  const lk = lm[25], rk = lm[26], la = lm[27], ra = lm[28];
-  if (![ls, rs, lh, rh, lk, rk, la, ra].every(vis)) return null;
-  return {
-    leftShoulder: ls, rightShoulder: rs, leftHip: lh, rightHip: rh,
-    leftKnee: lk, rightKnee: rk, leftAnkle: la, rightAnkle: ra,
-  };
+  const ls = lm[11], rs = lm[12], lk = lm[25], rk = lm[26];
+  if (![ls, rs, lk, rk].every(vis)) return null;
+  return { leftShoulder: ls, rightShoulder: rs, leftKnee: lk, rightKnee: rk };
 }
 
 export interface ActivityCallbacks {
@@ -136,6 +171,11 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     kneeX: 0, kneeY: 0, shoulderX: 0, shoulderY: 0,
     primed: false,
   };
+
+  // Live re-baseline of the resting knee/shoulder height (see REST_BASELINE_EMA).
+  let restKneeYLive = 0;
+  let restShoulderYLive = 0;
+  let restPrimed = false;
 
   let baseSchedule: ScheduledTuck[] = [];
   let baseIdx = 0;
@@ -165,6 +205,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   function _resetState() {
     limbEma.kneeX = limbEma.kneeY = limbEma.shoulderX = limbEma.shoulderY = 0;
     limbEma.primed = false;
+
+    restKneeYLive = 0;
+    restShoulderYLive = 0;
+    restPrimed = false;
 
     baseSchedule = _buildBaseSchedule();
     finalRaidSchedule = _buildFinalRaidSchedule();
@@ -205,13 +249,14 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
   function _markPos(): Vec2 {
     if (!cal) return { x: 0, y: 0 };
-    return { x: cal.kneeMid.x, y: cal.targetKneeY };
+    return { x: cal.kneeMid.x, y: restKneeYLive - (cal.restKneeY - cal.targetKneeY) };
   }
 
   function _activateBase(idx: number, now: number) {
     activeBase = {
       idx, startMs: now, deadlineMs: now + baseSchedule[idx].windowMs,
       phase: 'RISE', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false, shoulderFaulted: false,
+      lastSeenMs: now,
     };
     sfxMarkerAppear();
   }
@@ -242,7 +287,12 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   function _processBase(kneePos: Vec2 | null, shoulderY: number | null, now: number, elapsed: number) {
     if (!cal) return;
     while (baseIdx < baseSchedule.length && baseSchedule[baseIdx].timeMs <= elapsed) {
-      if (activeBase && !activeBase.resolved) _resolveBaseFault(activeBase, now);
+      if (activeBase && !activeBase.resolved) {
+        // A rep that reached the top and was still lowering when the next
+        // marker fell is a completed rise, not a missed rep.
+        if (activeBase.phase === 'LOWER') _resolveBaseClean(activeBase, now);
+        else _resolveBaseFault(activeBase, now);
+      }
       _activateBase(baseIdx, now);
       baseIdx++;
     }
@@ -250,23 +300,31 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     if (!a || a.resolved) return;
 
     if (!kneePos || shoulderY === null) {
+      // A frame the camera couldn't see is not a rep the player failed —
+      // push the active deadline out by exactly this blind interval so the
+      // clock effectively pauses while vision is lost, rather than counting
+      // the blind time against the player.
+      const dt = Math.max(0, now - a.lastSeenMs);
+      if (a.phase === 'RISE') a.deadlineMs += dt; else a.lowerDeadlineMs += dt;
+      a.lastSeenMs = now;
       const deadline = a.phase === 'RISE' ? a.deadlineMs : a.lowerDeadlineMs;
       if (now >= deadline) _resolveBaseFault(a, now);
       return;
     }
+    a.lastSeenMs = now;
 
-    if (shoulderY <= cal.restShoulderY - cal.shoulderLiftTol) a.shoulderFaulted = true;
+    if (shoulderY <= restShoulderYLive - cal.shoulderLiftTol) a.shoulderFaulted = true;
 
     if (a.phase === 'RISE') {
-      if (kneePos.y <= cal.targetKneeY) {
+      if (kneePos.y <= restKneeYLive - (cal.restKneeY - cal.targetKneeY)) {
         a.phase = 'LOWER';
         a.phaseStartMs = now;
-        a.lowerDeadlineMs = now + GAME.LOWER_WINDOW_MS;
+        a.lowerDeadlineMs = now + GAME.HOLD_GRACE_MS + GAME.LOWER_WINDOW_MS;
         return;
       }
       if (now >= a.deadlineMs) { _resolveBaseFault(a, now); return; }
     } else {
-      const lowered = kneePos.y >= cal.restKneeY - cal.lowerToleranceY;
+      const lowered = kneePos.y >= restKneeYLive - cal.lowerToleranceY;
       if (lowered) { _resolveBaseClean(a, now); return; }
       if (now >= a.lowerDeadlineMs) { _resolveBaseFault(a, now); return; }
     }
@@ -276,6 +334,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     activeFinalRaid = {
       idx, startMs: now, deadlineMs: now + finalRaidSchedule[idx].windowMs,
       phase: 'RISE', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false, shoulderFaulted: false,
+      lastSeenMs: now,
     };
     sfxMarkerAppear();
   }
@@ -283,16 +342,31 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   function _processFinalRaid(kneePos: Vec2 | null, shoulderY: number | null, now: number, elapsed: number) {
     if (!cal || mode !== 'final-raid') return;
     while (finalRaidIdx < finalRaidSchedule.length && finalRaidSchedule[finalRaidIdx].timeMs <= elapsed) {
-      if (activeFinalRaid && !activeFinalRaid.resolved) activeFinalRaid.resolved = true;
+      if (activeFinalRaid && !activeFinalRaid.resolved) {
+        // Mirror the base layer's pre-emption fix: a rep already lowering
+        // when the next marker fell completed its rise and should be
+        // graded on its merits, not silently discarded.
+        if (activeFinalRaid.phase === 'LOWER') {
+          if (!activeFinalRaid.shoulderFaulted) {
+            finalRaidTucksCompleted++;
+            sfxTuckScored();
+            lastResolveMs = now;
+          } else {
+            sfxMomentumFault();
+          }
+        }
+        activeFinalRaid.resolved = true;
+      }
       _activateFinalRaid(finalRaidIdx, now);
       finalRaidIdx++;
     }
     const a = activeFinalRaid;
     if (a && !a.resolved && kneePos && shoulderY !== null) {
-      if (shoulderY <= cal.restShoulderY - cal.shoulderLiftTol) a.shoulderFaulted = true;
+      a.lastSeenMs = now;
+      if (shoulderY <= restShoulderYLive - cal.shoulderLiftTol) a.shoulderFaulted = true;
 
       if (a.phase === 'RISE') {
-        if (kneePos.y <= cal.targetKneeY) {
+        if (kneePos.y <= restKneeYLive - (cal.restKneeY - cal.targetKneeY)) {
           a.phase = 'LOWER';
           a.phaseStartMs = now;
           a.lowerDeadlineMs = now + GAME.FINAL_RAID_LOWER_WINDOW_MS;
@@ -300,7 +374,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
           a.resolved = true;
         }
       } else {
-        const lowered = kneePos.y >= cal.restKneeY - cal.lowerToleranceY;
+        const lowered = kneePos.y >= restKneeYLive - cal.lowerToleranceY;
         if (lowered) {
           if (!a.shoulderFaulted) {
             finalRaidTucksCompleted++;
@@ -314,8 +388,15 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
           a.resolved = true;
         }
       }
-    } else if (a && !a.resolved && now >= (a.phase === 'RISE' ? a.deadlineMs : a.lowerDeadlineMs)) {
-      a.resolved = true;
+    } else if (a && !a.resolved) {
+      // Blind frame — push the deadline out by the blind interval instead of
+      // letting it silently run out against a rep the camera couldn't see.
+      const dt = Math.max(0, now - a.lastSeenMs);
+      if (a.phase === 'RISE') a.deadlineMs += dt; else a.lowerDeadlineMs += dt;
+      a.lastSeenMs = now;
+      if (now >= (a.phase === 'RISE' ? a.deadlineMs : a.lowerDeadlineMs)) {
+        a.resolved = true;
+      }
     }
     if (finalRaidIdx >= finalRaidSchedule.length && (!activeFinalRaid || activeFinalRaid.resolved)) {
       mode = 'idle';
@@ -385,9 +466,32 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       }
     }
 
+    // Re-baseline only while the knee is at or below its current resting
+    // height (i.e. NOT mid-tuck), so a tuck can never drag the baseline up.
+    if (kneePos !== null && shoulderY !== null) {
+      if (!restPrimed) {
+        restKneeYLive = cal.restKneeY;
+        restShoulderYLive = cal.restShoulderY;
+        restPrimed = true;
+      } else if (kneePos.y >= restKneeYLive - cal.lowerToleranceY) {
+        const b = GAME.REST_BASELINE_EMA;
+        restKneeYLive = b * kneePos.y + (1 - b) * restKneeYLive;
+        restShoulderYLive = b * shoulderY + (1 - b) * restShoulderYLive;
+      }
+    }
+
     // Final Raid trigger — unconditional, evaluated exactly once at 0:20.
     if (!finalRaidChecked && elapsed >= GAME.FINAL_RAID_START_MS) {
       finalRaidChecked = true;
+      // The base schedule's own end-of-round buffer (FINAL_RAID_START_MS -
+      // 1500) is smaller than a full rep cost, so the very last base tuck
+      // can still be lowering when this unconditional trigger fires. Same
+      // rule as the inter-rep pre-emption in _processBase: a rep already in
+      // LOWER completed its rise and is resolved on its merits, not dropped.
+      if (activeBase && !activeBase.resolved) {
+        if (activeBase.phase === 'LOWER') _resolveBaseClean(activeBase, now);
+        else _resolveBaseFault(activeBase, now);
+      }
       mode = 'final-raid';
       finalRaidFlashStartMs = now;
       sfxFinalRaidStart();
@@ -411,7 +515,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     }
 
     if (shoulderY !== null) {
-      const grounded = shoulderY > cal.restShoulderY - cal.shoulderLiftTol;
+      const grounded = shoulderY > restShoulderYLive - cal.shoulderLiftTol;
       drawShoulderGroundedIndicator(ctx, w, h, shoulderX, shoulderY, grounded);
     }
 

@@ -44,7 +44,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     showTimeout: false,
   });
   const [hud, setHud] = useState<HUDState>({
-    timerText: '30s', tucksText: '0/20', streakText: '0', raidPointsText: '0/4', finalRaidActive: false,
+    timerText: '30s', tucksText: '0/8', streakText: '0', raidPointsText: '0/4', finalRaidActive: false,
   });
   const [poseLost, setPoseLost] = useState(false);
 

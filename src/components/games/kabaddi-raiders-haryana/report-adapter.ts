@@ -12,8 +12,9 @@
  * sparkline still has to fall back to dummyTrend(age) — there is no
  * persistence layer anywhere in this repo to draw real session history from.
  *
- * The performance beat splits the base 20 tucks into a first-10/last-10 read
- * — did the tuck stay clean as the pace rose toward the Final Raid.
+ * The performance beat reads the base 8 tucks' clean rate against that same
+ * rate discounted by the longest raid-point miss run — did the tuck stay
+ * clean as the pace rose toward the Final Raid.
  */
 import { computeKabaddiRaidersScore } from '@/games/kabaddi-raiders-haryana/scoring';
 import type { RawGameData } from '@/games/kabaddi-raiders-haryana/types';
@@ -39,11 +40,11 @@ const PHASES_SENTENCES = {
 
 function finalRaidStat(rawData: RawGameData): V6PerfStat {
   if (rawData.finalRaidTucksCompleted === 0) {
-    return { label: 'Final Raid', value: '0/8 tucks', color: V6.textSec };
+    return { label: 'Final Raid', value: '0/5 tucks', color: V6.textSec };
   }
-  return rawData.finalRaidTucksCompleted === 8
-    ? { label: 'Final Raid', value: 'All 8 tucks', color: V6.green }
-    : { label: 'Final Raid', value: `${rawData.finalRaidTucksCompleted}/8 tucks`, color: V6.amber };
+  return rawData.finalRaidTucksCompleted === 5
+    ? { label: 'Final Raid', value: 'All 5 tucks', color: V6.green }
+    : { label: 'Final Raid', value: `${rawData.finalRaidTucksCompleted}/5 tucks`, color: V6.amber };
 }
 
 export function buildReportProps(
@@ -64,7 +65,7 @@ export function buildReportProps(
   // phases read compares the overall clean rate against that same rate
   // discounted by the longest miss run — the same "did it hold up" read
   // every sibling report gives, driven by the fields this engine emits.
-  const overallRate = (rawData.cleanTucksCompleted / 20) * 100;
+  const overallRate = (rawData.cleanTucksCompleted / 8) * 100;
   const read = phasesRead(overallRate, overallRate - rawData.consecutiveMissedRaidPointWindows * 5, PHASES_SENTENCES);
 
   const curve: CurvePoint[] = [
@@ -73,7 +74,7 @@ export function buildReportProps(
   ];
 
   const stats: V6PerfStat[] = [
-    { label: 'Clean tucks', value: `${rawData.cleanTucksCompleted}/20`, color: V6.green },
+    { label: 'Clean tucks', value: `${rawData.cleanTucksCompleted}/8`, color: V6.green },
     { label: 'Raid points', value: `${rawData.raidPointsCollected}/4`, color: V6.amber },
     finalRaidStat(rawData),
   ];
@@ -81,7 +82,7 @@ export function buildReportProps(
   const lens = resolveLens(age);
   const lensCopy = MOBILITY_LENS_COPY[lens];
 
-  const { celebrate, focus } = celebrateAndFocus({
+  const { celebrate, focus: focusFromScore } = celebrateAndFocus({
     read,
     score,
     primaryCount: rawData.cleanTucksCompleted,
@@ -90,6 +91,17 @@ export function buildReportProps(
     lensFocus: lensCopy.focus,
     lowScoreFocus: 'Curling your knees to the marker and lowering with control, shoulders flat the whole time',
   });
+
+  let heroEyebrow = 'Your range of motion today';
+  let focus = focusFromScore;
+  // A score of 0 clamps to the same "Muscle Age 42" as every other failed
+  // session (see musculage-bonus.ts's clampMusculage — shared, not touched
+  // here), so the player needs a different signal that no rep was ever
+  // recorded, pointing at framing rather than a training cue.
+  if (score === 0) {
+    heroEyebrow = 'No clean tuck was recorded — check your framing and try again';
+    focus = 'Lie fully side-on with your shoulders, hips and knees all visible in frame before you begin';
+  }
 
   // kabaddi-raiders-haryana has no harder sibling registered — every branch replays it.
   const primaryCta =
@@ -100,7 +112,7 @@ export function buildReportProps(
   return {
     testLabel: 'Range of Motion · The Kabaddi Raiders of Haryana',
     testSubLabel: 'Just now · 30-second tuck drill',
-    heroEyebrow: 'Your range of motion today',
+    heroEyebrow,
     musculage,
     userAge: age,
     score,

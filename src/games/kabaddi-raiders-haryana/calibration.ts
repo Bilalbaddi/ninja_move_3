@@ -40,15 +40,23 @@ export interface CalibrationEngine {
   stop:  () => void;
 }
 
-function _dist2d(a: { x: number; y: number }, b: { x: number; y: number }): number {
-  return Math.hypot(a.x - b.x, a.y - b.y);
+// MediaPipe normalises x by frame width and y by frame height. On a 16:9
+// feed those are different units — a physical length lying mostly along x
+// (as the torso/thigh do here, side-on) reads smaller than the same length
+// lying along y. `aspect` (frameWidth / frameHeight) rescales the x delta
+// into y-normalised units so the result is comparable to a y-only threshold.
+function _dist2d(a: { x: number; y: number }, b: { x: number; y: number }, aspect: number): number {
+  return Math.hypot((a.x - b.x) * aspect, a.y - b.y);
 }
 
 function _getRoles(lm: NormalizedLandmark[]): LandmarkRoles | null {
   const vis = (l: NormalizedLandmark | undefined) => (l?.visibility ?? 0) >= GAME.VIS_MIN;
   const ls = lm[11], rs = lm[12], lh = lm[23], rh = lm[24];
   const lk = lm[25], rk = lm[26], la = lm[27], ra = lm[28];
-  if (![ls, rs, lh, rh, lk, rk, la, ra].every(vis)) return null;
+  // Ankles are NOT part of the gate: lying side-on they pass behind the far
+  // leg during the tuck, which is why activity.ts's RuntimeRoles excludes
+  // them too. They are still captured for ankleMid when available.
+  if (![ls, rs, lh, rh, lk, rk].every(vis)) return null;
   return {
     leftShoulder: ls, rightShoulder: rs, leftHip: lh, rightHip: rh,
     leftKnee: lk, rightKnee: rk, leftAnkle: la, rightAnkle: ra,
@@ -97,6 +105,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
     const bodyVisible = !!roles;
 
     let lyingFlat = false;
+    const aspect = w / h;
 
     if (roles) {
       const shoulderMidY = (roles.leftShoulder.y + roles.rightShoulder.y) / 2;
@@ -104,6 +113,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
       const torsoLen      = _dist2d(
         { x: (roles.leftShoulder.x + roles.rightShoulder.x) / 2, y: shoulderMidY },
         { x: (roles.leftHip.x + roles.rightHip.x) / 2, y: hipMidY },
+        aspect,
       );
       lyingFlat = Math.abs(hipMidY - shoulderMidY) < Math.max(0.03, torsoLen * GAME.LYING_FLAT_TOL_K);
     }
@@ -112,7 +122,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
 
     let msg: string;
     if (!bodyVisible) {
-      msg = 'Get your shoulders, hips, knees and ankles all in frame, side-on';
+      msg = 'Get your shoulders, hips and knees all in frame, side-on';
     } else if (!lyingFlat) {
       msg = 'Lie flat on your back, hips and shoulders level with the floor';
     } else {
@@ -139,7 +149,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
       const frac = Math.min(1, (now - holdStartTime) / CONFIRM_DURATION);
       callbacks.onProgressUpdate(frac);
       if (now - holdStartTime >= CONFIRM_DURATION) {
-        _calibSuccess(roles);
+        _calibSuccess(roles, aspect);
       }
     } else {
       holdStartTime    = 0;
@@ -149,7 +159,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
     }
   }
 
-  function _calibSuccess(roles: LandmarkRoles): void {
+  function _calibSuccess(roles: LandmarkRoles, aspect: number): void {
     calibrating = false;
     callbacks.stopDetectionLoop();
 
@@ -170,9 +180,9 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
       y: (roles.leftAnkle.y + roles.rightAnkle.y) / 2,
     };
 
-    const torsoLen = Math.max(0.05, _dist2d(shoulderMid, hipMid));
+    const torsoLen = Math.max(0.05, _dist2d(shoulderMid, hipMid, aspect));
     const thighLen = Math.max(0.05, (
-      _dist2d(roles.leftHip, roles.leftKnee) + _dist2d(roles.rightHip, roles.rightKnee)
+      _dist2d(roles.leftHip, roles.leftKnee, aspect) + _dist2d(roles.rightHip, roles.rightKnee, aspect)
     ) / 2);
 
     const restKneeY     = kneeMid.y;
