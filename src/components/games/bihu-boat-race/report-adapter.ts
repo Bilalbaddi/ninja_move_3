@@ -12,7 +12,8 @@
  * sparkline still has to fall back to dummyTrend(age) — there is no
  * persistence layer anywhere in this repo to draw real session history from.
  */
-import { computeBihuBoatRaceScore } from '@/games/bihu-boat-race/scoring';
+import { computeBihuBoatRaceScore, REACHABLE_REEDS } from '@/games/bihu-boat-race/scoring';
+import { GAME } from '@/games/bihu-boat-race/activity';
 import type { RawGameData } from '@/games/bihu-boat-race/types';
 import {
   buildTrajectory,
@@ -48,8 +49,8 @@ export function buildReportProps(
   const delta = deltaPill(musculage, age);
   const trajectory = buildTrajectory(dummyTrend(age), 'mobility');
 
-  const baseRate = (rawData.cleanStrokesCompleted / 15) * 100;
-  const finalStretchRate = (rawData.finalStretchStrokesCompleted / 6) * 100;
+  const baseRate = (rawData.cleanStrokesCompleted / GAME.BASE_STROKES) * 100;
+  const finalStretchRate = (rawData.finalStretchStrokesCompleted / GAME.FINAL_STRETCH_STROKES) * 100;
   const read = phasesRead(baseRate, finalStretchRate, PHASES_SENTENCES);
 
   const curve: CurvePoint[] = [
@@ -58,9 +59,9 @@ export function buildReportProps(
   ];
 
   const stats: V6PerfStat[] = [
-    { label: 'Clean strokes', value: `${rawData.cleanStrokesCompleted}/15`, color: V6.green },
-    { label: 'River reeds', value: `${rawData.riverReedsCollected}/3`, color: V6.amber },
-    { label: 'Final Stretch strokes', value: `${rawData.finalStretchStrokesCompleted}/6`, color: read.color },
+    { label: 'Clean strokes', value: `${rawData.cleanStrokesCompleted}/${GAME.BASE_STROKES}`, color: V6.green },
+    { label: 'River reeds', value: `${rawData.riverReedsCollected}/${REACHABLE_REEDS}`, color: V6.amber },
+    { label: 'Final Stretch strokes', value: `${rawData.finalStretchStrokesCompleted}/${GAME.FINAL_STRETCH_STROKES}`, color: read.color },
   ];
 
   const lens = resolveLens(age);
