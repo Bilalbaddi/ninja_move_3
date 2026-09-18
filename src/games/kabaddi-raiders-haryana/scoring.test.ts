@@ -59,18 +59,19 @@ describe('kabaddi-raiders-haryana scoring ceilings', () => {
     clock.restore();
   });
 
-  // PHASE 1 FINDING (expected-fail until the Phase 4 ceiling fix, same
-  // convention bhangra-kickback's scoring.test.ts used): scoring.ts ships
-  // BONUS_CEILING = 60 (4 raid points x 5 + 5 Final Raid tucks x 8), but raid
-  // points are fed ONLY by the base round's 5-in-a-row streak and the base
-  // round only has BASE_TUCK_COUNT(8) reps — so at most 1 raid point is
+  // FIXED in Phase 4 (was a PHASE 1 expected-fail): scoring.ts used to ship a
+  // hard-coded BONUS_CEILING = 60 (4 raid points x 5 + 5 Final Raid tucks x 8),
+  // but raid points are fed ONLY by the base round's 5-in-a-row streak and the
+  // base round has BASE_TUCK_COUNT(8) reps — so at most 1 raid point is
   // reachable, not 4, and the real ceiling is 45.
-  it.fails('scoring.ts BONUS_CEILING should equal the derived reachable bonus ceiling (currently hard-coded to 60)', () => {
+  it('scoring.ts BONUS_CEILING equals the derived reachable bonus ceiling', () => {
     expect(BONUS_CEILING).toBe(DERIVED_BONUS_CEILING);
+    expect(BONUS_CEILING).toBe(45);
+    expect(DERIVED_TOTAL_CEILING).toBe(165);
     expect(DERIVED_TOTAL_CEILING).toBe(TEN_WORLDS_BASE_CEILING + BONUS_CEILING);
   });
 
-  it.fails('game-layer.tsx should derive its rawScore divisor instead of hard-coding a stale ceiling literal', () => {
+  it('game-layer.tsx derives its rawScore divisor instead of hard-coding a stale ceiling literal', () => {
     const src = fs.readFileSync(
       path.resolve(__dirname, '../../components/games/kabaddi-raiders-haryana/game-layer.tsx'),
       'utf8',

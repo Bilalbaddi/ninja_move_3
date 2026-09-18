@@ -8,7 +8,7 @@
  * rather than hand-copied, for the same drift-risk reason established in
  * bhangra-kickback.theme.ts.
  */
-import { GAME } from '@/games/kabaddi-raiders-haryana/activity';
+import { GAME, REACHABLE_RAID_POINTS } from '@/games/kabaddi-raiders-haryana/activity';
 import type { BodyRegion } from '@/lib/joint-focus/body-map';
 
 export interface KabaddiActDef {
@@ -58,7 +58,9 @@ export const KABADDI_RAIDERS_HARYANA_THEME = {
    *  breath meter fills in step with the real raid-point rule. Imported, not
    *  duplicated. */
   streakWindow: GAME.STREAK_WINDOW,
-  maxCollectibles: GAME.MAX_RAID_POINTS,
+  /** The REACHABLE cap, not the engine's nominal MAX_RAID_POINTS — the meter
+   *  must never promise a raid point this round cannot contain. */
+  maxCollectibles: REACHABLE_RAID_POINTS,
 
   /** Cosmetic-only surprise pool, picked between cue windows only, never in
    *  the Final Raid, never at screen centre, never loud. */

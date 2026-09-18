@@ -20,7 +20,9 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { createCalibrationEngine, type CalibrationEngine } from '@/games/kabaddi-raiders-haryana/calibration';
-import { createActivityEngine, GAME, type ActivityEngine } from '@/games/kabaddi-raiders-haryana/activity';
+import { createActivityEngine, GAME, REACHABLE_RAID_POINTS, type ActivityEngine } from '@/games/kabaddi-raiders-haryana/activity';
+import { BONUS_CEILING } from '@/games/kabaddi-raiders-haryana/scoring';
+import { TEN_WORLDS_BASE_CEILING } from '@/lib/scoring/ten-worlds-spine';
 import { cancelAllSpeech, speak } from '@/games/kabaddi-raiders-haryana/audio';
 import type {
   RawGameData, FrameCallback, CalibrationUIState, HUDState, JointCheckItem, NormalizedLandmark,
@@ -44,6 +46,11 @@ import { bodyMapStateFor, BODY_MAP_IDLE, type BodyMapState } from '@/lib/joint-f
 type Phase = 'init' | 'loading' | 'calib' | 'playing' | 'done';
 
 const TROPHY_SHELF_GAME_ID = 'kabaddi-raiders-haryana';
+
+/** Derived total ceiling — never a stale hard-coded literal. See scoring.ts's
+ *  BONUS_CEILING doc comment for why the reachable bonus is 45, not the build
+ *  spec's nominal 84 (the old divisor here was 204 = 120 + 84). */
+const TOTAL_CEILING = TEN_WORLDS_BASE_CEILING + BONUS_CEILING;
 
 export interface GameLayerProps {
   age: number;
@@ -72,7 +79,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   });
   const [hud, setHud] = useState<HUDState>({
     timerText: '30s', tucksText: `0/${GAME.BASE_TUCK_COUNT}`, streakText: '0',
-    raidPointsText: `0/${GAME.MAX_RAID_POINTS}`, finalRaidActive: false,
+    raidPointsText: `0/${REACHABLE_RAID_POINTS}`, finalRaidActive: false,
     remainingMs: 30000, countValue: 0, countTotal: GAME.BASE_TUCK_COUNT,
     streakLit: 0, streakSize: GAME.STREAK_WINDOW, bonusCount: 0,
     liveRangeFrac: null, activePhase: null,
@@ -334,10 +341,12 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       stopDetLoop();
       if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
       cancelAllSpeech();
-      // rawScore: simple percentage of the pre-conditioned ceiling for the store.
+      // rawScore: percentage of the ACTUAL reachable ceiling for the store —
+      // derived from the same scoring.ts constants the report uses, never a
+      // hard-coded divisor.
       // Real Ten Worlds pipeline is computed in ReportView via computeKabaddiRaidersScore.
       const totalPoints = rawData.baseScore + rawData.bonusScore;
-      const rawScore = Math.round(Math.min(100, Math.max(0, (totalPoints / 204) * 100)));
+      const rawScore = Math.round(Math.min(100, Math.max(0, (totalPoints / TOTAL_CEILING) * 100)));
       setPhase('done');
       if (funEnabled) {
         const kambalEarned = rawData.raidPointsCollected >= KABADDI_RAIDERS_HARYANA_THEME.raidersKambalThreshold;
@@ -666,8 +675,8 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       )}
 
       {poseLost && (
-        <div className="absolute bottom-20 left-1/2 -translate-x-1/2 bg-red-600/90 backdrop-blur-sm text-white text-[14px] font-bold px-4 py-2 rounded-lg shadow-lg pointer-events-none">
-          Get back in frame!
+        <div className="absolute bottom-20 left-1/2 -translate-x-1/2 bg-black/70 backdrop-blur-sm text-white text-[18px] font-semibold px-4 py-2 rounded-lg shadow-lg pointer-events-none">
+          Come back into view
         </div>
       )}
     </div>

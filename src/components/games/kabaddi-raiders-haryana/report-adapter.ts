@@ -12,11 +12,12 @@
  * sparkline still has to fall back to dummyTrend(age) — there is no
  * persistence layer anywhere in this repo to draw real session history from.
  *
- * The performance beat reads the base 8 tucks' clean rate against that same
+ * The performance beat reads the base round's clean rate against that same
  * rate discounted by the longest raid-point miss run — did the tuck stay
  * clean as the pace rose toward the Final Raid.
  */
-import { computeKabaddiRaidersScore } from '@/games/kabaddi-raiders-haryana/scoring';
+import { computeKabaddiRaidersScore, REACHABLE_RAID_POINTS } from '@/games/kabaddi-raiders-haryana/scoring';
+import { GAME } from '@/games/kabaddi-raiders-haryana/activity';
 import type { RawGameData } from '@/games/kabaddi-raiders-haryana/types';
 import {
   buildTrajectory,
@@ -39,12 +40,13 @@ const PHASES_SENTENCES = {
 };
 
 function finalRaidStat(rawData: RawGameData): V6PerfStat {
+  const total = GAME.FINAL_RAID_TUCK_COUNT;
   if (rawData.finalRaidTucksCompleted === 0) {
-    return { label: 'Final Raid', value: '0/5 tucks', color: V6.textSec };
+    return { label: 'Final Raid', value: `0/${total} tucks`, color: V6.textSec };
   }
-  return rawData.finalRaidTucksCompleted === 5
-    ? { label: 'Final Raid', value: 'All 5 tucks', color: V6.green }
-    : { label: 'Final Raid', value: `${rawData.finalRaidTucksCompleted}/5 tucks`, color: V6.amber };
+  return rawData.finalRaidTucksCompleted === total
+    ? { label: 'Final Raid', value: `All ${total} tucks`, color: V6.green }
+    : { label: 'Final Raid', value: `${rawData.finalRaidTucksCompleted}/${total} tucks`, color: V6.amber };
 }
 
 export function buildReportProps(
@@ -65,7 +67,7 @@ export function buildReportProps(
   // phases read compares the overall clean rate against that same rate
   // discounted by the longest miss run — the same "did it hold up" read
   // every sibling report gives, driven by the fields this engine emits.
-  const overallRate = (rawData.cleanTucksCompleted / 8) * 100;
+  const overallRate = (rawData.cleanTucksCompleted / GAME.BASE_TUCK_COUNT) * 100;
   const read = phasesRead(overallRate, overallRate - rawData.consecutiveMissedRaidPointWindows * 5, PHASES_SENTENCES);
 
   const curve: CurvePoint[] = [
@@ -74,8 +76,8 @@ export function buildReportProps(
   ];
 
   const stats: V6PerfStat[] = [
-    { label: 'Clean tucks', value: `${rawData.cleanTucksCompleted}/8`, color: V6.green },
-    { label: 'Raid points', value: `${rawData.raidPointsCollected}/4`, color: V6.amber },
+    { label: 'Clean tucks', value: `${rawData.cleanTucksCompleted}/${GAME.BASE_TUCK_COUNT}`, color: V6.green },
+    { label: 'Raid points', value: `${rawData.raidPointsCollected}/${REACHABLE_RAID_POINTS}`, color: V6.amber },
     finalRaidStat(rawData),
   ];
 

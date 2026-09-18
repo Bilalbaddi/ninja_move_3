@@ -293,16 +293,49 @@ describe('kabaddi-raiders-haryana lifecycle', () => {
     expect(src).not.toMatch(/setCameraError[\s\S]{0,200}onCompleteRef/);
   });
 
-  // PHASE 1 FINDING (expected-fail until the Phase 4 copy fix): the
-  // out-of-frame banner currently reads "Get back in frame!" in a red box —
-  // an instruction with an exclamation mark, against the patient-copy rule
-  // that nothing may read as a failure.
-  it.fails('losing the body out of frame should show "Come back into view", not a red failure', () => {
+  // FIXED in Phase 4 (was a PHASE 1 expected-fail): the out-of-frame banner
+  // used to read "Get back in frame!" in a red box — an instruction with an
+  // exclamation mark, against the patient-copy rule that nothing may read as
+  // a failure.
+  it('losing the body out of frame shows "Come back into view", not a red failure', () => {
     const src = fs.readFileSync(
       path.resolve(__dirname, '../../components/games/kabaddi-raiders-haryana/game-layer.tsx'),
       'utf8',
     );
     expect(src).toContain('Come back into view');
+    expect(src).not.toContain('Get back in frame');
+  });
+
+  it('backgrounding the tab pauses this game via its own visibilitychange wiring, not the shared shell', () => {
+    const src = fs.readFileSync(
+      path.resolve(__dirname, '../../components/games/kabaddi-raiders-haryana/game-layer.tsx'),
+      'utf8',
+    );
+    expect(src).toContain("document.addEventListener('visibilitychange'");
+    expect(src).toContain("document.removeEventListener('visibilitychange'");
+    expect(src).toMatch(/document\.hidden\s*\)\s*engines\.activity\.pause\(\)/);
+  });
+
+  it('pause()/resume() are idempotent, so a fast tab switch cannot lose or double a cue', () => {
+    clock = installFakeClock(0);
+    const h = makeActivityHarness();
+    h.engine.startGame(fixtureCalibrationData());
+    let elapsed = 0;
+    for (; elapsed <= 2000; elapsed += 20) { clock.advance(20); h.feed(cleanPerformerFrame(elapsed)); }
+    // Tab hidden twice in a row, then visible twice in a row.
+    h.engine.pause(); h.engine.pause();
+    expect(h.engine.isPaused()).toBe(true);
+    for (let t = 0; t < 3000; t += 20) { clock.advance(20); h.feed(cleanPerformerFrame(elapsed)); }
+    h.engine.resume(); h.engine.resume();
+    expect(h.engine.isPaused()).toBe(false);
+    for (; elapsed < 31000; elapsed += 20) {
+      if (h.onComplete.mock.calls.length > 0) break;
+      clock.advance(20);
+      h.feed(cleanPerformerFrame(elapsed));
+    }
+    const raw = h.onComplete.mock.calls[0][0] as RawGameData;
+    expect(raw.repLog.filter((e) => e.mode === 'base')).toHaveLength(BASE_TUCK_COUNT);
+    expect(raw.baseScore).toBe(120);
   });
 });
 

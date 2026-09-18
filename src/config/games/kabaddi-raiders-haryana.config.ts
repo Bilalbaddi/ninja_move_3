@@ -11,7 +11,7 @@ export const kabaddiRaidersHaryanaConfig: GameConfig = {
   isNewGame: true,
   sortOrder: 32,
   description:
-    'A tight, fast reverse-crunch knee-tuck lying on your back — 30 seconds, 20 tuck opportunities, with a rapid 8-second Final Raid at the 20-second mark.',
+    'A tight, fast reverse-crunch knee-tuck lying on your back — 30 seconds, 8 tuck opportunities, with a rapid 8-second Final Raid at the 20-second mark.',
 
   usesIsotropySetup: true,
   isotropySetup: {
@@ -28,16 +28,16 @@ export const kabaddiRaidersHaryanaConfig: GameConfig = {
       sceneCaption: 'A village kabaddi ground at dusk, chalk lines pressed into packed earth, dust still hanging from the last raid.',
       doTiles: ['KNEES TO MARKER', 'LOWER WITH CONTROL'],
       movementSentence:
-        'Lying on your back, curl your knees up to the glowing marker and lower with control, shoulders flat on the ground — at 0:20 the Final Raid hits, eight rapid tucks in eight seconds.',
+        'Lying on your back, curl your knees up to the glowing marker and lower with control, shoulders flat on the ground — at 0:20 the Final Raid hits, five rapid tucks in eight seconds.',
       outcomeLine: 'You get a Range of Motion score and a Muscle Age for this raid.',
       ctaLabel: 'Continue',
     },
     levelCard: {
       cardImage: '/games/kabaddi-raiders-haryana/kabaddi-raiders-haryana-card.webp',
-      storyLine: 'One raid drill against the clock — twenty tucks, then eight rapid ones in the Final Raid at 0:20.',
+      storyLine: 'One raid drill against the clock — eight tucks, then five rapid ones in the Final Raid at 0:20.',
       tags: [
         { label: '30 SECONDS' },
-        { label: '20 TUCKS' },
+        { label: '8 TUCKS' },
         { label: 'FINAL RAID AT 0:20' },
       ],
     },
@@ -51,7 +51,7 @@ export const kabaddiRaidersHaryanaConfig: GameConfig = {
     highlights: [
       'Lying on your back, side-on to the camera, full body in frame',
       'Curl your knees up to the glowing marker, then lower with control',
-      '20 tucks, with a rapid Final Raid at 0:20',
+      '8 tucks, with a rapid Final Raid at 0:20',
     ],
     durationLabel: '30 seconds',
     posture: 'any',
@@ -72,8 +72,8 @@ export const kabaddiRaidersHaryanaConfig: GameConfig = {
       'When the glowing marker lights up above your knees, curl your hips to bring your knees up to meet it.',
       'Keep your shoulders flat on the floor — using your upper body to rock and assist the curl means the tuck won\'t score.',
       'Lower your knees back down with control before the next marker appears.',
-      'Five clean tucks in a row earns a raid point.',
-      'At 0:20, the match clock winds down for the Final Raid — 8 rapid tucks in 8 seconds, each worth extra.',
+      'Five clean tucks in a row earns a raid point — one raid point is on offer in this round.',
+      'At 0:20, the match clock winds down for the Final Raid — 5 rapid tucks in 8 seconds, each worth extra.',
     ],
     safetyNotice: 'Avoid if you have active pain. Consult a physician first. This is a floor-based game — a mat is recommended; position your camera to see you from the side, not head-on.',
     imageSteps: [
@@ -88,7 +88,7 @@ export const kabaddiRaidersHaryanaConfig: GameConfig = {
     { image: '/games/kabaddi-raiders-haryana/step-2.png', text: 'When the glowing marker lights up above your knees, curl your hips to bring your knees up to meet it.' },
     { image: '/games/kabaddi-raiders-haryana/step-2.png', text: 'Keep your shoulders flat on the floor — rocking your upper body to assist won\'t score the tuck.' },
     { image: '/games/kabaddi-raiders-haryana/step-3.png', text: 'Lower your knees back down with control. Five clean tucks in a row earns a raid point.' },
-    { image: '/games/kabaddi-raiders-haryana/step-3.png', text: 'At 0:20, the Final Raid asks for 8 rapid tucks in 8 seconds, each worth extra.' },
+    { image: '/games/kabaddi-raiders-haryana/step-3.png', text: 'At 0:20, the Final Raid asks for 5 rapid tucks in 8 seconds, each worth extra.' },
   ],
 
   calibration: {

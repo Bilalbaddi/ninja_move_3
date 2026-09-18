@@ -156,5 +156,8 @@ describe('kabaddi-raiders-haryana detection robustness matrix (reports current c
         `| false ${r.falseReps} | missed ${r.missedReps}`,
       ).join('\n'),
     );
-  });
+    // 55 full 30-second rounds in one test: comfortably under a second on an
+    // idle machine, but the default 5s budget is tight when the whole suite
+    // runs in parallel, so this one gets its own explicit ceiling.
+  }, 30_000);
 });

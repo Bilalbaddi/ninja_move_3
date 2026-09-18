@@ -2,12 +2,11 @@
 // knee-to-chest travel detection with a shoulder-grounded gate, streak
 // tracking, and the unconditional Final Raid.
 //
-// 30-second round. A hard counter of 20 base tuck opportunities is scheduled
-// across [0, ~18.5s) — the 2.1s/1.7s/1.3s cadence numbers in the build spec
-// §4.5 are pacing flavour only, not a formula this scheduler derives its
-// count from (the spec's own note: "roughly 20 reps" already matches the
-// required count) — a hard counter is still used for the same consistency
-// reason as every sibling game in this program.
+// 30-second round. A hard counter of BASE_TUCK_COUNT base tuck opportunities
+// is scheduled across [0, ~18.5s) at a uniform cadence — the 2.1s/1.7s/1.3s
+// cadence numbers in the build spec §4.5 are pacing flavour only, and the
+// count was cut from the spec's nominal 20 to the largest number of reps that
+// actually fits their true RISE + HOLD + LOWER cost (see _buildBaseSchedule).
 //
 // Each tuck is a two-part gate (§4.2): RISE — the knees curl up toward the
 // chest until they cross the glowing marker's height, tracked continuously
@@ -16,8 +15,8 @@
 // resting height with control. Only completing both parts within the
 // scheduled window, without a momentum fault, scores a clean tuck.
 //
-// At exactly 0:20 the Final Raid fires UNCONDITIONALLY — 8 rapid tucks over
-// 8 seconds, one every ~1 second, each worth more than a normal tuck.
+// At exactly 0:20 the Final Raid fires UNCONDITIONALLY — FINAL_RAID_TUCK_COUNT
+// rapid tucks over 8 seconds, each worth more than a normal tuck.
 
 import {
   drawSkeleton, drawKneeMarker, drawShoulderGroundedIndicator, drawRaidPointHUD,
@@ -63,11 +62,6 @@ export const GAME = {
   // full curl) doesn't eat into the 900ms lowering window. Modest — this is
   // a tempo test, not a hold test.
   HOLD_GRACE_MS: 400,
-  // The minimum wall-clock cost of one complete tuck: the rise window plus
-  // the full lower allowance. The scheduler must never place the next tuck
-  // closer than this, or the rep in progress is cancelled before it can
-  // finish (this was the zero-score defect).
-  MIN_REP_COST_MS: 0, // computed below in _buildBaseSchedule
   FINAL_RAID_RISE_WINDOW_FIRST: 1000,
   FINAL_RAID_RISE_WINDOW_LAST: 750,
   FINAL_RAID_LOWER_WINDOW_MS: 500,
@@ -77,6 +71,26 @@ export const GAME = {
   // a tuck cannot drag it, fast enough to absorb postural drift over 30s.
   REST_BASELINE_EMA: 0.02,
 };
+
+/**
+ * How many raid points a perfect run can ACTUALLY collect — derived, never
+ * hand-typed.
+ *
+ * A raid point is awarded once per STREAK_WINDOW clean tucks in a row, and
+ * only the BASE round feeds that streak (the Final Raid deliberately does
+ * not). With BASE_TUCK_COUNT reps in the base round, a flawless run can
+ * therefore complete only floor(BASE_TUCK_COUNT / STREAK_WINDOW) windows —
+ * well short of MAX_RAID_POINTS, which is the nominal cap the build spec's
+ * scoring table assumed back when the base round still had 20 reps.
+ *
+ * MAX_RAID_POINTS stays as the engine's hard cap (it can never bind), but
+ * every ceiling, HUD tally and report stat is derived from THIS number, so a
+ * patient is never shown a target they cannot reach.
+ */
+export const REACHABLE_RAID_POINTS = Math.min(
+  GAME.MAX_RAID_POINTS,
+  Math.floor(GAME.BASE_TUCK_COUNT / GAME.STREAK_WINDOW),
+);
 
 export interface ScheduledTuck { timeMs: number; windowMs: number; }
 interface ActiveTuck {
@@ -281,7 +295,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
         raidPointsCollected++;
         sfxRaidPointCollected();
         eventBus?.emit('collectibleEarned', {
-          collectibleId: 'raid-point', count: raidPointsCollected, max: GAME.MAX_RAID_POINTS,
+          collectibleId: 'raid-point', count: raidPointsCollected, max: REACHABLE_RAID_POINTS,
         });
       }
       segmentCount = 0;
@@ -645,7 +659,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     const finalRaidFade = finalRaidFlashStartMs > 0 ? Math.max(0, 1 - (now - finalRaidFlashStartMs) / GAME.FINAL_RAID_FLASH_MS) : 0;
     if (finalRaidFade > 0) drawFinalRaidFlash(ctx, w, h, finalRaidFade);
 
-    drawRaidPointHUD(ctx, w, raidPointsCollected, GAME.MAX_RAID_POINTS);
+    drawRaidPointHUD(ctx, w, raidPointsCollected, REACHABLE_RAID_POINTS);
     const tuckLabel = mode === 'final-raid' || (mode === 'idle' && elapsed < GAME.FINAL_RAID_END_MS)
       ? `Final Raid · ${finalRaidTucksCompleted}/${GAME.FINAL_RAID_TUCK_COUNT}`
       : `Tuck ${Math.min(cleanTucksCompleted + tucksIncompleteOrMomentumAssisted, GAME.BASE_TUCK_COUNT)}/${GAME.BASE_TUCK_COUNT}`;
@@ -655,7 +669,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       timerText: Math.max(0, Math.ceil((GAME.DURATION_MS - elapsed) / 1000)) + 's',
       tucksText: `${cleanTucksCompleted}/${GAME.BASE_TUCK_COUNT}`,
       streakText: `${cleanStreak}`,
-      raidPointsText: `${raidPointsCollected}/${GAME.MAX_RAID_POINTS}`,
+      raidPointsText: `${raidPointsCollected}/${REACHABLE_RAID_POINTS}`,
       finalRaidActive: mode === 'final-raid',
       remainingMs: Math.max(0, GAME.DURATION_MS - elapsed),
       countValue: cleanTucksCompleted,
@@ -680,7 +694,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
 
       callbacks.onHUDUpdate({
         timerText: '30s', tucksText: `0/${GAME.BASE_TUCK_COUNT}`,
-        streakText: '0', raidPointsText: `0/${GAME.MAX_RAID_POINTS}`, finalRaidActive: false,
+        streakText: '0', raidPointsText: `0/${REACHABLE_RAID_POINTS}`, finalRaidActive: false,
         remainingMs: GAME.DURATION_MS,
         countValue: 0,
         countTotal: GAME.BASE_TUCK_COUNT,
