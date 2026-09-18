@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { Inter, Space_Grotesk } from 'next/font/google';
 import './globals.css';
+import '@/styles/isotropy-flow.css';
+import '@/styles/isotropy-flow-base.css';
 
 const inter = Inter({
   subsets: ['latin'],

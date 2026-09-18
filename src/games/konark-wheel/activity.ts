@@ -30,6 +30,10 @@ import type {
   NormalizedLandmark, Baseline, RawGameData,
   LandmarkRoles, FrameCallback, HUDState, Vec2,
 } from './types';
+import {
+  FramingProbe, PausableClock, registerPausableActivity, unregisterPausableActivity,
+  type FramingState, type PausableActivity,
+} from '@/lib/game/pause-contract';
 
 const GAME = {
   DURATION_MS:          30000,
@@ -168,7 +172,7 @@ export interface ActivityCallbacks {
   stopDetectionLoop:  () => void;
 }
 
-export interface ActivityEngine {
+export interface ActivityEngine extends PausableActivity {
   startGame: (baseline: Baseline) => void;
   stop:      () => void;
   getRawData: () => RawGameData;
@@ -177,6 +181,8 @@ export interface ActivityEngine {
 export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngine {
   let running   = false;
   let startTime = 0;
+  const clock = new PausableClock();
+  const framingProbe = new FramingProbe();
   let bl: Baseline | null = null;
 
   let mode: 'base' | 'utsav' | 'idle' = 'base';
@@ -360,6 +366,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
   function _endGame() {
     running = false;
+    unregisterPausableActivity(engine);
     callbacks.stopDetectionLoop();
     cancelAllSpeech();
     playCompleteChime();
@@ -370,7 +377,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   function _onFrame(lm: NormalizedLandmark[] | null, ctx: CanvasRenderingContext2D, w: number, h: number) {
     if (!running || !bl) return;
 
-    const now = performance.now();
+    framingProbe.sample(performance.now(), !!lm && lm.length > 0);
+    if (clock.isPaused()) return;
+
+    const now = clock.nowMs();
     const elapsed = now - startTime;
 
     if (elapsed >= GAME.DURATION_MS) { _endGame(); return; }
@@ -447,19 +457,34 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       streakText: `${cleanStreak}`,
       bellsText: `${ghungroBellsCollected}/${GAME.MAX_BELLS}`,
       utsavActive: mode === 'utsav',
+      remainingMs: Math.max(0, GAME.DURATION_MS - elapsed),
+      countValue: cleanSwitchesCompleted,
+      countTotal: GAME.SWITCH_COUNT,
+      streakLit: cleanStreak % GAME.STREAK_FOR_BELL,
+      streakSize: GAME.STREAK_FOR_BELL,
+      bonusCount: ghungroBellsCollected,
     });
   }
 
-  return {
+  const engine: ActivityEngine = {
     startGame(baseline: Baseline) {
       running = true;
-      startTime = performance.now();
+      clock.start();
+      framingProbe.reset();
+      startTime = clock.nowMs();
+      registerPausableActivity(engine);
       bl = baseline;
       _resetState();
 
       callbacks.onHUDUpdate({
         timerText: '30s', switchesText: `0/${GAME.SWITCH_COUNT}`, streakText: '0',
         bellsText: `0/${GAME.MAX_BELLS}`, utsavActive: false,
+        remainingMs: GAME.DURATION_MS,
+        countValue: 0,
+        countTotal: GAME.SWITCH_COUNT,
+        streakLit: 0,
+        streakSize: GAME.STREAK_FOR_BELL,
+        bonusCount: 0,
       });
 
       speak('Rotate your knees toward the glowing mark, shoulders still and level.', 'high');
@@ -468,11 +493,32 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
     stop() {
       running = false;
+      unregisterPausableActivity(engine);
       callbacks.stopDetectionLoop();
     },
 
     getRawData() {
       return _getRawData();
     },
+
+    pause() {
+      if (!running) return;
+      clock.pause();
+      cancelAllSpeech();
+    },
+
+    resume() {
+      if (!running) return;
+      clock.resume();
+    },
+
+    isPaused() {
+      return clock.isPaused();
+    },
+
+    framing(): FramingState {
+      return framingProbe.state(performance.now());
+    },
   };
+  return engine;
 }

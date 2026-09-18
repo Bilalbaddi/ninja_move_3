@@ -9,6 +9,34 @@ export const rasLilaManipurConfig: GameConfig = {
   isKriya360: false,
   isVisible: true,
   isNewGame: true,
+  usesIsotropySetup: true,
+  isotropySetup: {
+    poster: {
+      heroImage: '/games/ras-lila-manipur/ras-lila-manipur-hero.png',
+      hook:
+        'Oil lamps glow over the rehearsal floor. Glide your chin straight back and straight forward — no tilt, no turn — while the dancers sway around you.',
+      ctaLabel: 'Join the Rehearsal',
+    },
+    briefing: {
+      runLabel: 'ONE RUN · 30 SECONDS',
+      sceneImage: '/games/ras-lila-manipur/ras-lila-manipur-hero.png',
+      sceneCaption: 'A lamplit temple courtyard in Manipur, dancers rehearsing for the Krishna festival.',
+      doTiles: ['GLIDE TO THE LAMP', 'HEAD STAYS LEVEL'],
+      movementSentence:
+        'Face the camera and glide your chin straight back or straight forward toward each glowing lamp, keeping your head level — the camera reads the glide, you never touch the phone.',
+      outcomeLine: 'You get a Mobility score and a Muscle Age for this run.',
+      ctaLabel: 'Continue',
+    },
+    levelCard: {
+      cardImage: '/games/ras-lila-manipur/ras-lila-manipur-hero.png',
+      storyLine: 'One rehearsal — twenty clean glides, then the Ras Lila Finale at 0:20.',
+      tags: [
+        { label: '30 SECONDS' },
+        { label: '20 GLIDES' },
+        { label: 'RAS LILA FINALE AT 0:20' },
+      ],
+    },
+  },
   sortOrder: 21,
   description:
     'A controlled glide of the chin straight back and straight forward, the head never tilting, never turning, while background dancers sway at the edges of the frame. 30 seconds, with an unconditional Ras Lila Finale of rapid, precisely centred glides in the final 8 seconds.',

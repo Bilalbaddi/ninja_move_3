@@ -9,6 +9,34 @@ export const mangoOrchardsAndhraConfig: GameConfig = {
   isKriya360: false,
   isVisible: true,
   isNewGame: true,
+  usesIsotropySetup: true,
+  isotropySetup: {
+    poster: {
+      heroImage: '/games/mango-orchards-andhra/mango-orchards-andhra-hero.png',
+      hook:
+        'The orchard is heavy with ripe fruit. Reach both arms all the way forward to pluck each glowing mango, then bring them home — before the monsoon wind arrives.',
+      ctaLabel: 'Enter the Orchard',
+    },
+    briefing: {
+      runLabel: 'ONE RUN · 30 SECONDS',
+      sceneImage: '/games/mango-orchards-andhra/mango-orchards-andhra-hero.png',
+      sceneCaption: 'A mango orchard in Andhra at harvest, baskets filling under the trees.',
+      doTiles: ['REACH ALL THE WAY', 'BRING THEM BACK'],
+      movementSentence:
+        'Face the camera and reach both arms fully forward to each glowing mango, then bring them back to your body — the camera reads the reach, you never touch the phone.',
+      outcomeLine: 'You get a Mobility score and a Muscle Age for this run.',
+      ctaLabel: 'Continue',
+    },
+    levelCard: {
+      cardImage: '/games/mango-orchards-andhra/mango-orchards-andhra-hero.png',
+      storyLine: 'One harvest morning — fifteen full-reach picks, then the Monsoon Rush at 0:20.',
+      tags: [
+        { label: '30 SECONDS' },
+        { label: '15 PICKS' },
+        { label: 'MONSOON RUSH AT 0:20' },
+      ],
+    },
+  },
   sortOrder: 25,
   description:
     'Reach both arms fully forward from the shoulder blades to pluck the glowing mango, then bring them back to your body. 30 seconds, with an unconditional Monsoon Rush of rapid catches in the final 8 seconds.',

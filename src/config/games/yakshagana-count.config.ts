@@ -9,6 +9,34 @@ export const yakshaganaCountConfig: GameConfig = {
   isKriya360: false,
   isVisible: true,
   isNewGame: true,
+  usesIsotropySetup: true,
+  isotropySetup: {
+    poster: {
+      heroImage: '/games/yakshagana-count/yakshagana-count-hero.png',
+      hook:
+        'Backstage, the performers count the beat on their fingers before the drums begin. Touch your thumb to each glowing fingertip, in order, as fast and clean as you can.',
+      ctaLabel: 'Take Your Place',
+    },
+    briefing: {
+      runLabel: 'ONE RUN · 30 SECONDS',
+      sceneImage: '/games/yakshagana-count/yakshagana-count-hero.png',
+      sceneCaption: 'A lamplit Yakshagana stage in coastal Karnataka, performers readying for the night.',
+      doTiles: ['THUMB TO FINGERTIP', 'KEEP THE ORDER'],
+      movementSentence:
+        'Hold one hand up to the camera and touch your thumb to each fingertip as it glows — index, middle, ring, little — the camera reads your hand, you never touch the phone.',
+      outcomeLine: 'You get a Mobility score and a Muscle Age for this run.',
+      ctaLabel: 'Continue',
+    },
+    levelCard: {
+      cardImage: '/games/yakshagana-count/yakshagana-count-hero.png',
+      storyLine: 'One night backstage — twenty-four clean touches, then the performance beat at 0:20.',
+      tags: [
+        { label: '30 SECONDS' },
+        { label: '24 TOUCHES' },
+        { label: 'PERFORMANCE BEAT AT 0:20' },
+      ],
+    },
+  },
   sortOrder: 26,
   description:
     'Touch your thumb to each fingertip in sequence — index, middle, ring, little — as it lights up. 24 touches, with an unconditional performance-beat rush of rapid touches in the final 8 seconds.',

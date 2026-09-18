@@ -9,6 +9,34 @@ export const kandiBearersKedarnathConfig: GameConfig = {
   isKriya360: false,
   isVisible: true,
   isNewGame: true,
+  usesIsotropySetup: true,
+  isotropySetup: {
+    poster: {
+      heroImage: '/games/kandi-bearers-kedarnath/kandi-bearers-kedarnath-hero.png',
+      hook:
+        'The trail to Kedarnath climbs through the clouds, and every bearer carries a basket. At each rest stop, shrug your shoulders up to the light and settle them down with control.',
+      ctaLabel: 'Take the Trail',
+    },
+    briefing: {
+      runLabel: 'ONE RUN · 30 SECONDS',
+      sceneImage: '/games/kandi-bearers-kedarnath/kandi-bearers-kedarnath-hero.png',
+      sceneCaption: 'The mountain trail to Kedarnath, kandi bearers climbing past prayer flags.',
+      doTiles: ['SHRUG TO THE LIGHT', 'ARMS STAY STILL'],
+      movementSentence:
+        'Stand tall and shrug both shoulders up to each glowing height bar, then settle them down with control — the camera reads the shrug, you never touch the phone.',
+      outcomeLine: 'You get a Mobility score and a Muscle Age for this run.',
+      ctaLabel: 'Continue',
+    },
+    levelCard: {
+      cardImage: '/games/kandi-bearers-kedarnath/kandi-bearers-kedarnath-hero.png',
+      storyLine: 'One climb — twenty-four clean shrugs, then the Final Ascent at 0:20.',
+      tags: [
+        { label: '30 SECONDS' },
+        { label: '24 SHRUGS' },
+        { label: 'FINAL ASCENT AT 0:20' },
+      ],
+    },
+  },
   sortOrder: 28,
   description:
     'A standing shoulder-shrug game set on the trail to Kedarnath — shrug up to full height and settle back down with control, arms still, shoulders only. 30 seconds, with an unconditional rapid-fire Final Ascent at the 20-second mark.',

@@ -63,6 +63,13 @@ export interface HUDState {
   streakText: string;
   basketText: string;
   rushActive: boolean;
+  /** Numbers for the shared ActivityHud. Additive — the text fields above are unchanged. */
+  remainingMs: number;
+  countValue: number;
+  countTotal: number;
+  streakLit: number;
+  streakSize: number;
+  bonusCount: number;
 }
 
 /** Calibration UI state surfaced to the React overlay. */

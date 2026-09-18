@@ -90,6 +90,13 @@ export interface HUDState {
   legLabel: string;
   marksText: string;
   feathersText: string;
+  /** Numbers for the shared ActivityHud. Additive — the text fields above are unchanged. */
+  remainingMs: number;
+  countValue: number;
+  countTotal: number;
+  streakLit: number;
+  streakSize: number;
+  bonusCount: number;
 }
 
 /** Calibration UI state surfaced to the React overlay. */

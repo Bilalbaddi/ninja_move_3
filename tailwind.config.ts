@@ -10,6 +10,7 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        iso: { bg: '#0D0F12', accent: '#9CC2E6' },
         background: 'var(--color-background)',
         foreground: 'var(--color-foreground)',
         surface: {

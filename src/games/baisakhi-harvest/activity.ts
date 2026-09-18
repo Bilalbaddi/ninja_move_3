@@ -34,6 +34,10 @@ import type {
   NormalizedLandmark, Baseline, RawGameData,
   LandmarkRoles, FrameCallback, HUDState, Vec2,
 } from './types';
+import {
+  FramingProbe, PausableClock, registerPausableActivity, unregisterPausableActivity,
+  type FramingState, type PausableActivity,
+} from '@/lib/game/pause-contract';
 
 const GAME = {
   DURATION_MS:           30000,
@@ -189,7 +193,7 @@ export interface ActivityCallbacks {
   stopDetectionLoop:  () => void;
 }
 
-export interface ActivityEngine {
+export interface ActivityEngine extends PausableActivity {
   startGame: (baseline: Baseline) => void;
   stop:      () => void;
   getRawData: () => RawGameData;
@@ -199,6 +203,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   let running   = false;
   let startTime = 0;
   let bl: Baseline | null = null;
+  const clock = new PausableClock();
+  const framingProbe = new FramingProbe();
 
   let mode: 'base' | 'rush' | 'idle' = 'base';
   let rushChecked = false;
@@ -393,6 +399,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
   function _endGame() {
     running = false;
+    unregisterPausableActivity(engine);
     callbacks.stopDetectionLoop();
     cancelAllSpeech();
     playCompleteChime();
@@ -403,7 +410,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   function _onFrame(lm: NormalizedLandmark[] | null, ctx: CanvasRenderingContext2D, w: number, h: number) {
     if (!running || !bl) return;
 
-    const now = performance.now();
+    framingProbe.sample(performance.now(), !!lm && lm.length > 0);
+    if (clock.isPaused()) return;
+
+    const now = clock.nowMs();
     const elapsed = now - startTime;
 
     if (elapsed >= GAME.DURATION_MS) { _endGame(); return; }
@@ -508,19 +518,34 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       streakText: `${cleanStreak}`,
       sheavesText: `${wheatSheavesCollected}/${GAME.MAX_SHEAVES}`,
       rushActive: mode === 'rush',
+      remainingMs: Math.max(0, GAME.DURATION_MS - elapsed),
+      countValue: fullDepthRepsCompleted,
+      countTotal: GAME.REP_COUNT,
+      streakLit: cleanStreak % GAME.STREAK_FOR_SHEAF,
+      streakSize: GAME.STREAK_FOR_SHEAF,
+      bonusCount: wheatSheavesCollected,
     });
   }
 
-  return {
+  const engine: ActivityEngine = {
     startGame(baseline: Baseline) {
       running = true;
-      startTime = performance.now();
+      clock.start();
+      framingProbe.reset();
+      startTime = clock.nowMs();
+      registerPausableActivity(engine);
       bl = baseline;
       _resetState();
 
       callbacks.onHUDUpdate({
         timerText: '30s', repsText: `0/${GAME.REP_COUNT}`, streakText: '0',
         sheavesText: `0/${GAME.MAX_SHEAVES}`, rushActive: false,
+        remainingMs: GAME.DURATION_MS,
+        countValue: 0,
+        countTotal: GAME.REP_COUNT,
+        streakLit: 0,
+        streakSize: GAME.STREAK_FOR_SHEAF,
+        bonusCount: 0,
       });
 
       speak('Slide low from side to side, full depth toward the glowing mark, shoulders still.', 'high');
@@ -529,11 +554,32 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
     stop() {
       running = false;
+      unregisterPausableActivity(engine);
       callbacks.stopDetectionLoop();
     },
 
     getRawData() {
       return _getRawData();
     },
+
+    pause() {
+      if (!running) return;
+      clock.pause();
+      cancelAllSpeech();
+    },
+
+    resume() {
+      if (!running) return;
+      clock.resume();
+    },
+
+    isPaused() {
+      return clock.isPaused();
+    },
+
+    framing(): FramingState {
+      return framingProbe.state(performance.now());
+    },
   };
+  return engine;
 }

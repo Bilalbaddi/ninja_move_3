@@ -9,6 +9,34 @@ export const baisakhiHarvestConfig: GameConfig = {
   isKriya360: false,
   isVisible: true,
   isNewGame: true,
+  usesIsotropySetup: true,
+  isotropySetup: {
+    poster: {
+      heroImage: '/games/baisakhi-harvest/baisakhi-harvest-hero.png',
+      hook:
+        'The wheat is in and the dhol has started between the stacks. Slide low from side to side, full depth every time, as the drummers close in.',
+      ctaLabel: 'Join the Harvest',
+    },
+    briefing: {
+      runLabel: 'ONE RUN · 30 SECONDS',
+      sceneImage: '/games/baisakhi-harvest/baisakhi-harvest-hero.png',
+      sceneCaption: 'A Punjab wheat field at sunset, sheaves stacked high and the dhol already playing.',
+      doTiles: ['SLIDE LOW TO THE MARK', 'SHOULDERS STILL'],
+      movementSentence:
+        'Stand facing the camera and slide low toward each glowing mark, full depth, side to side — the camera reads the slide, you never touch the phone.',
+      outcomeLine: 'You get a Mobility score and a Muscle Age for this run.',
+      ctaLabel: 'Continue',
+    },
+    levelCard: {
+      cardImage: '/games/baisakhi-harvest/baisakhi-harvest-hero.png',
+      storyLine: 'One harvest dance — twenty full-depth slides, then the Golden Harvest Rush at 0:20.',
+      tags: [
+        { label: '30 SECONDS' },
+        { label: '20 SIDE-SLIDES' },
+        { label: 'GOLDEN HARVEST RUSH AT 0:20' },
+      ],
+    },
+  },
   sortOrder: 21,
   description:
     'Low, driving side-to-side squats between the wheat stacks — full depth to one side, then the other, as the dhol drums close in. 30 seconds, with an unconditional Golden Harvest Rush of double-reps in the final 8 seconds.',

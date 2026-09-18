@@ -9,6 +9,34 @@ export const zanskarIceCrossingConfig: GameConfig = {
   isKriya360: false,
   isVisible: true,
   isNewGame: true,
+  usesIsotropySetup: true,
+  isotropySetup: {
+    poster: {
+      heroImage: '/games/zanskar-ice-crossing/zanskar-ice-crossing-hero.png',
+      hook:
+        'The frozen river is the only road out of the valley. Lift your hips, hold them level, and march your knees one at a time — steady on the ice, all the way across.',
+      ctaLabel: 'Start the Crossing',
+    },
+    briefing: {
+      runLabel: 'ONE RUN · 30 SECONDS',
+      sceneImage: '/games/zanskar-ice-crossing/zanskar-ice-crossing-hero.png',
+      sceneCaption: 'The frozen Zanskar river in winter, a line of travellers resting on the ice.',
+      doTiles: ['HIPS UP, HELD LEVEL', 'MARCH TO THE MARK'],
+      movementSentence:
+        'Lie on your back side-on to the camera, lift your hips into a bridge, and march each knee toward its glowing mark — the camera reads the march, you never touch the phone.',
+      outcomeLine: 'You get a Balance score and a Muscle Age for this run.',
+      ctaLabel: 'Continue',
+    },
+    levelCard: {
+      cardImage: '/games/zanskar-ice-crossing/zanskar-ice-crossing-hero.png',
+      storyLine: 'One crossing — twenty clean marches, then the Frozen Crossing at 0:20.',
+      tags: [
+        { label: '30 SECONDS' },
+        { label: '20 MARCHES' },
+        { label: 'FROZEN CROSSING AT 0:20' },
+      ],
+    },
+  },
   sortOrder: 24,
   description:
     'A supine hip-raised bridge with alternating knee marches — hips lifted and held level while the legs move. 30 seconds, 20 march opportunities, with a rapid 8-second Frozen Crossing at the 20-second mark.',

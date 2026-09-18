@@ -9,6 +9,34 @@ export const pugmarkTrailConfig: GameConfig = {
   isKriya360: false,
   isVisible: true,
   isNewGame: true,
+  usesIsotropySetup: true,
+  isotropySetup: {
+    poster: {
+      heroImage: '/games/pugmark-trail/pugmark-trail-hero.png',
+      hook:
+        'Fresh pugmarks in the sal forest. Move low and quiet, reach out and hold dead still — and when the langur calls, do not flinch.',
+      ctaLabel: 'Follow the Trail',
+    },
+    briefing: {
+      runLabel: 'ONE RUN · 30 SECONDS',
+      sceneImage: '/games/pugmark-trail/pugmark-trail-hero.png',
+      sceneCaption: 'Kanha\'s sal forest at dawn, a line of fresh pugmarks in the soft earth.',
+      doTiles: ['REACH AND HOLD', 'HIPS STAY SQUARE'],
+      movementSentence:
+        'On hands and knees, reach one hand forward and the opposite leg back to the glowing marks, and hold — the camera reads the hold, you never touch the phone.',
+      outcomeLine: 'You get a Balance score and a Muscle Age for this run.',
+      ctaLabel: 'Continue',
+    },
+    levelCard: {
+      cardImage: '/games/pugmark-trail/pugmark-trail-hero.png',
+      storyLine: 'One dawn round — fifteen reach-and-holds, side to side, with a langur alarm call at any moment.',
+      tags: [
+        { label: '30 SECONDS' },
+        { label: '15 HOLDS' },
+        { label: 'LANGUR ALARM CALL' },
+      ],
+    },
+  },
   sortOrder: 20,
   description:
     'Down on hands and knees, reach one arm forward and the opposite leg back, and hold — an unpredictable langur alarm call tests whether you can hold your ground. 30 seconds, no rush, alternating sides.',

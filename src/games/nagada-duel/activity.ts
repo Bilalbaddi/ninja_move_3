@@ -17,6 +17,10 @@ import type {
   NormalizedLandmark, CalibrationData, RawGameData, HUDState, FrameCallback,
   PlankPosition, CueType,
 } from './types';
+import {
+  FramingProbe, PausableClock, registerPausableActivity, unregisterPausableActivity,
+  type FramingState, type PausableActivity,
+} from '@/lib/game/pause-contract';
 
 const GAME = {
   DURATION_MS:        30000,
@@ -128,7 +132,7 @@ export interface ActivityCallbacks {
   onComplete:  (rawData: RawGameData) => void;
 }
 
-export interface ActivityEngine {
+export interface ActivityEngine extends PausableActivity {
   startGame: (calData: CalibrationData) => void;
   stop:      () => void;
   getRawData: () => RawGameData;
@@ -137,6 +141,9 @@ export interface ActivityEngine {
 export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngine {
   let running   = false;
   let startTime = 0;
+
+  const clock = new PausableClock();
+  const framingProbe = new FramingProbe();
 
   let schedule: ScheduledCue[] = [];
   let cueIdx = 0;
@@ -280,6 +287,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
   function _endGame(now: number) {
     running = false;
+    unregisterPausableActivity(engine);
     callbacks.stopDetectionLoop();
     cancelAllSpeech();
     if (activeCue && !activeCue.resolved) _forceExpire(activeCue);
@@ -292,7 +300,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   function _onFrame(lm: NormalizedLandmark[] | null, ctx: CanvasRenderingContext2D, w: number, h: number) {
     if (!running) return;
 
-    const now     = performance.now();
+    framingProbe.sample(performance.now(), !!lm && lm.length > 0);
+    if (clock.isPaused()) return;
+
+    const now     = clock.nowMs();
     const elapsed = now - startTime;
 
     if (elapsed >= GAME.DURATION_MS) { _endGame(now); return; }
@@ -334,14 +345,23 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       embersText: `${embersCollected}/${GAME.MAX_EMBERS}`,
       streakText: `${currentStreak}/${GAME.STREAK_TARGET}`,
       stormActive,
+      remainingMs: Math.max(0, GAME.DURATION_MS - elapsed),
+      countValue: embersCollected,
+      countTotal: GAME.MAX_EMBERS,
+      streakLit: currentStreak % GAME.STREAK_TARGET,
+      streakSize: GAME.STREAK_TARGET,
+      bonusCount: stormCuesAnswered,
     });
   }
 
-  return {
+  const engine: ActivityEngine = {
     startGame(calData: CalibrationData) {
       void calData;
       running = true;
-      startTime = performance.now();
+      clock.start();
+      framingProbe.reset();
+      startTime = clock.nowMs();
+      registerPausableActivity(engine);
       _resetState();
 
       callbacks.onHUDUpdate({
@@ -349,6 +369,12 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
         embersText: `0/${GAME.MAX_EMBERS}`,
         streakText: `0/${GAME.STREAK_TARGET}`,
         stormActive: false,
+        remainingMs: GAME.DURATION_MS,
+        countValue: 0,
+        countTotal: GAME.MAX_EMBERS,
+        streakLit: 0,
+        streakSize: GAME.STREAK_TARGET,
+        bonusCount: 0,
       });
 
       speak('The duel begins. Low beat, drop to your forearms. High beat, push up to your hands.', 'high');
@@ -357,11 +383,32 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
     stop() {
       running = false;
+      unregisterPausableActivity(engine);
       callbacks.stopDetectionLoop();
     },
 
     getRawData() {
       return _getRawData();
     },
+
+    pause() {
+      if (!running) return;
+      clock.pause();
+      cancelAllSpeech();
+    },
+
+    resume() {
+      if (!running) return;
+      clock.resume();
+    },
+
+    isPaused() {
+      return clock.isPaused();
+    },
+
+    framing(): FramingState {
+      return framingProbe.state(performance.now());
+    },
   };
+  return engine;
 }

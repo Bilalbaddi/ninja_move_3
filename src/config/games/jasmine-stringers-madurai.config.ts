@@ -9,6 +9,34 @@ export const jasmineStringersMaduraiConfig: GameConfig = {
   isKriya360: false,
   isVisible: true,
   isNewGame: true,
+  usesIsotropySetup: true,
+  isotropySetup: {
+    poster: {
+      heroImage: '/games/jasmine-stringers-madurai/jasmine-stringers-madurai-hero.png',
+      hook:
+        'Dawn at the Madurai flower market, baskets of tight jasmine buds waiting. Spread your fingers wide to catch each one, close them to a full fist to gather — the first garland is due at the temple.',
+      ctaLabel: 'Take a Basket',
+    },
+    briefing: {
+      runLabel: 'ONE RUN · 30 SECONDS',
+      sceneImage: '/games/jasmine-stringers-madurai/jasmine-stringers-madurai-hero.png',
+      sceneCaption: 'The flower market beside Meenakshi Temple before dawn, baskets heaped with jasmine.',
+      doTiles: ['SPREAD TO CATCH', 'FIST TO GATHER'],
+      movementSentence:
+        'Hold your hands up to the camera, spread your fingers wide as each bud falls, then close to a full fist to catch it — the camera reads your hands, you never touch the phone.',
+      outcomeLine: 'You get a Range of Motion score and a Muscle Age for this run.',
+      ctaLabel: 'Continue',
+    },
+    levelCard: {
+      cardImage: '/games/jasmine-stringers-madurai/jasmine-stringers-madurai-hero.png',
+      storyLine: 'One morning at the market — twenty clean catches, then the Thousand-Petal Rush at 0:20.',
+      tags: [
+        { label: '30 SECONDS' },
+        { label: '20 CATCHES' },
+        { label: 'THOUSAND-PETAL RUSH AT 0:20' },
+      ],
+    },
+  },
   sortOrder: 20,
   description:
     'Fingers spread wide to catch a falling jasmine bud, then close to a full fist to gather it — 20 catches, with a rapid-fire Thousand-Petal Rush in the final 8 seconds.',

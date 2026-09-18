@@ -36,6 +36,10 @@ import {
 import type {
   HandLandmark, CalibrationData, RawGameData, HUDState, HandFrameCallback,
 } from './types';
+import {
+  FramingProbe, PausableClock, registerPausableActivity, unregisterPausableActivity,
+  type FramingState, type PausableActivity,
+} from '@/lib/game/pause-contract';
 
 type FingerKey = 'index' | 'middle' | 'ring' | 'pinky';
 
@@ -138,7 +142,7 @@ export interface ActivityCallbacks {
   onComplete: (rawData: RawGameData) => void;
 }
 
-export interface ActivityEngine {
+export interface ActivityEngine extends PausableActivity {
   startGame: (calData: CalibrationData) => void;
   stop: () => void;
   getRawData: () => RawGameData;
@@ -147,6 +151,8 @@ export interface ActivityEngine {
 export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngine {
   let running = false;
   let startTime = 0;
+  const clock = new PausableClock();
+  const framingProbe = new FramingProbe();
 
   const distEma: { v: FingerDistances | null; primed: boolean } = { v: null, primed: false };
 
@@ -311,6 +317,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
   function _endGame() {
     running = false;
+    unregisterPausableActivity(engine);
     callbacks.stopDetectionLoop();
     cancelAllSpeech();
     if (activeBase && !activeBase.resolved) _resolveBaseMiss(activeBase);
@@ -323,7 +330,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   function _onFrame(hands: HandLandmark[][] | null, ctx: CanvasRenderingContext2D, w: number, h: number) {
     if (!running) return;
 
-    const now = performance.now();
+    framingProbe.sample(performance.now(), !!hands && hands.length > 0);
+    if (clock.isPaused()) return;
+
+    const now = clock.nowMs();
     const elapsed = now - startTime;
 
     if (elapsed >= GAME.DURATION_MS) { _endGame(); return; }
@@ -395,32 +405,68 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       streakText: `${cleanStreak}`,
       kireetaText: `${beatCountsCollected}/${GAME.MAX_BEAT_COUNTS}`,
       performanceBeatActive: mode === 'perf',
+      remainingMs: Math.max(0, GAME.DURATION_MS - elapsed),
+      countValue: correctTouchesCompleted,
+      countTotal: GAME.BASE_TOUCH_COUNT,
+      streakLit: cleanStreak % GAME.STREAK_WINDOW,
+      streakSize: GAME.STREAK_WINDOW,
+      bonusCount: beatCountsCollected,
     });
   }
 
-  return {
+  const engine: ActivityEngine = {
     startGame(calData: CalibrationData) {
       running = true;
-      startTime = performance.now();
+      clock.start();
+      framingProbe.reset();
+      startTime = clock.nowMs();
       _resetState();
       handEverDetected = calData.handDetected;
 
       callbacks.onHUDUpdate({
         timerText: '30s', touchesText: `0/${GAME.BASE_TOUCH_COUNT}`,
         streakText: '0', kireetaText: `0/${GAME.MAX_BEAT_COUNTS}`, performanceBeatActive: false,
+        remainingMs: GAME.DURATION_MS,
+        countValue: 0,
+        countTotal: GAME.BASE_TOUCH_COUNT,
+        streakLit: 0,
+        streakSize: GAME.STREAK_WINDOW,
+        bonusCount: 0,
       });
 
       speak('The counting begins. Touch your thumb to each fingertip in order — index, middle, ring, little.', 'high');
       callbacks.startDetectionLoop(_onFrame);
+      registerPausableActivity(engine);
     },
 
     stop() {
       running = false;
+      unregisterPausableActivity(engine);
       callbacks.stopDetectionLoop();
     },
 
     getRawData() {
       return _getRawData();
     },
+
+    pause() {
+      if (!running) return;
+      clock.pause();
+      cancelAllSpeech();
+    },
+
+    resume() {
+      if (!running) return;
+      clock.resume();
+    },
+
+    isPaused() {
+      return clock.isPaused();
+    },
+
+    framing(): FramingState {
+      return framingProbe.state(performance.now());
+    },
   };
+  return engine;
 }

@@ -60,12 +60,18 @@ export interface PosterBriefingLayerProps {
   palette: GamePalette;
   /** User tapped the briefing screen's CTA — advance to the next shell layer. */
   onContinue: () => void;
+  /**
+   * Skip the mission-brief screen: the poster's CTA calls `onContinue`
+   * directly. Used by the isotropy flow, which follows the reference flow
+   * (no briefing screen). Default false keeps the two-screen behaviour.
+   */
+  skipBriefing?: boolean;
 }
 
 type Step = 'poster' | 'briefing';
 
 /** Screens 1+2 of the isotropy-styled reskin: mission poster then mission brief. */
-export function PosterBriefingLayer({ config, palette, onContinue }: PosterBriefingLayerProps) {
+export function PosterBriefingLayer({ config, palette, onContinue, skipBriefing = false }: PosterBriefingLayerProps) {
   const [step, setStep] = useState<Step>('poster');
   const [shareUrl, setShareUrl] = useState('');
   const content = config.isotropySetup;
@@ -188,7 +194,7 @@ export function PosterBriefingLayer({ config, palette, onContinue }: PosterBrief
           </p>
 
           <div className="mt-6">
-            <PillButton palette={palette} onClick={() => setStep('briefing')}>
+            <PillButton palette={palette} onClick={skipBriefing ? onContinue : () => setStep('briefing')}>
               {content.poster.ctaLabel}
             </PillButton>
           </div>

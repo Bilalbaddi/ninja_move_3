@@ -9,6 +9,34 @@ export const flamingoWatchRannConfig: GameConfig = {
   isKriya360: false,
   isVisible: true,
   isNewGame: true,
+  usesIsotropySetup: true,
+  isotropySetup: {
+    poster: {
+      heroImage: '/games/flamingo-watch-rann/flamingo-watch-rann-hero.png',
+      hook:
+        'Pink wings fill the white salt flats. Stand on one leg, hinge low to read the water, rise without a sound — and never put the second foot down.',
+      ctaLabel: 'Start the Watch',
+    },
+    briefing: {
+      runLabel: 'ONE RUN · 20 SECONDS',
+      sceneImage: '/games/flamingo-watch-rann/flamingo-watch-rann-hero.png',
+      sceneCaption: 'The salt flats of the Rann at first light, flamingos wading in the shallows.',
+      doTiles: ['REACH THE SALT-MARK', 'KEEP THE FOOT UP'],
+      movementSentence:
+        'Balance on one leg, hinge from the hip to reach each glowing mark with your opposite hand, then rise — the camera reads the reach, you never touch the phone.',
+      outcomeLine: 'You get a Balance score and a Muscle Age for this run.',
+      ctaLabel: 'Continue',
+    },
+    levelCard: {
+      cardImage: '/games/flamingo-watch-rann/flamingo-watch-rann-hero.png',
+      storyLine: 'Two quiet watches — four salt-marks on the right leg, then four on the left.',
+      tags: [
+        { label: '20 SECONDS' },
+        { label: '4 MARKS EACH LEG' },
+        { label: 'RIGHT, THEN LEFT' },
+      ],
+    },
+  },
   sortOrder: 20,
   description:
     'Single-leg standing balance with a controlled hip-hinge reach — right leg then left, four salt-marks each, ten seconds a side.',

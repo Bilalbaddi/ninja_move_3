@@ -2,7 +2,7 @@
  * Landing page — Kriya Move launcher.
  *
  * Ported to match the Kriya V3 /app/move launcher design: ambient background
- * blobs + "Movement Play" title block, then the interactive category filter +
+ * blobs + "the Isotropy Games page (The five)" title block, then the interactive category filter +
  * animated game-card grid (GameCatalog client island). Driven by
  * VISIBLE_GAME_CONFIGS so the grid and the registry never drift.
  *
@@ -10,7 +10,8 @@
  * (ported from V3's src/styles/redesign/move.css + tokens.css).
  */
 import { VISIBLE_GAME_CONFIGS } from '@/config/games';
-import { GameCatalog } from '@/components/move/game-catalog';
+import FiveGamesScreen from '@/components/isotropy/screens/five-games';
+import { buildFiveGamesModel } from '@/lib/isotropy/five-games-model';
 
 // BRANCH-ONLY DEMO SCOPING — feat/new_games-ui-chagned
 // Restricts the visible game catalogue to the 5 games under review.
@@ -21,6 +22,21 @@ const DEMO_VISIBLE_GAMES = [
   'bhangra-kickback',
   'mallakhamb-pole',
   'living-root-bridge',
+  'ghat-akhada',
+  'sonmarg-snow-signal',
+  'flamingo-watch-rann',
+  'pugmark-trail',
+  'konark-wheel',
+  'jasmine-stringers-madurai',
+  'ras-lila-manipur',
+  'baisakhi-harvest',
+  'bihu-boat-race',
+  'net-haulers-neil-island',
+  'zanskar-ice-crossing',
+  'mango-orchards-andhra',
+  'yakshagana-count',
+  'gaur-dance-bastar',
+  'kandi-bearers-kedarnath',
 ] as const;
 
 const DEMO_GAME_CONFIGS = VISIBLE_GAME_CONFIGS.filter((game) =>
@@ -28,29 +44,5 @@ const DEMO_GAME_CONFIGS = VISIBLE_GAME_CONFIGS.filter((game) =>
 );
 
 export default function LandingPage() {
-  return (
-    <div className="rdx-page">
-      <div className="rdx-move rdx-screen">
-        {/* Ambient background blobs */}
-        <div className="bg-blob b1" />
-        <div className="bg-blob b2" />
-
-        <main className="content">
-          {/* Title block */}
-          <div className="title-block">
-            <h1 className="page-title">
-              Movement
-              <span className="title-play">Play</span>
-            </h1>
-            <p className="page-sub">
-              Interactive games to assess and improve your movement health
-            </p>
-          </div>
-
-          {/* Filters + animated game grid */}
-          <GameCatalog games={DEMO_GAME_CONFIGS} />
-        </main>
-      </div>
-    </div>
-  );
+  return <FiveGamesScreen model={buildFiveGamesModel(DEMO_GAME_CONFIGS)} />;
 }

@@ -9,6 +9,34 @@ export const netHaulersNeilIslandConfig: GameConfig = {
   isKriya360: false,
   isVisible: true,
   isNewGame: true,
+  usesIsotropySetup: true,
+  isotropySetup: {
+    poster: {
+      heroImage: '/games/net-haulers-neil-island/net-haulers-neil-island-hero.png',
+      hook:
+        'The morning catch is coming in on a hand-hauled rope. Pull your elbows back with every heave, reach forward, and pull again until the anchor breaks the surface.',
+      ctaLabel: 'Grab the Rope',
+    },
+    briefing: {
+      runLabel: 'ONE RUN · 30 SECONDS',
+      sceneImage: '/games/net-haulers-neil-island/net-haulers-neil-island-hero.png',
+      sceneCaption: 'A fishing crew hauling nets onto the beach at Neil Island at sunrise.',
+      doTiles: ['ELBOWS BACK', 'REACH TO RESET'],
+      movementSentence:
+        'Face the camera, pull both elbows back past your sides on each glowing rope-loop, then reach forward to reset — the camera reads the pull, you never touch the phone.',
+      outcomeLine: 'You get a Range of Motion score and a Muscle Age for this run.',
+      ctaLabel: 'Continue',
+    },
+    levelCard: {
+      cardImage: '/games/net-haulers-neil-island/net-haulers-neil-island-hero.png',
+      storyLine: 'One morning haul — twenty clean pulls, then the Tide Turn at 0:20.',
+      tags: [
+        { label: '30 SECONDS' },
+        { label: '20 PULLS' },
+        { label: 'TIDE TURN AT 0:20' },
+      ],
+    },
+  },
   sortOrder: 23,
   description:
     'Hand-over-hand rope pulls, elbows driving back with every heave — 30 seconds, 20 pull opportunities, with a rapid 8-second Tide Turn at the 20-second mark.',

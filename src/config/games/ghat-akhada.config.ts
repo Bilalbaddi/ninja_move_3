@@ -9,6 +9,34 @@ export const ghatAkhadaConfig: GameConfig = {
   isKriya360: false,
   isVisible: true,
   isNewGame: true,
+  usesIsotropySetup: true,
+  isotropySetup: {
+    poster: {
+      heroImage: '/games/ghat-akhada/ghat-akhada-hero.png',
+      hook:
+        'The guru is counting and the red mud is packed smooth. Lower to every print, full depth, and push back up clean — the whole pit is watching.',
+      ctaLabel: 'Enter the Akhada',
+    },
+    briefing: {
+      runLabel: 'ONE RUN · 30 SECONDS',
+      sceneImage: '/games/ghat-akhada/ghat-akhada-hero.png',
+      sceneCaption: 'A ghat-side wrestling pit at dawn, the guru counting over the packed red mud.',
+      doTiles: ['PRESS TO THE PRINT', 'SKIP THE DECOY'],
+      movementSentence:
+        'Hold a diamond-hand plank, then lower your chest to each glowing handprint and push back up — the camera reads the rep, you never touch the phone.',
+      outcomeLine: 'You get a Mobility score and a Muscle Age for this run.',
+      ctaLabel: 'Continue',
+    },
+    levelCard: {
+      cardImage: '/games/ghat-akhada/ghat-akhada-hero.png',
+      storyLine: 'One run in the akhada — twenty full-depth reps, and a Guru\'s Challenge if your streak holds to 0:20.',
+      tags: [
+        { label: '30 SECONDS' },
+        { label: '20 REPS' },
+        { label: 'GURU\'S CHALLENGE AT 0:20' },
+      ],
+    },
+  },
   sortOrder: 20,
   description:
     'Diamond-hand press-ups in the akhada mud — hands under your chest, full depth, every rep. 30 seconds, with a rapid-fire Guru\'s Challenge if your streak is still alive at the 20-second mark.',

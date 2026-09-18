@@ -9,6 +9,34 @@ export const gaurDanceBastarConfig: GameConfig = {
   isKriya360: false,
   isVisible: true,
   isNewGame: true,
+  usesIsotropySetup: true,
+  isotropySetup: {
+    poster: {
+      heroImage: '/games/gaur-dance-bastar/gaur-dance-bastar-hero.png',
+      hook:
+        'The drums are rising and the horned headdresses are on. Kick each straight leg back and up to the glowing mark, lower it with control, and join the circle.',
+      ctaLabel: 'Join the Circle',
+    },
+    briefing: {
+      runLabel: 'ONE RUN · 30 SECONDS',
+      sceneImage: '/games/gaur-dance-bastar/gaur-dance-bastar-hero.png',
+      sceneCaption: 'A night gathering in Bastar, dancers in bison-horn headdresses around the fire.',
+      doTiles: ['KICK BACK AND UP', 'LOWER WITH CONTROL'],
+      movementSentence:
+        'Stand facing the camera, kick one straight leg back and up to the glowing mark, then lower it with control — the camera reads the kick, you never touch the phone.',
+      outcomeLine: 'You get a Range of Motion score and a Muscle Age for this run.',
+      ctaLabel: 'Continue',
+    },
+    levelCard: {
+      cardImage: '/games/gaur-dance-bastar/gaur-dance-bastar-hero.png',
+      storyLine: 'One night of dancing — twenty clean kicks, then the Festival Circle at 0:20.',
+      tags: [
+        { label: '30 SECONDS' },
+        { label: '20 KICKS' },
+        { label: 'FESTIVAL CIRCLE AT 0:20' },
+      ],
+    },
+  },
   sortOrder: 27,
   description:
     'Straight-leg kicks driven back and up to a glowing mark behind the heel — 30 seconds, 20 kick opportunities, with a rapid 8-second Festival Circle at the 20-second mark.',

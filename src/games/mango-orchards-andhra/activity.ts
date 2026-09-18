@@ -38,6 +38,10 @@ import {
 import type {
   NormalizedLandmark, Baseline, RawGameData, LandmarkRoles, FrameCallback, HUDState,
 } from './types';
+import {
+  FramingProbe, PausableClock, registerPausableActivity, unregisterPausableActivity,
+  type FramingState, type PausableActivity,
+} from '@/lib/game/pause-contract';
 
 const GAME = {
   DURATION_MS:            30000,
@@ -156,7 +160,7 @@ export interface ActivityCallbacks {
   onComplete:  (rawData: RawGameData) => void;
 }
 
-export interface ActivityEngine {
+export interface ActivityEngine extends PausableActivity {
   startGame: (calData: Baseline) => void;
   stop:      () => void;
   getRawData: () => RawGameData;
@@ -166,6 +170,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   let running   = false;
   let startTime = 0;
   let bl: Baseline | null = null;
+  const clock = new PausableClock();
+  const framingProbe = new FramingProbe();
 
   let schedule: ScheduledPick[] = [];
   let pickIdx = 0;
@@ -306,6 +312,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
   function _endGame() {
     running = false;
+    unregisterPausableActivity(engine);
     callbacks.stopDetectionLoop();
     cancelAllSpeech();
     if (activePick && !activePick.resolved) _resolveMissed(activePick);
@@ -317,7 +324,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   function _onFrame(lm: NormalizedLandmark[] | null, ctx: CanvasRenderingContext2D, w: number, h: number) {
     if (!running || !bl) return;
 
-    const now     = performance.now();
+    framingProbe.sample(performance.now(), !!lm && lm.length > 0);
+    if (clock.isPaused()) return;
+
+    const now     = clock.nowMs();
     const elapsed = now - startTime;
 
     if (elapsed >= GAME.DURATION_MS) { _endGame(); return; }
@@ -366,13 +376,22 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       streakText: `${currentStreak}/${GAME.STREAK_FOR_MANGO}`,
       basketText: `${ripeMangoesCollected}/${GAME.MAX_MANGOES}`,
       rushActive,
+      remainingMs: Math.max(0, GAME.DURATION_MS - elapsed),
+      countValue: cleanPicksCompleted,
+      countTotal: GAME.BASE_PICKS,
+      streakLit: currentStreak % GAME.STREAK_FOR_MANGO,
+      streakSize: GAME.STREAK_FOR_MANGO,
+      bonusCount: ripeMangoesCollected,
     });
   }
 
-  return {
+  const engine: ActivityEngine = {
     startGame(calData: Baseline) {
       running = true;
-      startTime = performance.now();
+      clock.start();
+      framingProbe.reset();
+      startTime = clock.nowMs();
+      registerPausableActivity(engine);
       bl = calData;
       _resetState();
 
@@ -382,6 +401,12 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
         streakText: `0/${GAME.STREAK_FOR_MANGO}`,
         basketText: `0/${GAME.MAX_MANGOES}`,
         rushActive: false,
+        remainingMs: GAME.DURATION_MS,
+        countValue: 0,
+        countTotal: GAME.BASE_PICKS,
+        streakLit: 0,
+        streakSize: GAME.STREAK_FOR_MANGO,
+        bonusCount: 0,
       });
 
       speak('The harvest begins. Reach both arms fully forward to the mango, then bring them back to your body.', 'high');
@@ -390,11 +415,32 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
     stop() {
       running = false;
+      unregisterPausableActivity(engine);
       callbacks.stopDetectionLoop();
     },
 
     getRawData() {
       return _getRawData();
     },
+
+    pause() {
+      if (!running) return;
+      clock.pause();
+      cancelAllSpeech();
+    },
+
+    resume() {
+      if (!running) return;
+      clock.resume();
+    },
+
+    isPaused() {
+      return clock.isPaused();
+    },
+
+    framing(): FramingState {
+      return framingProbe.state(performance.now());
+    },
   };
+  return engine;
 }

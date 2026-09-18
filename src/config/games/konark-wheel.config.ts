@@ -9,6 +9,34 @@ export const konarkWheelConfig: GameConfig = {
   isKriya360: false,
   isVisible: true,
   isNewGame: true,
+  usesIsotropySetup: true,
+  isotropySetup: {
+    poster: {
+      heroImage: '/games/konark-wheel/konark-wheel-hero.png',
+      hook:
+        'Dawn at the Sun Temple, the stone wheels warming in the light. Hold the chauka, switch your knees side to side, and keep your shoulders as still as the stone.',
+      ctaLabel: 'Take the Stance',
+    },
+    briefing: {
+      runLabel: 'ONE RUN · 30 SECONDS',
+      sceneImage: '/games/konark-wheel/konark-wheel-hero.png',
+      sceneCaption: 'The carved stone wheels of the Konark Sun Temple at sunrise.',
+      doTiles: ['KNEES TO THE MARK', 'SHOULDERS STILL'],
+      movementSentence:
+        'Sink into a grounded chauka stance and turn both knees toward each glowing mark, side to side — the camera reads the switch, you never touch the phone.',
+      outcomeLine: 'You get a Mobility score and a Muscle Age for this run.',
+      ctaLabel: 'Continue',
+    },
+    levelCard: {
+      cardImage: '/games/konark-wheel/konark-wheel-hero.png',
+      storyLine: 'One dawn practice — twenty clean switches, then the Utsav double-switch rush at 0:20.',
+      tags: [
+        { label: '30 SECONDS' },
+        { label: '20 SWITCHES' },
+        { label: 'UTSAV AT 0:20' },
+      ],
+    },
+  },
   sortOrder: 20,
   description:
     'Grounded chauka stance, knees switching side to side beneath a still upper body — the foundation every classical Odissi pose is built from. 30 seconds, with an unconditional Utsav rush of double-switches in the final 8 seconds.',

@@ -20,7 +20,9 @@ import type {
   RawGameData, FrameCallback, CalibrationUIState, HUDState, LegResult,
 } from '@/games/flamingo-watch-rann/types';
 import type { GameResult } from '@/lib/game/use-game-store';
-import { CalibrationOverlay } from '@/components/games/calibration-overlay';
+import { CalibrationOverlay } from '@/components/games/shared/calibration-overlay-iso';
+import ActivityHud from '@/components/games/shared/activity-hud';
+import { HUD_BELOW_MESSAGE_PX, HUD_ROW2_TOP_CSS, HUD_SCORE_RIGHT_CSS } from '@/lib/game/hud-regions';
 
 type Phase = 'init' | 'loading' | 'calibRight' | 'playRight' | 'switch' | 'calibLeft' | 'playLeft' | 'done';
 
@@ -49,6 +51,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   });
   const [hud, setHud] = useState<HUDState>({
     timerText: '10s', legLabel: 'Right leg watch', marksText: '0 / 4', feathersText: '0/2',
+    remainingMs: 10000, countValue: 0, countTotal: 4, streakLit: 0, streakSize: 4, bonusCount: 0,
   });
   const [switchCountdown, setSwitchCountdown] = useState(4);
   const [poseLost, setPoseLost] = useState(false);
@@ -285,6 +288,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
 
     return () => {
       alive = false;
+      engines.activity?.stopLeg();
       if (switchIntervalId) clearInterval(switchIntervalId);
       stopDetLoop();
       if (stream) stream.getTracks().forEach(t => t.stop());
@@ -359,22 +363,18 @@ export function GameLayer({ onComplete }: GameLayerProps) {
 
       {showHUD && (
         <>
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 pointer-events-none">
-            <p className="text-white font-bold text-[20px] tabular-nums drop-shadow-lg">
-              {hud.timerText}
-            </p>
-          </div>
-
-          <div className="absolute top-4 left-4 pointer-events-none">
-            <p className="text-slate-300 text-[13px] font-semibold drop-shadow">
-              {hud.legLabel}
-            </p>
-          </div>
-
-          <div className="absolute top-3 right-4 text-right pointer-events-none">
-            <p className="text-[9px] text-slate-400 uppercase tracking-wider">MARKS</p>
-            <p className="text-white font-bold text-[17px] tabular-nums">{hud.marksText}</p>
-          </div>
+          <ActivityHud
+            remainMs={hud.remainingMs}
+            durationMs={10000}
+            phase={{ label: hud.legLabel, count: hud.streakSize, lit: hud.streakLit }}
+            score={null}
+            tally={{ value: hud.countValue, total: hud.countTotal, label: 'marks' }}
+            chips={[{ id: 'bonus', count: hud.bonusCount, label: 'Feather', tone: 'gain' }]}
+            paused={false}
+            scoreRightCss={HUD_SCORE_RIGHT_CSS}
+            row2TopCss={HUD_ROW2_TOP_CSS}
+            belowMessageTopCss={`calc(${HUD_BELOW_MESSAGE_PX}px + env(safe-area-inset-top, 0px))`}
+          />
         </>
       )}
 

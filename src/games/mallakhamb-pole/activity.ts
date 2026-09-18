@@ -34,6 +34,10 @@ import type {
   NormalizedLandmark, CalibrationData, RawGameData, HUDState, FrameCallback,
   LandmarkRoles,
 } from './types';
+import {
+  FramingProbe, PausableClock, registerPausableActivity, unregisterPausableActivity,
+  type FramingState, type PausableActivity,
+} from '@/lib/game/pause-contract';
 
 const GAME = {
   DURATION_MS: 30000,
@@ -138,7 +142,7 @@ export interface ActivityCallbacks {
   onComplete:  (rawData: RawGameData) => void;
 }
 
-export interface ActivityEngine {
+export interface ActivityEngine extends PausableActivity {
   startGame: (calData: CalibrationData) => void;
   stop:      () => void;
   getRawData: () => RawGameData;
@@ -147,6 +151,9 @@ export interface ActivityEngine {
 export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngine {
   let running   = false;
   let startTime = 0;
+
+  const clock = new PausableClock();
+  const framingProbe = new FramingProbe();
   let cal: CalibrationData | null = null;
 
   let baseSchedule: ScheduledHold[] = [];
@@ -233,7 +240,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     sagFaults++;
     _breakStreak();
     sfxSagFault();
-    lastFaultMs = performance.now();
+    lastFaultMs = clock.nowMs();
     a.resolved = true;
   }
 
@@ -272,7 +279,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   function _resolveExhFault(a: ActiveHold) {
     sagFaults++;
     sfxSagFault();
-    lastFaultMs = performance.now();
+    lastFaultMs = clock.nowMs();
     a.resolved = true;
   }
 
@@ -308,6 +315,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
   function _endGame() {
     running = false;
+    unregisterPausableActivity(engine);
     callbacks.stopDetectionLoop();
     cancelAllSpeech();
     playCompleteChime();
@@ -318,7 +326,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   function _onFrame(lm: NormalizedLandmark[] | null, ctx: CanvasRenderingContext2D, w: number, h: number) {
     if (!running || !cal) return;
 
-    const now = performance.now();
+    framingProbe.sample(performance.now(), !!lm && lm.length > 0);
+    if (clock.isPaused()) return;
+
+    const now = clock.nowMs();
     const elapsed = now - startTime;
 
     if (elapsed >= GAME.DURATION_MS) { _endGame(); return; }
@@ -373,19 +384,34 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       streakText: `${cleanStreak}`,
       knotsText: `${ropeKnotsCollected}/${GAME.MAX_KNOTS}`,
       exhibitionActive: exhibitionTriggered && !exhibitionEnded,
+      remainingMs: Math.max(0, GAME.DURATION_MS - elapsed),
+      countValue: cleanHoldsCompleted,
+      countTotal: GAME.BASE_HOLD_COUNT,
+      streakLit: cleanStreak % GAME.STREAK_WINDOW,
+      streakSize: GAME.STREAK_WINDOW,
+      bonusCount: ropeKnotsCollected,
     });
   }
 
-  return {
+  const engine: ActivityEngine = {
     startGame(calData: CalibrationData) {
       running = true;
-      startTime = performance.now();
+      clock.start();
+      framingProbe.reset();
+      startTime = clock.nowMs();
+      registerPausableActivity(engine);
       cal = calData;
       _resetState();
 
       callbacks.onHUDUpdate({
         timerText: '30s', holdsText: `0/${GAME.BASE_HOLD_COUNT}`,
         streakText: '0', knotsText: `0/${GAME.MAX_KNOTS}`, exhibitionActive: false,
+        remainingMs: GAME.DURATION_MS,
+        countValue: 0,
+        countTotal: GAME.BASE_HOLD_COUNT,
+        streakLit: 0,
+        streakSize: GAME.STREAK_WINDOW,
+        bonusCount: 0,
       });
 
       speak('Lift into the table. Full height, held steady, every time.', 'high');
@@ -394,11 +420,32 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
     stop() {
       running = false;
+      unregisterPausableActivity(engine);
       callbacks.stopDetectionLoop();
     },
 
     getRawData() {
       return _getRawData();
     },
+
+    pause() {
+      if (!running) return;
+      clock.pause();
+      cancelAllSpeech();
+    },
+
+    resume() {
+      if (!running) return;
+      clock.resume();
+    },
+
+    isPaused() {
+      return clock.isPaused();
+    },
+
+    framing(): FramingState {
+      return framingProbe.state(performance.now());
+    },
   };
+  return engine;
 }

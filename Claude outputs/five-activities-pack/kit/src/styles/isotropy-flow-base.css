@@ -1,0 +1,11 @@
+/* The .iso root: every ported Isotropy screen renders inside it. */
+.iso {
+  background: var(--bg);
+  color: var(--ink);
+  min-height: 100svh;
+  font-family: var(--font-body), Inter, -apple-system, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.iso, .iso *, .iso *::before, .iso *::after { box-sizing: border-box; }
+.iso button { font: inherit; }
+.iso a { color: inherit; text-decoration: none; }

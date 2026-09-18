@@ -26,6 +26,10 @@ import type {
   NormalizedLandmark, CalibrationData, RawGameData, HUDState, FrameCallback,
   LandmarkRoles, Vec2,
 } from './types';
+import {
+  FramingProbe, PausableClock, registerPausableActivity, unregisterPausableActivity,
+  type FramingState, type PausableActivity,
+} from '@/lib/game/pause-contract';
 
 const GAME = {
   DURATION_MS: 30000,
@@ -146,7 +150,7 @@ export interface ActivityCallbacks {
   onComplete: (rawData: RawGameData) => void;
 }
 
-export interface ActivityEngine {
+export interface ActivityEngine extends PausableActivity {
   startGame: (calData: CalibrationData) => void;
   stop: () => void;
   getRawData: () => RawGameData;
@@ -155,6 +159,8 @@ export interface ActivityEngine {
 export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngine {
   let running = false;
   let startTime = 0;
+  const clock = new PausableClock();
+  const framingProbe = new FramingProbe();
   let cal: CalibrationData | null = null;
 
   const wristEma = { lx: 0, ly: 0, rx: 0, ry: 0, primed: false };
@@ -363,6 +369,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
   function _endGame() {
     running = false;
+    unregisterPausableActivity(engine);
     callbacks.stopDetectionLoop();
     cancelAllSpeech();
     playCompleteChime();
@@ -373,7 +380,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   function _onFrame(lm: NormalizedLandmark[] | null, ctx: CanvasRenderingContext2D, w: number, h: number) {
     if (!running || !cal) return;
 
-    const now = performance.now();
+    framingProbe.sample(performance.now(), !!lm && lm.length > 0);
+    if (clock.isPaused()) return;
+
+    const now = clock.nowMs();
     const elapsed = now - startTime;
 
     if (elapsed >= GAME.DURATION_MS) { _endGame(); return; }
@@ -449,19 +459,34 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       streakText: `${cleanStreak}`,
       frostText: `${frostThreadsCollected}/${GAME.MAX_THREADS}`,
       stormActive: mode === 'rush',
+      remainingMs: Math.max(0, GAME.DURATION_MS - elapsed),
+      countValue: realSweepsCompleted,
+      countTotal: GAME.REAL_SWEEP_COUNT,
+      streakLit: cleanStreak % GAME.STREAK_WINDOW,
+      streakSize: GAME.STREAK_WINDOW,
+      bonusCount: frostThreadsCollected,
     });
   }
 
-  return {
+  const engine: ActivityEngine = {
     startGame(calData: CalibrationData) {
       running = true;
-      startTime = performance.now();
+      clock.start();
+      framingProbe.reset();
+      startTime = clock.nowMs();
+      registerPausableActivity(engine);
       cal = calData;
       _resetState();
 
       callbacks.onHUDUpdate({
         timerText: '30s', sweepsText: `0/${GAME.REAL_SWEEP_COUNT}`,
         streakText: '0', frostText: `0/${GAME.MAX_THREADS}`, stormActive: false,
+        remainingMs: GAME.DURATION_MS,
+        countValue: 0,
+        countTotal: GAME.REAL_SWEEP_COUNT,
+        streakLit: 0,
+        streakSize: GAME.STREAK_WINDOW,
+        bonusCount: 0,
       });
 
       speak('The watch begins. Sweep both arms overhead and back down, all the way through.', 'high');
@@ -470,11 +495,32 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
     stop() {
       running = false;
+      unregisterPausableActivity(engine);
       callbacks.stopDetectionLoop();
     },
 
     getRawData() {
       return _getRawData();
     },
+
+    pause() {
+      if (!running) return;
+      clock.pause();
+      cancelAllSpeech();
+    },
+
+    resume() {
+      if (!running) return;
+      clock.resume();
+    },
+
+    isPaused() {
+      return clock.isPaused();
+    },
+
+    framing(): FramingState {
+      return framingProbe.state(performance.now());
+    },
   };
+  return engine;
 }

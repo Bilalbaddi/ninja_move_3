@@ -9,6 +9,34 @@ export const bihuBoatRaceConfig: GameConfig = {
   isKriya360: false,
   isVisible: true,
   isNewGame: true,
+  usesIsotropySetup: true,
+  isotropySetup: {
+    poster: {
+      heroImage: '/games/bihu-boat-race/bihu-boat-race-hero.png',
+      hook:
+        'Long boats line up on the Brahmaputra and the drummer sets the pace. Reach forward, drive your elbows back, and pull in perfect time with the crew.',
+      ctaLabel: 'Take Your Seat',
+    },
+    briefing: {
+      runLabel: 'ONE RUN · 30 SECONDS',
+      sceneImage: '/games/bihu-boat-race/bihu-boat-race-hero.png',
+      sceneCaption: 'Long wooden boats racing on the Brahmaputra at Bihu, the drummer at the bow.',
+      doTiles: ['REACH FORWARD', 'ELBOWS BACK'],
+      movementSentence:
+        'Lie face down with the camera at your side, reach forward with straight arms, then drive your elbows back to your hips — the camera reads the stroke, you never touch the phone.',
+      outcomeLine: 'You get a Mobility score and a Muscle Age for this run.',
+      ctaLabel: 'Continue',
+    },
+    levelCard: {
+      cardImage: '/games/bihu-boat-race/bihu-boat-race-hero.png',
+      storyLine: 'One race-day practice — fifteen clean strokes, then the Final Stretch at 0:20.',
+      tags: [
+        { label: '30 SECONDS' },
+        { label: '15 STROKES' },
+        { label: 'FINAL STRETCH AT 0:20' },
+      ],
+    },
+  },
   sortOrder: 22,
   description:
     'Lying face down, mime a rowing pull — reach forward with straight arms, then drive your elbows back to your hips. 30 seconds, with an unconditional Final Stretch of rapid race-pace strokes in the last 8 seconds.',

@@ -19,6 +19,10 @@ import {
 import type {
   NormalizedLandmark, CalibrationData, RawGameData, HUDState, FrameCallback, StrokePosition,
 } from './types';
+import {
+  FramingProbe, PausableClock, registerPausableActivity, unregisterPausableActivity,
+  type FramingState, type PausableActivity,
+} from '@/lib/game/pause-contract';
 
 const GAME = {
   DURATION_MS:               30000,
@@ -117,7 +121,7 @@ export interface ActivityCallbacks {
   onComplete:  (rawData: RawGameData) => void;
 }
 
-export interface ActivityEngine {
+export interface ActivityEngine extends PausableActivity {
   startGame: (calData: CalibrationData) => void;
   stop:      () => void;
   getRawData: () => RawGameData;
@@ -126,6 +130,8 @@ export interface ActivityEngine {
 export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngine {
   let running   = false;
   let startTime = 0;
+  const clock = new PausableClock();
+  const framingProbe = new FramingProbe();
 
   let schedule: ScheduledStroke[] = [];
   let strokeIdx = 0;
@@ -262,6 +268,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
   function _endGame() {
     running = false;
+    unregisterPausableActivity(engine);
     callbacks.stopDetectionLoop();
     cancelAllSpeech();
     if (activeStroke && !activeStroke.resolved) _resolveMissed(activeStroke);
@@ -273,7 +280,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   function _onFrame(lm: NormalizedLandmark[] | null, ctx: CanvasRenderingContext2D, w: number, h: number) {
     if (!running) return;
 
-    const now     = performance.now();
+    framingProbe.sample(performance.now(), !!lm && lm.length > 0);
+    if (clock.isPaused()) return;
+
+    const now     = clock.nowMs();
     const elapsed = now - startTime;
 
     if (elapsed >= GAME.DURATION_MS) { _endGame(); return; }
@@ -317,14 +327,23 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       reedsText: `${riverReedsCollected}/${GAME.MAX_REEDS}`,
       streakText: `${currentStreak}/${GAME.STREAK_TARGET}`,
       finalStretchActive,
+      remainingMs: Math.max(0, GAME.DURATION_MS - elapsed),
+      countValue: cleanStrokesCompleted,
+      countTotal: GAME.BASE_STROKES,
+      streakLit: currentStreak % GAME.STREAK_TARGET,
+      streakSize: GAME.STREAK_TARGET,
+      bonusCount: riverReedsCollected,
     });
   }
 
-  return {
+  const engine: ActivityEngine = {
     startGame(calData: CalibrationData) {
       void calData;
       running = true;
-      startTime = performance.now();
+      clock.start();
+      framingProbe.reset();
+      startTime = clock.nowMs();
+      registerPausableActivity(engine);
       _resetState();
 
       callbacks.onHUDUpdate({
@@ -332,6 +351,12 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
         reedsText: `0/${GAME.MAX_REEDS}`,
         streakText: `0/${GAME.STREAK_TARGET}`,
         finalStretchActive: false,
+        remainingMs: GAME.DURATION_MS,
+        countValue: 0,
+        countTotal: GAME.BASE_STROKES,
+        streakLit: 0,
+        streakSize: GAME.STREAK_TARGET,
+        bonusCount: 0,
       });
 
       speak('The race begins. Reach forward with straight arms, then pull your elbows back to your hips.', 'high');
@@ -341,10 +366,31 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     stop() {
       running = false;
       callbacks.stopDetectionLoop();
+      unregisterPausableActivity(engine);
     },
 
     getRawData() {
       return _getRawData();
     },
+
+    pause() {
+      if (!running) return;
+      clock.pause();
+      cancelAllSpeech();
+    },
+
+    resume() {
+      if (!running) return;
+      clock.resume();
+    },
+
+    isPaused() {
+      return clock.isPaused();
+    },
+
+    framing(): FramingState {
+      return framingProbe.state(performance.now());
+    },
   };
+  return engine;
 }

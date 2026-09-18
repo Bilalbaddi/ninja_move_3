@@ -9,6 +9,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { getGameConfig } from '@/config/games';
 import { GameShell } from '@/components/games/game-shell';
+import { IsotropyFlowShell } from '@/components/games/isotropy-flow/isotropy-flow-shell';
 
 export default function GamePage() {
   const params = useParams<{ gameId: string }>();
@@ -39,5 +40,8 @@ export default function GamePage() {
     );
   }
 
+  if (config.usesIsotropySetup) {
+    return <IsotropyFlowShell key={config.id} config={config} />;
+  }
   return <GameShell config={config} />;
 }

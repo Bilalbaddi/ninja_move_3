@@ -9,6 +9,34 @@ export const sonmargSnowSignalConfig: GameConfig = {
   isKriya360: false,
   isVisible: true,
   isNewGame: true,
+  usesIsotropySetup: true,
+  isotropySetup: {
+    poster: {
+      heroImage: '/games/sonmarg-snow-signal/sonmarg-snow-signal-hero.png',
+      hook:
+        'A storm is coming down the valley. Sweep both arms high and wide until the next ridge answers — every full arc carries the warning further.',
+      ctaLabel: 'Send the Signal',
+    },
+    briefing: {
+      runLabel: 'ONE RUN · 30 SECONDS',
+      sceneImage: '/games/sonmarg-snow-signal/sonmarg-snow-signal-hero.png',
+      sceneCaption: 'A snow ridge above Sonmarg, the next shepherd a small figure on the far slope.',
+      doTiles: ['SWEEP THE FULL ARC', 'LEAVE THE HALF ARC'],
+      movementSentence:
+        'Face the camera and sweep both arms from your hips, up overhead and back down, on each glowing arc — the camera reads the sweep, you never touch the phone.',
+      outcomeLine: 'You get a Range of Motion score and a Muscle Age for this run.',
+      ctaLabel: 'Continue',
+    },
+    levelCard: {
+      cardImage: '/games/sonmarg-snow-signal/sonmarg-snow-signal-hero.png',
+      storyLine: 'One watch on the ridge — fifteen full sweeps, then a Snowstorm Rush at 0:20.',
+      tags: [
+        { label: '30 SECONDS' },
+        { label: '15 SWEEPS' },
+        { label: 'SNOWSTORM RUSH AT 0:20' },
+      ],
+    },
+  },
   sortOrder: 20,
   description:
     'Full overhead arm sweeps signalled across a ridgeline — arms sweeping from the hips, up and over the head, back down, again and again, with a rapid-fire Snowstorm Rush in the final ten seconds.',

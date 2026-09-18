@@ -27,6 +27,10 @@ import type {
   NormalizedLandmark, Baseline, RawGameData, SideResult,
   LandmarkRoles, FrameCallback, HUDState, Vec2,
 } from './types';
+import {
+  FramingProbe, PausableClock, registerPausableActivity, unregisterPausableActivity,
+  type FramingState, type PausableActivity,
+} from '@/lib/game/pause-contract';
 
 const GAME = {
   DURATION_MS:          30000,
@@ -118,7 +122,7 @@ export interface ActivityCallbacks {
   stopDetectionLoop:  () => void;
 }
 
-export interface ActivityEngine {
+export interface ActivityEngine extends PausableActivity {
   startGame: (baseline: Baseline) => void;
   stop:      () => void;
   getRawData: () => RawGameData;
@@ -127,6 +131,8 @@ export interface ActivityEngine {
 export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngine {
   let running   = false;
   let startTime = 0;
+  const clock = new PausableClock();
+  const framingProbe = new FramingProbe();
   let bl: Baseline | null = null;
 
   let repIdx = 0;
@@ -323,6 +329,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
   function _endGame() {
     running = false;
+    unregisterPausableActivity(engine);
     callbacks.stopDetectionLoop();
     cancelAllSpeech();
     playCompleteChime();
@@ -333,7 +340,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   function _onFrame(lm: NormalizedLandmark[] | null, ctx: CanvasRenderingContext2D, w: number, h: number) {
     if (!running || !bl) return;
 
-    const now = performance.now();
+    framingProbe.sample(performance.now(), !!lm && lm.length > 0);
+    if (clock.isPaused()) return;
+
+    const now = clock.nowMs();
     const elapsedTotal = now - startTime;
 
     if (elapsedTotal >= GAME.DURATION_MS) { _endGame(); return; }
@@ -389,32 +399,68 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       repText: `${Math.min(repIdx + 1, GAME.REP_COUNT)}/${GAME.REP_COUNT}`,
       streakText: `${streakNow}`,
       pugmarkText: `${_totalCasts()}/2`,
+      remainingMs: Math.max(0, GAME.DURATION_MS - elapsedTotal),
+      countValue: leftSide.cleanHolds + rightSide.cleanHolds,
+      countTotal: GAME.REP_COUNT,
+      streakLit: streakNow % GAME.STREAK_FOR_CAST,
+      streakSize: GAME.STREAK_FOR_CAST,
+      bonusCount: _totalCasts(),
     });
   }
 
-  return {
+  const engine: ActivityEngine = {
     startGame(baseline: Baseline) {
       running = true;
-      startTime = performance.now();
+      clock.start();
+      framingProbe.reset();
+      startTime = clock.nowMs();
+      registerPausableActivity(engine);
       bl = baseline;
       _resetState();
 
       callbacks.onHUDUpdate({
         timerText: '30s', repText: `0/${GAME.REP_COUNT}`, streakText: '0', pugmarkText: '0/2',
+        remainingMs: GAME.DURATION_MS,
+        countValue: 0,
+        countTotal: GAME.REP_COUNT,
+        streakLit: 0,
+        streakSize: GAME.STREAK_FOR_CAST,
+        bonusCount: 0,
       });
 
       speak('Move low and quiet — reach opposite hand and foot, and hold your ground.', 'high');
-      _spawnRep(performance.now());
+      _spawnRep(clock.nowMs());
       callbacks.startDetectionLoop(_onFrame);
     },
 
     stop() {
       running = false;
+      unregisterPausableActivity(engine);
       callbacks.stopDetectionLoop();
     },
 
     getRawData() {
       return _getRawData();
     },
+
+    pause() {
+      if (!running) return;
+      clock.pause();
+      cancelAllSpeech();
+    },
+
+    resume() {
+      if (!running) return;
+      clock.resume();
+    },
+
+    isPaused() {
+      return clock.isPaused();
+    },
+
+    framing(): FramingState {
+      return framingProbe.state(performance.now());
+    },
   };
+  return engine;
 }

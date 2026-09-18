@@ -8,7 +8,6 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Leaf } from 'lucide-react';
 import { createCalibrationEngine, type CalibrationEngine } from '@/games/bihu-boat-race/calibration';
 import { createActivityEngine, type ActivityEngine } from '@/games/bihu-boat-race/activity';
 import { cancelAllSpeech } from '@/games/bihu-boat-race/audio';
@@ -16,7 +15,9 @@ import type {
   RawGameData, FrameCallback, CalibrationUIState, HUDState,
 } from '@/games/bihu-boat-race/types';
 import type { GameResult } from '@/lib/game/use-game-store';
-import { CalibrationOverlay } from '@/components/games/calibration-overlay';
+import { CalibrationOverlay } from '@/components/games/shared/calibration-overlay-iso';
+import ActivityHud from '@/components/games/shared/activity-hud';
+import { HUD_BELOW_MESSAGE_PX, HUD_ROW2_TOP_CSS, HUD_SCORE_RIGHT_CSS } from '@/lib/game/hud-regions';
 
 type Phase = 'init' | 'loading' | 'calib' | 'playing' | 'done';
 
@@ -45,6 +46,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   });
   const [hud, setHud] = useState<HUDState>({
     timerText: '30s', reedsText: '0/3', streakText: '0/5', finalStretchActive: false,
+    remainingMs: 30000, countValue: 0, countTotal: 15, streakLit: 0, streakSize: 5, bonusCount: 0,
   });
   const [poseLost, setPoseLost] = useState(false);
 
@@ -221,6 +223,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     init();
     return () => {
       alive = false;
+      engines.activity?.stop();
       stopDetLoop();
       if (stream) stream.getTracks().forEach(t => t.stop());
     };
@@ -263,31 +266,25 @@ export function GameLayer({ onComplete }: GameLayerProps) {
 
       {showHUD && (
         <>
-          {/* Timer — top centre */}
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 pointer-events-none">
-            <p className="text-white font-bold text-[20px] tabular-nums drop-shadow-lg">{hud.timerText}</p>
-          </div>
-
-          {/* Streak — top left */}
-          <div className="absolute top-4 left-4 pointer-events-none">
-            <p className="text-[#00E5CC] text-[13px] font-bold drop-shadow">{hud.streakText}</p>
-          </div>
-
-          {/* Reed cord — top right */}
-          <div className="absolute top-3 right-4 text-right pointer-events-none">
-            <div className="flex items-center gap-2 bg-black/50 backdrop-blur-sm rounded-lg px-2.5 py-1.5">
-              <Leaf size={14} className="text-[#4CAF7D]" />
-              <span className="text-[#8FE0B4] font-bold text-[14px] tabular-nums">{hud.reedsText}</span>
-            </div>
-          </div>
-
-          {/* Final Stretch banner */}
+          <ActivityHud
+            remainMs={hud.remainingMs}
+            durationMs={30000}
+            phase={{ label: 'Streak', count: hud.streakSize, lit: hud.streakLit }}
+            score={null}
+            tally={{ value: hud.countValue, total: hud.countTotal, label: 'strokes' }}
+            chips={[{ id: 'bonus', count: hud.bonusCount, label: 'River reed', tone: 'gain' }]}
+            paused={false}
+            scoreRightCss={HUD_SCORE_RIGHT_CSS}
+            row2TopCss={HUD_ROW2_TOP_CSS}
+            belowMessageTopCss={`calc(${HUD_BELOW_MESSAGE_PX}px + env(safe-area-inset-top, 0px))`}
+          />
           {hud.finalStretchActive && (
-            <div className="absolute top-16 left-1/2 -translate-x-1/2 pointer-events-none">
-              <p className="text-[#FF7A45] text-[13px] font-black uppercase tracking-widest drop-shadow-lg animate-pulse">
-                Final Stretch
-              </p>
-            </div>
+            <p
+              className="absolute left-1/2 -translate-x-1/2 z-20 text-[13px] font-black uppercase tracking-widest pointer-events-none"
+              style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 44}px + env(safe-area-inset-top, 0px))`, color: 'var(--gold)' }}
+            >
+              Final Stretch
+            </p>
           )}
         </>
       )}

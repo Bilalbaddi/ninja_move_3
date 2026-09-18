@@ -33,6 +33,10 @@ import {
 import type {
   HandLandmark, CalibrationData, RawGameData, HUDState, HandFrameCallback,
 } from './types';
+import {
+  FramingProbe, PausableClock, registerPausableActivity, unregisterPausableActivity,
+  type FramingState, type PausableActivity,
+} from '@/lib/game/pause-contract';
 
 const GAME = {
   DURATION_MS: 30000,
@@ -170,7 +174,7 @@ export interface ActivityCallbacks {
   onComplete: (rawData: RawGameData) => void;
 }
 
-export interface ActivityEngine {
+export interface ActivityEngine extends PausableActivity {
   startGame: (calData: CalibrationData) => void;
   stop: () => void;
   getRawData: () => RawGameData;
@@ -179,6 +183,8 @@ export interface ActivityEngine {
 export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngine {
   let running = false;
   let startTime = 0;
+  const clock = new PausableClock();
+  const framingProbe = new FramingProbe();
 
   const opennessEma = { v: 0, primed: false };
 
@@ -372,6 +378,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
   function _endGame() {
     running = false;
+    unregisterPausableActivity(engine);
     callbacks.stopDetectionLoop();
     cancelAllSpeech();
     if (activeReal && !activeReal.resolved) _resolveRealMiss(activeReal);
@@ -384,7 +391,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   function _onFrame(hands: HandLandmark[][] | null, ctx: CanvasRenderingContext2D, w: number, h: number) {
     if (!running) return;
 
-    const now = performance.now();
+    framingProbe.sample(performance.now(), !!hands && hands.length > 0);
+    if (clock.isPaused()) return;
+
+    const now = clock.nowMs();
     const elapsed = now - startTime;
 
     if (elapsed >= GAME.DURATION_MS) { _endGame(); return; }
@@ -456,19 +466,34 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       streakText: `${cleanStreak}`,
       malaiText: `${jasmineBudsCollected}/${GAME.MAX_BUDS}`,
       rushActive: mode === 'rush',
+      remainingMs: Math.max(0, GAME.DURATION_MS - elapsed),
+      countValue: freshCatchesCompleted,
+      countTotal: GAME.FRESH_CATCH_COUNT,
+      streakLit: cleanStreak % GAME.STREAK_WINDOW,
+      streakSize: GAME.STREAK_WINDOW,
+      bonusCount: jasmineBudsCollected,
     });
   }
 
-  return {
+  const engine: ActivityEngine = {
     startGame(calData: CalibrationData) {
       running = true;
-      startTime = performance.now();
+      clock.start();
+      framingProbe.reset();
+      startTime = clock.nowMs();
+      registerPausableActivity(engine);
       _resetState();
       maxHandsSeen = calData.handsDetected;
 
       callbacks.onHUDUpdate({
         timerText: '30s', catchesText: `0/${GAME.FRESH_CATCH_COUNT}`,
         streakText: '0', malaiText: `0/${GAME.MAX_BUDS}`, rushActive: false,
+        remainingMs: GAME.DURATION_MS,
+        countValue: 0,
+        countTotal: GAME.FRESH_CATCH_COUNT,
+        streakLit: 0,
+        streakSize: GAME.STREAK_WINDOW,
+        bonusCount: 0,
       });
 
       speak('The stringing begins. Spread your fingers wide to catch, close to a full fist to gather.', 'high');
@@ -477,11 +502,32 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
     stop() {
       running = false;
+      unregisterPausableActivity(engine);
       callbacks.stopDetectionLoop();
     },
 
     getRawData() {
       return _getRawData();
     },
+
+    pause() {
+      if (!running) return;
+      clock.pause();
+      cancelAllSpeech();
+    },
+
+    resume() {
+      if (!running) return;
+      clock.resume();
+    },
+
+    isPaused() {
+      return clock.isPaused();
+    },
+
+    framing(): FramingState {
+      return framingProbe.state(performance.now());
+    },
   };
+  return engine;
 }

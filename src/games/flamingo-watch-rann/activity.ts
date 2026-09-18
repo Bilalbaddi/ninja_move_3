@@ -12,11 +12,15 @@
 import {
   drawSkeleton, drawMark, drawFeatherTally, drawLegProgressLabel, drawHeatShimmer,
 } from './ui';
-import { sfxMarkAppear, sfxMarkReached, sfxLegComplete, sfxFootDownFault, speak } from './audio';
+import { sfxMarkAppear, sfxMarkReached, sfxLegComplete, sfxFootDownFault, speak, cancelAllSpeech } from './audio';
 import type {
   NormalizedLandmark, Baseline, LegResult, RawGameData,
   LandmarkRoles, FrameCallback, HUDState, Vec2,
 } from './types';
+import {
+  FramingProbe, PausableClock, registerPausableActivity, unregisterPausableActivity,
+  type FramingState, type PausableActivity,
+} from '@/lib/game/pause-contract';
 
 const GAME = {
   LEG_DURATION_MS: 10000,
@@ -47,7 +51,7 @@ export interface ActivityCallbacks {
   stopDetectionLoop: () => void;
 }
 
-export interface ActivityEngine {
+export interface ActivityEngine extends PausableActivity {
   startLeg: (legIndex: 0 | 1, baseline: Baseline) => void;
   stopLeg: () => void;
   getRawData: () => RawGameData;
@@ -58,6 +62,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   let _bl: Baseline | null = null;
   let _running = false;
   let _legStartTime = 0;
+  const clock = new PausableClock();
+  const framingProbe = new FramingProbe();
 
   let _markIdx = 0;
   let _markPositions: Vec2[] = [];
@@ -208,6 +214,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     const leg = _legs[_legIdx];
     leg.cleanLadder = leg.marksReached === 4 && leg.footDownFaults === 0 && leg.standingFootShiftFaults === 0;
     _running = false;
+    unregisterPausableActivity(engine);
     callbacks.stopDetectionLoop();
     sfxLegComplete();
     callbacks.onLegComplete(_legIdx, { ...leg });
@@ -216,7 +223,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   function _onFrame(lm: NormalizedLandmark[] | null, ctx: CanvasRenderingContext2D, w: number, h: number) {
     if (!_running) return;
 
-    const now = performance.now();
+    framingProbe.sample(performance.now(), !!lm && lm.length > 0);
+    if (clock.isPaused()) return;
+
+    const now = clock.nowMs();
     const elapsed = now - _legStartTime;
 
     if (elapsed >= GAME.LEG_DURATION_MS) { _endLeg(); return; }
@@ -243,15 +253,24 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       legLabel: `${legName[0].toUpperCase()}${legName.slice(1)} leg watch`,
       marksText: `${_legs[_legIdx].marksReached} / 4`,
       feathersText: `${_totalFeathers()}/2`,
+      remainingMs: remaining,
+      countValue: _legs[_legIdx].marksReached,
+      countTotal: 4,
+      streakLit: _legs[_legIdx].marksReached,
+      streakSize: 4,
+      bonusCount: _totalFeathers(),
     });
   }
 
-  return {
+  const engine: ActivityEngine = {
     startLeg(legIndex: 0 | 1, baseline: Baseline) {
       _legIdx = legIndex;
       _bl = baseline;
       _running = true;
-      _legStartTime = performance.now();
+      clock.start();
+      framingProbe.reset();
+      _legStartTime = clock.nowMs();
+      registerPausableActivity(engine);
       _poseLost = false;
 
       _legs[legIndex] = _emptyLeg();
@@ -267,6 +286,12 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
         legLabel: `${legName[0].toUpperCase()}${legName.slice(1)} leg watch`,
         marksText: '0 / 4',
         feathersText: `${_totalFeathers()}/2`,
+        remainingMs: GAME.LEG_DURATION_MS,
+        countValue: 0,
+        countTotal: 4,
+        streakLit: 0,
+        streakSize: 4,
+        bonusCount: _totalFeathers(),
       });
 
       sfxMarkAppear();
@@ -281,11 +306,32 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
     stopLeg() {
       _running = false;
+      unregisterPausableActivity(engine);
       callbacks.stopDetectionLoop();
     },
 
     getRawData() {
       return _getRawData();
     },
+
+    pause() {
+      if (!_running) return;
+      clock.pause();
+      cancelAllSpeech();
+    },
+
+    resume() {
+      if (!_running) return;
+      clock.resume();
+    },
+
+    isPaused() {
+      return clock.isPaused();
+    },
+
+    framing(): FramingState {
+      return framingProbe.state(performance.now());
+    },
   };
+  return engine;
 }
