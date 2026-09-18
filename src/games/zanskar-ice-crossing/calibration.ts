@@ -11,7 +11,8 @@
 
 import { drawSkeleton, drawBridgeGhost, drawCalibrationInstruction } from './ui';
 import { playCalibrationBeep, playRisingTone, speak } from './audio';
-import type { NormalizedLandmark, CalibrationData, CheckItem, FrameCallback, LandmarkRoles } from './types';
+import type { NormalizedLandmark, CalibrationData, CheckItem, FrameCallback, LandmarkRoles, JointCheckItem } from './types';
+import type { GameEventBus } from '@/lib/fun/event-bus';
 
 const GAME = {
   VIS_MIN: 0.4,
@@ -33,6 +34,11 @@ export interface CalibrationCallbacks {
   onTimerUpdate:      (text: string) => void;
   onTimeout:          () => void;
   onComplete:         (data: CalibrationData) => void;
+  /** Read-only, additive (Section 4's Joint Focus calibration checklist):
+   *  per-joint visibility, alongside the existing aggregate `onChecklistUpdate`.
+   *  Optional so this stays backward-compatible with any caller that
+   *  doesn't supply it. Never affects whether calibration passes. */
+  onJointChecklistUpdate?: (items: JointCheckItem[]) => void;
 }
 
 export interface CalibrationEngine {
@@ -55,7 +61,26 @@ function _getRoles(lm: NormalizedLandmark[]): LandmarkRoles | null {
   };
 }
 
-export function createCalibrationEngine(callbacks: CalibrationCallbacks): CalibrationEngine {
+// Read-only, additive (Section 4's Joint Focus calibration checklist):
+// per-joint visibility computed straight from raw landmarks, independent of
+// `_getRoles`'s all-or-nothing aggregate — so the UI can say WHICH joint is
+// hidden even while `_getRoles` returns null for everyone. Never read by
+// `_onFrame`'s own pass/fail decision.
+const JOINT_LABELS: [number, string][] = [
+  [11, 'Left shoulder'], [12, 'Right shoulder'],
+  [23, 'Left hip'], [24, 'Right hip'],
+  [25, 'Left knee'], [26, 'Right knee'],
+  [27, 'Left ankle'], [28, 'Right ankle'],
+];
+
+function _jointChecklist(lm: NormalizedLandmark[] | null): JointCheckItem[] {
+  return JOINT_LABELS.map(([idx, jointLabel]) => ({
+    jointLabel,
+    pass: !!lm && (lm[idx]?.visibility ?? 0) >= GAME.VIS_MIN,
+  }));
+}
+
+export function createCalibrationEngine(callbacks: CalibrationCallbacks, eventBus?: GameEventBus): CalibrationEngine {
   let calibrating      = false;
   let calibStartTime   = 0;
   let holdStartTime    = 0;
@@ -87,6 +112,8 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
         { label: 'Lying down, hips lifted into a bridge', pass: false },
       ]);
       callbacks.onProgressUpdate(0);
+      eventBus?.emit('calibrationProgress', { fraction: 0 });
+      callbacks.onJointChecklistUpdate?.(_jointChecklist(null));
       holdStartTime = 0; isHolding = false; risingTonePlayed = false;
       return;
     }
@@ -129,6 +156,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
       { label: 'Full body in frame, side-on',           pass: bodyVisible },
       { label: 'Lying down, hips lifted into a bridge',  pass: bridged },
     ]);
+    callbacks.onJointChecklistUpdate?.(_jointChecklist(landmarks));
 
     if (allPassed && roles) {
       if (!isHolding) {
@@ -142,6 +170,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
       }
       const frac = Math.min(1, (now - holdStartTime) / CONFIRM_DURATION);
       callbacks.onProgressUpdate(frac);
+      eventBus?.emit('calibrationProgress', { fraction: frac });
       if (now - holdStartTime >= CONFIRM_DURATION) {
         _calibSuccess(roles);
       }
@@ -150,6 +179,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
       isHolding        = false;
       risingTonePlayed = false;
       callbacks.onProgressUpdate(0);
+      eventBus?.emit('calibrationProgress', { fraction: 0 });
     }
   }
 
@@ -196,6 +226,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
       callbacks.onMessageUpdate(msg);
       callbacks.onChecklistUpdate([]);
       callbacks.onProgressUpdate(0);
+      eventBus?.emit('calibrationProgress', { fraction: 0 });
       callbacks.onTimerUpdate('');
       speak('Lie on your back, side-on to the camera. Bend your knees, plant your feet, and lift your hips into a bridge. Then hold still to begin.', 'high');
       callbacks.startDetectionLoop(_onFrame);

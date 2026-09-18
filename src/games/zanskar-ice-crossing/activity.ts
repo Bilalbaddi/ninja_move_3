@@ -16,9 +16,9 @@
 // "toward" the mark; flag to Govind if a stricter reading is wanted). The
 // hip-height gate against the shoulder-hip-ankle bridge plane is checked
 // EVERY frame a mark is active, not just at resolution — the moment the hips
-// sag below the bridge line, the current march is faulted immediately and
-// consumes its scheduled slot, exactly as build spec §4.2 requires ("at any
-// point during a march").
+// sag below the bridge line, the current march is faulted and consumes its
+// scheduled slot, exactly as build spec §4.2 requires ("at any point during
+// a march").
 //
 // At 0:20 the wind picks up (§4.4): for 8 seconds, up to 8 rapid marches are
 // called, hips held raised throughout, each an extra-value Frozen Crossing
@@ -32,6 +32,34 @@
 // Crossing does not feed the streak counter, matching the build spec §4.3
 // reconciliation (20 base / 5-per-streak = exactly 4 crystals, with no
 // contribution from the 8 Frozen Crossing marches).
+//
+// PHASE 4 FIX — pelvis-rocking / whole-body-raise compensation (see
+// docs/qa/zanskar-QA-checklist.md and the Phase 1 robustness matrix): the
+// ORIGINAL gate compared the live knee height to a baseline FROZEN at
+// calibration time (`cal.leftKneeBaseY`/`rightKneeBaseY`). A patient who
+// raises the entire bridge higher — or rocks the pelvis while the knee stays
+// planted — shifts hip AND knee together; against a frozen baseline that
+// whole-body shift reads as a knee lift, exactly the compensation trick this
+// build prompt calls out (same failure mode as bhangra-kickback's torso-lean
+// fix). The new gate instead reads the LIVE angle of the marching thigh
+// (hip→knee) against the LIVE angle of the planted thigh (hip→knee of the
+// other leg), every frame. Pelvis rocking or a whole-body raise rotates/
+// shifts both thighs together and leaves this angle difference near 0; only
+// a genuine one-sided knee march opens it. It is scale-free (radians, not a
+// normalised distance), so it needs no new calibration data — the
+// calibration-time knee baselines are kept in CalibrationData only for the
+// live knee-mark drawing position, never for detection.
+//
+// PHASE 4 FIX — hip-line hover flicker: a single noisy frame at the bridge
+// line boundary used to permanently fault an otherwise-clean march the
+// instant hipMidY ticked past the line. HIP_DROP_CONFIRM_MS now requires the
+// hips to read below the line for a short sustained span before the march is
+// faulted — long enough to ignore one-frame jitter, short enough that a
+// genuinely sagged hold still faults well within the march's own window (see
+// activity.test.ts's hip-hover tests). The always-on hip-line/Joint-Focus
+// display uses its own, separate two-threshold hysteresis (see
+// `_hipLineDownDisplay` below) so the amber/blue indicator doesn't chatter
+// at the boundary either — display state never feeds back into scoring.
 
 import {
   drawSkeleton, drawHipLine, drawKneeMark, drawCrystalHUD, drawMarchProgressLabel, drawWindCue,
@@ -42,14 +70,15 @@ import {
 } from './audio';
 import type {
   NormalizedLandmark, CalibrationData, RawGameData, HUDState, FrameCallback,
-  LandmarkRoles,
+  LandmarkRoles, RepLogEntry, RepFaultReason,
 } from './types';
 import {
   FramingProbe, PausableClock, registerPausableActivity, unregisterPausableActivity,
   type FramingState, type PausableActivity,
 } from '@/lib/game/pause-contract';
+import type { GameEventBus } from '@/lib/fun/event-bus';
 
-const GAME = {
+export const GAME = {
   DURATION_MS: 30000,
   FROZEN_START_MS: 20000,
   FROZEN_END_MS: 28000,
@@ -67,6 +96,19 @@ const GAME = {
   FROZEN_WINDOW_MIN_BUFFER: 300,
   FROZEN_WINDOW_CAP: 1900,
   FAULT_FLASH_MS: 350,
+  // Phase 4 — scale-free replacement for the old normalised-distance
+  // kneeLiftThreshold (see file header). ~20 degrees of thigh-angle
+  // separation between the marching and planted legs.
+  MARCH_ANGLE_THRESHOLD_RAD: 0.35,
+  // Phase 4 — sustained-crossing debounce for the hip-sag fault gate (see
+  // file header). Short relative to MARCH_HOLD_MS so a genuinely held sag is
+  // still caught well within any march's window.
+  HIP_DROP_CONFIRM_MS: 120,
+  // Phase 4 — display-only hip-line hysteresis (Joint Focus, Section 6):
+  // enters "down" at the same line the scoring gate uses, clears only once
+  // clearly back above a smaller margin, so the amber/blue indicator doesn't
+  // chatter for a patient hovering right at the line.
+  HIP_LINE_DISPLAY_CLEAR_K: 0.5,
 };
 
 type Side = 'left' | 'right';
@@ -81,9 +123,25 @@ interface ActiveMark {
   lifting: boolean;
   liftStartMs: number;
   resolved: boolean;
+  /** Phase 4 — sustained-crossing state for the hip-sag debounce; see file header. */
+  hipDownSinceMs: number | null;
+  /** Phase 4 — per-mark angle baselines, captured fresh when this mark
+   *  activates (see _marchOpenAngle's doc comment). */
+  baselineMarchAngle: number;
+  baselinePlantAngle: number;
+  // Read-only diagnostics (see types.ts's RepLogEntry) — never read by any
+  // decision below; only ever written here and copied into repLog on
+  // resolution.
+  cueElapsedMs: number;
+  peakSignal: number;
+  reachedAtMs?: number;
 }
 
-function _buildSchedule(n: number, startMs: number, endMs: number, minBuffer: number, cap: number): ScheduledMark[] {
+export function _sideForIndex(i: number): Side {
+  return i % 2 === 0 ? 'left' : 'right';
+}
+
+export function _buildSchedule(n: number, startMs: number, endMs: number, minBuffer: number, cap: number): ScheduledMark[] {
   const span = Math.max(0, endMs - startMs);
   const times: number[] = [];
   for (let i = 0; i < n; i++) {
@@ -96,16 +154,16 @@ function _buildSchedule(n: number, startMs: number, endMs: number, minBuffer: nu
     const nextT = i + 1 < n ? times[i + 1] : endMs + GAME.MARCH_HOLD_MS + minBuffer;
     const gap = nextT - times[i];
     const windowMs = Math.max(GAME.MARCH_HOLD_MS + minBuffer, Math.min(cap, gap));
-    out.push({ timeMs: times[i], windowMs, side: i % 2 === 0 ? 'left' : 'right' });
+    out.push({ timeMs: times[i], windowMs, side: _sideForIndex(i) });
   }
   return out;
 }
 
-function _buildBaseSchedule(): ScheduledMark[] {
+export function _buildBaseSchedule(): ScheduledMark[] {
   return _buildSchedule(GAME.BASE_MARCH_COUNT, 500, GAME.FROZEN_START_MS - 1500, GAME.BASE_WINDOW_MIN_BUFFER, GAME.BASE_WINDOW_CAP);
 }
 
-function _buildFrozenSchedule(): ScheduledMark[] {
+export function _buildFrozenSchedule(): ScheduledMark[] {
   return _buildSchedule(GAME.FROZEN_MARCH_COUNT, GAME.FROZEN_START_MS, GAME.FROZEN_END_MS, GAME.FROZEN_WINDOW_MIN_BUFFER, GAME.FROZEN_WINDOW_CAP);
 }
 
@@ -118,6 +176,51 @@ function _getRoles(lm: NormalizedLandmark[]): LandmarkRoles | null {
     leftShoulder: ls, rightShoulder: rs, leftHip: lh, rightHip: rh,
     leftKnee: lk, rightKnee: rk, leftAnkle: la, rightAnkle: ra,
   };
+}
+
+// Phase 4 — the new, scale-free thigh-angle signal (see file header).
+function _thighAngle(hip: NormalizedLandmark, knee: NormalizedLandmark): number {
+  return Math.atan2(knee.y - hip.y, knee.x - hip.x);
+}
+function _angleDiff(a: number, b: number): number {
+  let d = a - b;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return Math.abs(d);
+}
+function _sideAngles(roles: LandmarkRoles, side: Side): { march: number; plant: number } {
+  const marchHip = side === 'left' ? roles.leftHip : roles.rightHip;
+  const marchKnee = side === 'left' ? roles.leftKnee : roles.rightKnee;
+  const plantHip = side === 'left' ? roles.rightHip : roles.leftHip;
+  const plantKnee = side === 'left' ? roles.rightKnee : roles.leftKnee;
+  return { march: _thighAngle(marchHip, marchKnee), plant: _thighAngle(plantHip, plantKnee) };
+}
+
+/**
+ * The march-progress signal: how much MORE the marching thigh has rotated
+ * from ITS OWN angle at the moment this mark activated, compared with how
+ * much the planted thigh has rotated from ITS OWN angle at that same
+ * instant. Both baselines are captured fresh per mark (see `_activateBase`/
+ * `_activateFrozen`), not at calibration, so this needs no new calibration
+ * data.
+ *
+ * Using a per-leg baseline (rather than a single cross-leg angle
+ * difference) matters for two DIFFERENT failure modes at once:
+ *  - a whole-body raise or pelvis rock changes both thighs' angles by
+ *    about the same amount, so marchDelta ~= plantDelta and the signal
+ *    stays near 0 (the Phase 4 compensation-trick fix).
+ *  - motion in the WRONG (planted) leg alone would, under a plain angle
+ *    DIFFERENCE between the two legs, still open a gap and could be
+ *    mistaken for a march. Subtracting plantDelta (rather than the
+ *    planted leg's raw angle) means the planted leg moving alone makes
+ *    the signal go NEGATIVE, not positive — it can never cross the
+ *    positive lift threshold on its own.
+ */
+export function _marchOpenAngle(roles: LandmarkRoles, a: ActiveMark): number {
+  const { march, plant } = _sideAngles(roles, a.side);
+  const marchDelta = _angleDiff(march, a.baselineMarchAngle);
+  const plantDelta = _angleDiff(plant, a.baselinePlantAngle);
+  return marchDelta - plantDelta;
 }
 
 export interface ActivityCallbacks {
@@ -134,7 +237,7 @@ export interface ActivityEngine extends PausableActivity {
   getRawData: () => RawGameData;
 }
 
-export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngine {
+export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: GameEventBus): ActivityEngine {
   let running   = false;
   let startTime = 0;
   let cal: CalibrationData | null = null;
@@ -167,6 +270,15 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   let lastFaultMs = -9999;
   let isPoseLost = false;
 
+  // Read-only per-rep diagnostics — see types.ts's RepLogEntry.
+  let repLog: RepLogEntry[] = [];
+
+  // Phase 4 — display-only hip-line hysteresis state (Section 6). Never read
+  // by any scoring/detection decision; only ever written here and surfaced
+  // via HUDState.hipLineDown.
+  let hipLineDownDisplay = false;
+  let lastPhaseIndex = -1;
+
   function _resetState() {
     baseSchedule = _buildBaseSchedule();
     baseIdx = 0; activeBase = null;
@@ -183,6 +295,20 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
     lastFaultMs = -9999;
     isPoseLost = false;
+    repLog = [];
+    hipLineDownDisplay = false;
+    lastPhaseIndex = -1;
+  }
+
+  function _logRep(
+    mode: 'base' | 'frozen', a: ActiveMark, now: number,
+    result: 'clean' | 'fault', faultReason?: RepFaultReason,
+  ) {
+    repLog.push({
+      mode, idx: a.idx, side: a.side, cueElapsedMs: a.cueElapsedMs,
+      peakSignal: a.peakSignal, reachedAtMs: a.reachedAtMs,
+      result, faultReason,
+    });
   }
 
   function _breakStreak() {
@@ -190,115 +316,148 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     segmentCount = 0;
     windowMissRun++;
     if (windowMissRun > longestWindowMissRun) longestWindowMissRun = windowMissRun;
+    eventBus?.emit('streakChanged', { streak: cleanStreak, windowSize: GAME.STREAK_WINDOW });
   }
 
   function _onCleanBaseMarch() {
     cleanStreak++;
     if (cleanStreak > longestCleanStreak) longestCleanStreak = cleanStreak;
     segmentCount++;
+    eventBus?.emit('streakChanged', { streak: cleanStreak, windowSize: GAME.STREAK_WINDOW });
     if (segmentCount === GAME.STREAK_WINDOW) {
       if (iceCrystalsCollected < GAME.MAX_CRYSTALS) {
         iceCrystalsCollected++;
         sfxCrystalCollected();
+        eventBus?.emit('collectibleEarned', { collectibleId: 'ice-crystal', count: iceCrystalsCollected, max: GAME.MAX_CRYSTALS });
       }
       segmentCount = 0;
       windowMissRun = 0;
     }
   }
 
-  function _activateBase(idx: number, now: number) {
+  function _activateBase(idx: number, now: number, roles: LandmarkRoles) {
     const s = baseSchedule[idx];
-    activeBase = { idx, side: s.side, startMs: now, deadlineMs: now + s.windowMs, lifting: false, liftStartMs: 0, resolved: false };
+    const angles = _sideAngles(roles, s.side);
+    activeBase = {
+      idx, side: s.side, startMs: now, deadlineMs: now + s.windowMs, lifting: false, liftStartMs: 0,
+      resolved: false, hipDownSinceMs: null,
+      baselineMarchAngle: angles.march, baselinePlantAngle: angles.plant,
+      cueElapsedMs: now - startTime, peakSignal: 0,
+    };
     sfxMarkAppear();
+    eventBus?.emit('cue', { cueId: `base-${idx}`, calledSide: s.side === 'left' ? 'LEFT' : 'RIGHT', windowMs: s.windowMs });
+    eventBus?.emit('sideCalled', { side: s.side === 'left' ? 'LEFT' : 'RIGHT' });
   }
 
-  function _resolveBaseClean(a: ActiveMark) {
+  function _resolveBaseClean(a: ActiveMark, now: number) {
     cleanMarchesCompleted++;
     if (a.idx < 10) earlyMarches++; else lateMarches++;
     _onCleanBaseMarch();
     sfxMarchScored();
     a.resolved = true;
+    _logRep('base', a, now, 'clean');
+    eventBus?.emit('repScored', { cueId: `base-${a.idx}`, peakValue: a.peakSignal });
   }
 
-  function _resolveBaseFault(a: ActiveMark) {
+  function _resolveBaseFault(a: ActiveMark, now: number, reason: RepFaultReason) {
     hipSagFaults++;
     _breakStreak();
     sfxHipSagFault();
     lastFaultMs = clock.nowMs();
     a.resolved = true;
-  }
-
-  function _kneeY(roles: LandmarkRoles, side: Side): number {
-    return side === 'left' ? roles.leftKnee.y : roles.rightKnee.y;
-  }
-  function _kneeBaseY(side: Side): number {
-    if (!cal) return 0;
-    return side === 'left' ? cal.leftKneeBaseY : cal.rightKneeBaseY;
+    _logRep('base', a, now, 'fault', reason);
+    eventBus?.emit('repMissed', { cueId: `base-${a.idx}`, reason });
   }
 
   function _processBase(roles: LandmarkRoles, hipMidY: number, now: number, elapsed: number) {
     while (baseIdx < baseSchedule.length && baseSchedule[baseIdx].timeMs <= elapsed) {
-      if (activeBase && !activeBase.resolved) _resolveBaseFault(activeBase);
-      _activateBase(baseIdx, now);
+      if (activeBase && !activeBase.resolved) _resolveBaseFault(activeBase, now, 'preempted');
+      _activateBase(baseIdx, now, roles);
       baseIdx++;
     }
     const a = activeBase;
     if (!a || a.resolved || !cal) return;
 
-    const hipOk = hipMidY <= cal.targetHipY + cal.lineTol;
-    if (!hipOk) { _resolveBaseFault(a); return; }
+    // Phase 4 — sustained-crossing debounce (see file header): a single
+    // noisy frame at the line no longer force-faults the march.
+    const hipBelowLine = hipMidY > cal.targetHipY + cal.lineTol;
+    if (hipBelowLine) {
+      if (a.hipDownSinceMs === null) a.hipDownSinceMs = now;
+      if (now - a.hipDownSinceMs >= GAME.HIP_DROP_CONFIRM_MS) { _resolveBaseFault(a, now, 'hip-sag'); return; }
+    } else {
+      a.hipDownSinceMs = null;
+    }
 
-    const liftAmt = _kneeBaseY(a.side) - _kneeY(roles, a.side);
-    const lifted = liftAmt >= cal.kneeLiftThreshold;
+    const openAngle = _marchOpenAngle(roles, a);
+    a.peakSignal = Math.max(a.peakSignal, openAngle);
+    const lifted = openAngle >= GAME.MARCH_ANGLE_THRESHOLD_RAD;
     if (lifted) {
-      if (!a.lifting) { a.lifting = true; a.liftStartMs = now; }
-      if (now - a.liftStartMs >= GAME.MARCH_HOLD_MS) { _resolveBaseClean(a); return; }
+      if (!a.lifting) { a.lifting = true; a.liftStartMs = now; a.reachedAtMs = now - startTime; }
+      if (now - a.liftStartMs >= GAME.MARCH_HOLD_MS) { _resolveBaseClean(a, now); return; }
     } else {
       a.lifting = false;
     }
-    if (now >= a.deadlineMs) _resolveBaseFault(a);
+    if (now >= a.deadlineMs) _resolveBaseFault(a, now, 'lift-timeout');
   }
 
-  function _activateFrozen(idx: number, now: number) {
+  function _activateFrozen(idx: number, now: number, roles: LandmarkRoles) {
     const s = frozenSchedule[idx];
-    activeFrozen = { idx, side: s.side, startMs: now, deadlineMs: now + s.windowMs, lifting: false, liftStartMs: 0, resolved: false };
+    const angles = _sideAngles(roles, s.side);
+    activeFrozen = {
+      idx, side: s.side, startMs: now, deadlineMs: now + s.windowMs, lifting: false, liftStartMs: 0,
+      resolved: false, hipDownSinceMs: null,
+      baselineMarchAngle: angles.march, baselinePlantAngle: angles.plant,
+      cueElapsedMs: now - startTime, peakSignal: 0,
+    };
     sfxMarkAppear();
+    eventBus?.emit('cue', { cueId: `frozen-${idx}`, calledSide: s.side === 'left' ? 'LEFT' : 'RIGHT', windowMs: s.windowMs });
+    eventBus?.emit('sideCalled', { side: s.side === 'left' ? 'LEFT' : 'RIGHT' });
   }
 
-  function _resolveFrozenClean(a: ActiveMark) {
+  function _resolveFrozenClean(a: ActiveMark, now: number) {
     frozenCrossingMarchesCompleted++;
     sfxMarchScored();
     a.resolved = true;
+    _logRep('frozen', a, now, 'clean');
+    eventBus?.emit('repScored', { cueId: `frozen-${a.idx}`, peakValue: a.peakSignal });
   }
 
-  function _resolveFrozenFault(a: ActiveMark) {
+  function _resolveFrozenFault(a: ActiveMark, now: number, reason: RepFaultReason) {
     hipSagFaults++;
     sfxHipSagFault();
     lastFaultMs = clock.nowMs();
     a.resolved = true;
+    _logRep('frozen', a, now, 'fault', reason);
+    eventBus?.emit('repMissed', { cueId: `frozen-${a.idx}`, reason });
   }
 
   function _processFrozen(roles: LandmarkRoles, hipMidY: number, now: number, elapsed: number) {
     while (frozenIdx < frozenSchedule.length && frozenSchedule[frozenIdx].timeMs <= elapsed) {
-      if (activeFrozen && !activeFrozen.resolved) _resolveFrozenFault(activeFrozen);
-      _activateFrozen(frozenIdx, now);
+      if (activeFrozen && !activeFrozen.resolved) _resolveFrozenFault(activeFrozen, now, 'preempted');
+      _activateFrozen(frozenIdx, now, roles);
       frozenIdx++;
     }
     const a = activeFrozen;
     if (!a || a.resolved || !cal) return;
 
-    const hipOk = hipMidY <= cal.targetHipY + cal.lineTol;
-    if (!hipOk) { _resolveFrozenFault(a); return; }
+    const hipBelowLine = hipMidY > cal.targetHipY + cal.lineTol;
+    if (hipBelowLine) {
+      if (a.hipDownSinceMs === null) a.hipDownSinceMs = now;
+      if (now - a.hipDownSinceMs >= GAME.HIP_DROP_CONFIRM_MS) { _resolveFrozenFault(a, now, 'hip-sag'); return; }
+    } else {
+      a.hipDownSinceMs = null;
+    }
 
-    const liftAmt = _kneeBaseY(a.side) - _kneeY(roles, a.side);
-    const lifted = liftAmt >= cal.kneeLiftThreshold;
+    const openAngle = _marchOpenAngle(roles, a);
+    a.peakSignal = Math.max(a.peakSignal, openAngle);
+    const lifted = openAngle >= GAME.MARCH_ANGLE_THRESHOLD_RAD;
     if (lifted) {
-      if (!a.lifting) { a.lifting = true; a.liftStartMs = now; }
-      if (now - a.liftStartMs >= GAME.MARCH_HOLD_MS) { _resolveFrozenClean(a); return; }
+      if (!a.lifting) { a.lifting = true; a.liftStartMs = now; a.reachedAtMs = now - startTime; }
+      if (now - a.liftStartMs >= GAME.MARCH_HOLD_MS) { _resolveFrozenClean(a, now); return; }
     } else {
       a.lifting = false;
     }
-    if (now >= a.deadlineMs) _resolveFrozenFault(a);
+    if (now >= a.deadlineMs) _resolveFrozenFault(a, now, 'lift-timeout');
   }
 
   function _getRawData(): RawGameData {
@@ -308,6 +467,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       cleanMarchesCompleted, hipSagFaults, iceCrystalsCollected, frozenCrossingMarchesCompleted,
       longestCleanStreak, consecutiveMissedCrystalWindows: longestWindowMissRun,
       baseScore, bonusScore, earlyMarches, lateMarches,
+      repLog: [...repLog],
     };
   }
 
@@ -318,6 +478,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     cancelAllSpeech();
     playCompleteChime();
     speak('The crossing is done. Steady hips, steady warmth.', 'high');
+    eventBus?.emit('gameEnd', { totalMs: GAME.DURATION_MS });
     callbacks.onComplete(_getRawData());
   }
 
@@ -332,8 +493,16 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
     if (elapsed >= GAME.DURATION_MS) { _endGame(); return; }
 
-    if (!lm && !isPoseLost) { isPoseLost = true; callbacks.onPoseLost(true); }
-    else if (lm && isPoseLost) { isPoseLost = false; callbacks.onPoseLost(false); }
+    if (!lm && !isPoseLost) { isPoseLost = true; callbacks.onPoseLost(true); eventBus?.emit('poseQuality', { visible: false }); }
+    else if (lm && isPoseLost) { isPoseLost = false; callbacks.onPoseLost(false); eventBus?.emit('poseQuality', { visible: true }); }
+
+    // Section 5's three visual-only acts — switch strictly by elapsed time
+    // at 10s/20s, independent of the cadence/schedule above.
+    const phaseIndex = elapsed < 10000 ? 0 : elapsed < 20000 ? 1 : 2;
+    if (phaseIndex !== lastPhaseIndex) {
+      lastPhaseIndex = phaseIndex;
+      eventBus?.emit('phaseChanged', { phaseIndex });
+    }
 
     ctx.clearRect(0, 0, w, h);
 
@@ -347,15 +516,27 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       if (roles) hipMidY = (roles.leftHip.y + roles.rightHip.y) / 2;
     }
 
+    // Phase 4 — display-only hip-line hysteresis (see file header). Two
+    // thresholds, never one, so hovering exactly at the line doesn't chatter
+    // the amber/blue indicator every frame.
+    if (cal && hipMidY !== null) {
+      const downAt = cal.targetHipY + cal.lineTol;
+      const clearAt = cal.targetHipY + cal.lineTol * GAME.HIP_LINE_DISPLAY_CLEAR_K;
+      if (!hipLineDownDisplay && hipMidY > downAt) hipLineDownDisplay = true;
+      else if (hipLineDownDisplay && hipMidY <= clearAt) hipLineDownDisplay = false;
+    }
+
     if (!frozenTriggered && elapsed >= GAME.FROZEN_START_MS) {
       frozenTriggered = true;
-      if (activeBase && !activeBase.resolved) _resolveBaseFault(activeBase);
+      if (activeBase && !activeBase.resolved) _resolveBaseFault(activeBase, now, 'preempted');
       sfxFrozenCrossingStart();
       speak('The wind picks up across the ice. March fast, hips held high.', 'high');
+      eventBus?.emit('specialStart', { specialId: 'frozen-crossing', durationMs: GAME.FROZEN_END_MS - GAME.FROZEN_START_MS });
     }
     if (frozenTriggered && !frozenEnded && elapsed >= GAME.FROZEN_END_MS) {
       frozenEnded = true;
-      if (activeFrozen && !activeFrozen.resolved) _resolveFrozenFault(activeFrozen);
+      if (activeFrozen && !activeFrozen.resolved) _resolveFrozenFault(activeFrozen, now, 'preempted');
+      eventBus?.emit('specialEnd', { specialId: 'frozen-crossing' });
     }
 
     if (roles && hipMidY !== null) {
@@ -386,6 +567,15 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       : `March ${Math.min(cleanMarchesCompleted + hipSagFaults + (frozenTriggered ? 0 : 1), GAME.BASE_MARCH_COUNT)}/${GAME.BASE_MARCH_COUNT}`;
     drawMarchProgressLabel(ctx, w, h, label);
 
+    // Read-only, for the Joint Focus range gauge (Section 6) — the SAME
+    // `openAngle`/threshold already computed above for the real gate, just
+    // also surfaced to the React overlay. Never fed back into scoring.
+    let liveLiftFrac: number | null = null;
+    if (roles && active && !active.resolved) {
+      const openAngle = _marchOpenAngle(roles, active);
+      liveLiftFrac = Math.max(0, Math.min(1, openAngle / GAME.MARCH_ANGLE_THRESHOLD_RAD));
+    }
+
     callbacks.onHUDUpdate({
       timerText: Math.max(0, Math.ceil((GAME.DURATION_MS - elapsed) / 1000)) + 's',
       marchesText: `${cleanMarchesCompleted}/${GAME.BASE_MARCH_COUNT}`,
@@ -398,6 +588,9 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       streakLit: cleanStreak % GAME.STREAK_WINDOW,
       streakSize: GAME.STREAK_WINDOW,
       bonusCount: iceCrystalsCollected,
+      liveLiftFrac,
+      activeSide: active && !active.resolved ? active.side : null,
+      hipLineDown: hipLineDownDisplay,
     });
   }
 
@@ -420,6 +613,9 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
         streakLit: 0,
         streakSize: GAME.STREAK_WINDOW,
         bonusCount: 0,
+        liveLiftFrac: null,
+        activeSide: null,
+        hipLineDown: false,
       });
 
       speak('Hips raised, knees marching. Lift toward the mark, every time.', 'high');
