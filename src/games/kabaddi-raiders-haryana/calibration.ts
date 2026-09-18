@@ -11,6 +11,7 @@
 import { drawSkeleton, drawSupineGhost, drawCalibrationInstruction } from './ui';
 import { playCalibrationBeep, playRisingTone, speak } from './audio';
 import type { NormalizedLandmark, CalibrationData, CheckItem, FrameCallback, LandmarkRoles, JointCheckItem } from './types';
+import type { GameEventBus } from '@/lib/fun/event-bus';
 
 const GAME = {
   VIS_MIN: 0.4,
@@ -95,7 +96,7 @@ function _missingJointNames(lm: NormalizedLandmark[] | null): string[] {
   return _jointChecklist(lm).filter((j) => !j.pass).map((j) => j.jointLabel);
 }
 
-export function createCalibrationEngine(callbacks: CalibrationCallbacks): CalibrationEngine {
+export function createCalibrationEngine(callbacks: CalibrationCallbacks, eventBus?: GameEventBus): CalibrationEngine {
   let calibrating      = false;
   let calibStartTime   = 0;
   let holdStartTime    = 0;
@@ -127,6 +128,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
         { label: 'Lying flat on your back, relaxed', pass: false },
       ]);
       callbacks.onProgressUpdate(0);
+      eventBus?.emit('calibrationProgress', { fraction: 0 });
       callbacks.onJointChecklistUpdate?.(_jointChecklist(null));
       holdStartTime = 0; isHolding = false; risingTonePlayed = false;
       return;
@@ -187,6 +189,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
       }
       const frac = Math.min(1, (now - holdStartTime) / CONFIRM_DURATION);
       callbacks.onProgressUpdate(frac);
+      eventBus?.emit('calibrationProgress', { fraction: frac });
       if (now - holdStartTime >= CONFIRM_DURATION) {
         _calibSuccess(roles, aspect);
       }
@@ -195,6 +198,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
       isHolding        = false;
       risingTonePlayed = false;
       callbacks.onProgressUpdate(0);
+      eventBus?.emit('calibrationProgress', { fraction: 0 });
     }
   }
 
@@ -255,6 +259,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
       callbacks.onMessageUpdate(msg);
       callbacks.onChecklistUpdate([]);
       callbacks.onProgressUpdate(0);
+      eventBus?.emit('calibrationProgress', { fraction: 0 });
       callbacks.onTimerUpdate('');
       speak('Lie down on your back, side-on to the camera, full body visible, legs relaxed. Then hold still to begin.', 'high');
       callbacks.startDetectionLoop(_onFrame);

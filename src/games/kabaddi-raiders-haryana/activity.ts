@@ -35,6 +35,7 @@ import {
   FramingProbe, PausableClock, registerPausableActivity, unregisterPausableActivity,
   type FramingState, type PausableActivity,
 } from '@/lib/game/pause-contract';
+import type { GameEventBus } from '@/lib/fun/event-bus';
 
 export const GAME = {
   DURATION_MS: 30000,
@@ -172,7 +173,7 @@ export interface ActivityEngine extends PausableActivity {
   getRawData: () => RawGameData;
 }
 
-export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngine {
+export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: GameEventBus): ActivityEngine {
   let running   = false;
   let startTime = 0;
 
@@ -220,6 +221,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   // Feeds RawGameData.repLog only.
   let repLog: RepLogEntry[] = [];
 
+  // Read-only, display-only event bookkeeping — never read by any scoring or
+  // detection decision anywhere in this file.
+  let lastPhaseIndex = -1;
+
   function _logRep(
     modeVal: 'base' | 'final-raid', a: ActiveTuck, now: number,
     result: 'clean' | 'fault', faultReason?: RepFaultReason,
@@ -255,6 +260,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     lastResolveMs = -9999;
     isPoseLost = false;
     repLog = [];
+    lastPhaseIndex = -1;
   }
 
   function _breakStreak() {
@@ -262,16 +268,21 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     segmentCount = 0;
     windowMissRun++;
     if (windowMissRun > longestWindowMissRun) longestWindowMissRun = windowMissRun;
+    eventBus?.emit('streakChanged', { streak: cleanStreak, windowSize: GAME.STREAK_WINDOW });
   }
 
   function _onCleanTuck() {
     cleanStreak++;
     if (cleanStreak > longestCleanStreak) longestCleanStreak = cleanStreak;
     segmentCount++;
+    eventBus?.emit('streakChanged', { streak: cleanStreak, windowSize: GAME.STREAK_WINDOW });
     if (segmentCount === GAME.STREAK_WINDOW) {
       if (raidPointsCollected < GAME.MAX_RAID_POINTS) {
         raidPointsCollected++;
         sfxRaidPointCollected();
+        eventBus?.emit('collectibleEarned', {
+          collectibleId: 'raid-point', count: raidPointsCollected, max: GAME.MAX_RAID_POINTS,
+        });
       }
       segmentCount = 0;
       windowMissRun = 0;
@@ -307,6 +318,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       cueElapsedMs: now - startTime, peakSignal: 0,
     };
     sfxMarkerAppear();
+    eventBus?.emit('cue', { cueId: `base-${idx}`, windowMs: baseSchedule[idx].windowMs });
   }
 
   function _resolveBaseClean(a: ActiveTuck, now: number) {
@@ -316,11 +328,13 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       speak('Keep your shoulders down', 'normal');
       _breakStreak();
       _logRep('base', a, now, 'fault', 'shoulder-momentum');
+      eventBus?.emit('repMissed', { cueId: `base-${a.idx}`, reason: 'shoulder-momentum' });
     } else {
       cleanTucksCompleted++;
       sfxTuckScored();
       _onCleanTuck();
       _logRep('base', a, now, 'clean');
+      eventBus?.emit('repScored', { cueId: `base-${a.idx}`, peakValue: a.peakSignal });
     }
     lastResolveMs = now;
     a.resolved = true;
@@ -333,6 +347,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     lastResolveMs = now;
     a.resolved = true;
     _logRep('base', a, now, 'fault', faultReason);
+    eventBus?.emit('repMissed', { cueId: `base-${a.idx}`, reason: faultReason });
   }
 
   function _processBase(kneePos: Vec2 | null, shoulderY: number | null, now: number, elapsed: number) {
@@ -393,6 +408,19 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       cueElapsedMs: now - startTime, peakSignal: 0,
     };
     sfxMarkerAppear();
+    eventBus?.emit('cue', { cueId: `final-raid-${idx}`, windowMs: finalRaidSchedule[idx].windowMs });
+  }
+
+  /** Logs AND announces one Final Raid resolution. Display-only side effects
+   *  (the log and the event bus) — the score bookkeeping stays at the call
+   *  sites, exactly where it was. */
+  function _closeFinalRaid(a: ActiveTuck, now: number, result: 'clean' | 'fault', faultReason?: RepFaultReason) {
+    _logRep('final-raid', a, now, result, faultReason);
+    if (result === 'clean') {
+      eventBus?.emit('repScored', { cueId: `final-raid-${a.idx}`, peakValue: a.peakSignal });
+    } else {
+      eventBus?.emit('repMissed', { cueId: `final-raid-${a.idx}`, reason: faultReason });
+    }
   }
 
   function _processFinalRaid(kneePos: Vec2 | null, shoulderY: number | null, now: number, elapsed: number) {
@@ -407,13 +435,13 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
             finalRaidTucksCompleted++;
             sfxTuckScored();
             lastResolveMs = now;
-            _logRep('final-raid', activeFinalRaid, now, 'clean');
+            _closeFinalRaid(activeFinalRaid, now, 'clean');
           } else {
             sfxMomentumFault();
-            _logRep('final-raid', activeFinalRaid, now, 'fault', 'shoulder-momentum');
+            _closeFinalRaid(activeFinalRaid, now, 'fault', 'shoulder-momentum');
           }
         } else {
-          _logRep('final-raid', activeFinalRaid, now, 'fault', 'preempted-rise');
+          _closeFinalRaid(activeFinalRaid, now, 'fault', 'preempted-rise');
         }
         activeFinalRaid.resolved = true;
       }
@@ -435,7 +463,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
           a.reachedAtMs = now - startTime;
         } else if (now >= a.deadlineMs) {
           a.resolved = true;
-          _logRep('final-raid', a, now, 'fault', 'rise-timeout');
+          _closeFinalRaid(a, now, 'fault', 'rise-timeout');
         }
       } else {
         const lowered = kneePos.y >= restKneeYLive - cal.lowerToleranceY;
@@ -444,15 +472,15 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
             finalRaidTucksCompleted++;
             sfxTuckScored();
             lastResolveMs = now;
-            _logRep('final-raid', a, now, 'clean');
+            _closeFinalRaid(a, now, 'clean');
           } else {
             sfxMomentumFault();
-            _logRep('final-raid', a, now, 'fault', 'shoulder-momentum');
+            _closeFinalRaid(a, now, 'fault', 'shoulder-momentum');
           }
           a.resolved = true;
         } else if (now >= a.lowerDeadlineMs) {
           a.resolved = true;
-          _logRep('final-raid', a, now, 'fault', 'lower-timeout');
+          _closeFinalRaid(a, now, 'fault', 'lower-timeout');
         }
       }
     } else if (a && !a.resolved) {
@@ -463,11 +491,12 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       a.lastSeenMs = now;
       if (now >= (a.phase === 'RISE' ? a.deadlineMs : a.lowerDeadlineMs)) {
         a.resolved = true;
-        _logRep('final-raid', a, now, 'fault', 'no-landmarks-timeout');
+        _closeFinalRaid(a, now, 'fault', 'no-landmarks-timeout');
       }
     }
     if (finalRaidIdx >= finalRaidSchedule.length && (!activeFinalRaid || activeFinalRaid.resolved)) {
       mode = 'idle';
+      eventBus?.emit('specialEnd', { specialId: 'final-raid' });
     }
   }
 
@@ -490,6 +519,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     cancelAllSpeech();
     playCompleteChime();
     speak('The raid is complete. A clean tuck, tight and true.', 'high');
+    eventBus?.emit('gameEnd', { totalMs: GAME.DURATION_MS });
     callbacks.onComplete(_getRawData());
   }
 
@@ -504,8 +534,16 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
     if (elapsed >= GAME.DURATION_MS) { _endGame(); return; }
 
-    if (!lm && !isPoseLost) { isPoseLost = true; callbacks.onPoseLost(true); }
-    else if (lm && isPoseLost) { isPoseLost = false; callbacks.onPoseLost(false); }
+    if (!lm && !isPoseLost) { isPoseLost = true; callbacks.onPoseLost(true); eventBus?.emit('poseQuality', { visible: false }); }
+    else if (lm && isPoseLost) { isPoseLost = false; callbacks.onPoseLost(false); eventBus?.emit('poseQuality', { visible: true }); }
+
+    // Visual-only act boundaries (0-10s / 10-20s / 20-30s). Switching by TIME
+    // alone — nothing here touches the cue schedule or any gate.
+    const phaseIndex = elapsed < 10000 ? 0 : elapsed < 20000 ? 1 : 2;
+    if (phaseIndex !== lastPhaseIndex) {
+      lastPhaseIndex = phaseIndex;
+      eventBus?.emit('phaseChanged', { phaseIndex });
+    }
 
     ctx.clearRect(0, 0, w, h);
 
@@ -569,6 +607,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       finalRaidFlashStartMs = now;
       sfxFinalRaidStart();
       speak('The clock winds down! Tuck fast — the Final Raid is here!', 'high');
+      eventBus?.emit('specialStart', {
+        specialId: 'final-raid',
+        durationMs: GAME.FINAL_RAID_END_MS - GAME.FINAL_RAID_START_MS,
+      });
     }
 
     const activeTuck = mode === 'final-raid' ? activeFinalRaid : mode === 'base' ? activeBase : null;
