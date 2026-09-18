@@ -56,16 +56,57 @@ export interface LandmarkRoles {
   rightAnkle: NormalizedLandmark;
 }
 
+/** Why a rep didn't score, for diagnostics only — never read by any
+ *  decision (see activity.ts's per-rep log). */
+export type RepFaultReason =
+  | 'rise-timeout'          // never reached the marker within its RISE window
+  | 'lower-timeout'         // reached the marker, but never lowered within its LOWER window
+  | 'no-landmarks-timeout'  // roles were unavailable when its own deadline passed
+  | 'preempted-rise'        // still in RISE phase when the next cue force-ended it
+  | 'shoulder-momentum';    // reached and lowered, but the shoulders came off the floor
+
+/**
+ * One completed rep, base or Final Raid — read-only diagnostics recorded
+ * alongside the existing scoring bookkeeping (see activity.ts's repLog).
+ * Feeds the diagnostics dump and the fun-layer events; consumed by nothing
+ * that affects scoring or detection.
+ */
+export interface RepLogEntry {
+  mode: 'base' | 'final-raid';
+  idx: number;
+  /** This activity is SYMMETRIC — both legs tuck together — so no side is
+   *  ever called. Kept in the log shape for parity with the alternating-side
+   *  games' per-rep logs, always null here. */
+  calledSide: null;
+  /** Elapsed round time (ms, from round start) the cue activated. */
+  cueElapsedMs: number;
+  /** Highest tuck signal observed while this rep was active, as a fraction of
+   *  the marker's reach (1 = exactly at the marker). Same signal detection
+   *  reads — see activity.ts's `_riseFrac`. */
+  peakSignal: number;
+  /** Elapsed round time the RISE phase reached the marker, or undefined if it
+   *  never did. */
+  reachedAtMs?: number;
+  /** Elapsed round time the knees returned to rest, or undefined if they
+   *  never did within the window. */
+  loweredAtMs?: number;
+  result: 'clean' | 'fault';
+  faultReason?: RepFaultReason;
+}
+
 /** Full raw data returned after the 30-second round — feeds scoring.ts directly. */
 export interface RawGameData {
-  cleanTucksCompleted: number;                // out of 8
+  cleanTucksCompleted: number;                // out of GAME.BASE_TUCK_COUNT (activity.ts)
   tucksIncompleteOrMomentumAssisted: number;
-  raidPointsCollected: number;                 // 0..4
-  finalRaidTucksCompleted: number;             // 0..5
+  raidPointsCollected: number;                 // 0..REACHABLE_RAID_POINTS (activity.ts)
+  finalRaidTucksCompleted: number;             // out of GAME.FINAL_RAID_TUCK_COUNT (activity.ts)
   longestCleanStreak: number;
   consecutiveMissedRaidPointWindows: number;   // longest run this session
-  baseScore: number;                           // cleanTucksCompleted * 15, clamped [0,120]
-  bonusScore: number;                          // raidPointsCollected*5 + finalRaidTucksCompleted*8
+  baseScore: number;                           // cleanTucksCompleted * PTS_BASE, clamped [0,120]
+  bonusScore: number;                          // raidPointsCollected*PTS_RAID_POINT + finalRaidTucksCompleted*PTS_FINAL_RAID
+  /** Read-only per-rep diagnostics — see RepLogEntry. Additive: nothing in
+   *  scoring.ts reads this field. */
+  repLog: RepLogEntry[];
 }
 
 /** HUD state surfaced to the React overlay during the round. */
@@ -82,6 +123,22 @@ export interface HUDState {
   streakLit: number;
   streakSize: number;
   bonusCount: number;
+  /** The Joint Focus range gauge's read-only source: the SAME signal
+   *  detection already reads (current tuck travel / marker reach), clamped
+   *  0-1. `null` when there is no active tuck or no usable landmarks this
+   *  frame — never NaN. Additive; nothing in activity.ts's own scoring reads
+   *  this field back. */
+  liveRangeFrac: number | null;
+  /** Which half of the tuck the active rep is in, for the body map's
+   *  "Lowering phase" row. `null` between reps. */
+  activePhase: 'RISE' | 'LOWER' | null;
+}
+
+/** One joint's calibration visibility, for the Joint Focus calibration
+ *  checklist — display only, does not gate calibration. */
+export interface JointCheckItem {
+  jointLabel: string;
+  pass: boolean;
 }
 
 /** Calibration UI state surfaced to the React overlay. */
@@ -91,6 +148,10 @@ export interface CalibrationUIState {
   progress: number;
   timerText: string;
   showTimeout: boolean;
+  /** Read-only, additive (the Joint Focus calibration checklist): per-joint
+   *  visibility, alongside (not instead of) the existing aggregate
+   *  `checklist`. Empty until the engine has seen a frame. */
+  jointChecklist: JointCheckItem[];
 }
 
 /** Frame callback type used by the detection loop. */

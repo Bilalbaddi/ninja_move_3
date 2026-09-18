@@ -9,7 +9,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { createCalibrationEngine, type CalibrationEngine } from '@/games/kabaddi-raiders-haryana/calibration';
-import { createActivityEngine, type ActivityEngine } from '@/games/kabaddi-raiders-haryana/activity';
+import { createActivityEngine, GAME, type ActivityEngine } from '@/games/kabaddi-raiders-haryana/activity';
 import { cancelAllSpeech } from '@/games/kabaddi-raiders-haryana/audio';
 import type {
   RawGameData, FrameCallback, CalibrationUIState, HUDState,
@@ -40,13 +40,17 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   const [calibUI, setCalibUI]         = useState<CalibrationUIState>({
     message:     'Setting up camera…',
     checklist:   [],
+    jointChecklist: [],
     progress:    0,
     timerText:   '',
     showTimeout: false,
   });
   const [hud, setHud] = useState<HUDState>({
-    timerText: '30s', tucksText: '0/8', streakText: '0', raidPointsText: '0/4', finalRaidActive: false,
-    remainingMs: 30000, countValue: 0, countTotal: 8, streakLit: 0, streakSize: 5, bonusCount: 0,
+    timerText: '30s', tucksText: `0/${GAME.BASE_TUCK_COUNT}`, streakText: '0',
+    raidPointsText: `0/${GAME.MAX_RAID_POINTS}`, finalRaidActive: false,
+    remainingMs: 30000, countValue: 0, countTotal: GAME.BASE_TUCK_COUNT,
+    streakLit: 0, streakSize: GAME.STREAK_WINDOW, bonusCount: 0,
+    liveRangeFrac: null, activePhase: null,
   });
   const [poseLost, setPoseLost] = useState(false);
 
@@ -209,6 +213,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         setCalibUI({
           message:     'Lie on your back, side-on to the camera, full body in frame',
           checklist:   [],
+          jointChecklist: [],
           progress:    0,
           timerText:   '',
           showTimeout: false,
@@ -260,6 +265,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
           checklist={calibUI.checklist}
           progress={calibUI.progress}
           showTimeout={calibUI.showTimeout}
+          timeoutMessage="Put the phone on the floor to your side, about 2 metres away. Lie on your back with knees bent."
           onRetry={() => { if (typeof window !== 'undefined') window.location.reload(); }}
         />
       )}

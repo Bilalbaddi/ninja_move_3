@@ -10,7 +10,7 @@
 
 import { drawSkeleton, drawSupineGhost, drawCalibrationInstruction } from './ui';
 import { playCalibrationBeep, playRisingTone, speak } from './audio';
-import type { NormalizedLandmark, CalibrationData, CheckItem, FrameCallback, LandmarkRoles } from './types';
+import type { NormalizedLandmark, CalibrationData, CheckItem, FrameCallback, LandmarkRoles, JointCheckItem } from './types';
 
 const GAME = {
   VIS_MIN: 0.4,
@@ -33,6 +33,11 @@ export interface CalibrationCallbacks {
   onTimerUpdate:      (text: string) => void;
   onTimeout:          () => void;
   onComplete:         (data: CalibrationData) => void;
+  /** Read-only, additive (the Joint Focus calibration checklist): per-joint
+   *  visibility, alongside the existing aggregate `onChecklistUpdate`.
+   *  Optional so this stays backward-compatible with any caller that doesn't
+   *  supply it. Never affects whether calibration passes. */
+  onJointChecklistUpdate?: (items: JointCheckItem[]) => void;
 }
 
 export interface CalibrationEngine {
@@ -61,6 +66,33 @@ function _getRoles(lm: NormalizedLandmark[]): LandmarkRoles | null {
     leftShoulder: ls, rightShoulder: rs, leftHip: lh, rightHip: rh,
     leftKnee: lk, rightKnee: rk, leftAnkle: la, rightAnkle: ra,
   };
+}
+
+// Read-only, additive (the Joint Focus calibration checklist): per-joint
+// visibility computed straight from raw landmarks, independent of
+// `_getRoles`'s all-or-nothing aggregate — so the UI can say WHICH joint is
+// hidden, in plain names, even while `_getRoles` returns null. Never read by
+// `_onFrame`'s own pass/fail decision. Ankles are deliberately absent: they
+// are not part of the gate (see `_getRoles` above), so listing them would
+// tell the patient to fix something that is not blocking them.
+const JOINT_LABELS: [number, string][] = [
+  [11, 'Left shoulder'], [12, 'Right shoulder'],
+  [23, 'Left hip'], [24, 'Right hip'],
+  [25, 'Left knee'], [26, 'Right knee'],
+];
+
+function _jointChecklist(lm: NormalizedLandmark[] | null): JointCheckItem[] {
+  return JOINT_LABELS.map(([idx, jointLabel]) => ({
+    jointLabel,
+    pass: !!lm && (lm[idx]?.visibility ?? 0) >= GAME.VIS_MIN,
+  }));
+}
+
+/** Names, in plain language, the gated joints the camera cannot currently
+ *  see — so a failure message can say "Left knee" instead of "body not
+ *  visible". Display only. */
+function _missingJointNames(lm: NormalizedLandmark[] | null): string[] {
+  return _jointChecklist(lm).filter((j) => !j.pass).map((j) => j.jointLabel);
 }
 
 export function createCalibrationEngine(callbacks: CalibrationCallbacks): CalibrationEngine {
@@ -95,6 +127,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
         { label: 'Lying flat on your back, relaxed', pass: false },
       ]);
       callbacks.onProgressUpdate(0);
+      callbacks.onJointChecklistUpdate?.(_jointChecklist(null));
       holdStartTime = 0; isHolding = false; risingTonePlayed = false;
       return;
     }
@@ -122,7 +155,12 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
 
     let msg: string;
     if (!bodyVisible) {
-      msg = 'Get your shoulders, hips and knees all in frame, side-on';
+      // Name the body part the camera can't see, rather than a generic
+      // "get in frame" — plain names, no left/right jargon.
+      const missing = _missingJointNames(landmarks);
+      msg = missing.length > 0
+        ? `Can't see your ${missing.join(', ').toLowerCase()} — shift so your whole side is in frame`
+        : 'Get your shoulders, hips and knees all in frame, side-on';
     } else if (!lyingFlat) {
       msg = 'Lie flat on your back, hips and shoulders level with the floor';
     } else {
@@ -135,6 +173,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
       { label: 'Full body in frame, side-on',      pass: bodyVisible },
       { label: 'Lying flat on your back, relaxed', pass: lyingFlat },
     ]);
+    callbacks.onJointChecklistUpdate?.(_jointChecklist(landmarks));
 
     if (allPassed && roles) {
       if (!isHolding) {

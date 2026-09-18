@@ -29,14 +29,14 @@ import {
 } from './audio';
 import type {
   NormalizedLandmark, CalibrationData, RawGameData, HUDState, FrameCallback,
-  Vec2,
+  Vec2, RepLogEntry, RepFaultReason,
 } from './types';
 import {
   FramingProbe, PausableClock, registerPausableActivity, unregisterPausableActivity,
   type FramingState, type PausableActivity,
 } from '@/lib/game/pause-contract';
 
-const GAME = {
+export const GAME = {
   DURATION_MS: 30000,
   FINAL_RAID_START_MS: 20000,
   FINAL_RAID_END_MS: 28000,
@@ -77,7 +77,7 @@ const GAME = {
   REST_BASELINE_EMA: 0.02,
 };
 
-interface ScheduledTuck { timeMs: number; windowMs: number; }
+export interface ScheduledTuck { timeMs: number; windowMs: number; }
 interface ActiveTuck {
   idx: number;
   startMs: number;
@@ -91,9 +91,15 @@ interface ActiveTuck {
   // the active deadline by exactly the blind interval, so a frame the
   // camera couldn't see doesn't get graded as a failed rep.
   lastSeenMs: number;
+  // Read-only diagnostics (see types.ts's RepLogEntry) — never read by any
+  // decision below; only ever written here and copied into repLog on
+  // resolution.
+  cueElapsedMs: number;
+  peakSignal: number;
+  reachedAtMs?: number;
 }
 
-function _buildBaseSchedule(): ScheduledTuck[] {
+export function _buildBaseSchedule(): ScheduledTuck[] {
   const n = GAME.BASE_TUCK_COUNT;
   const start = 500;
   const end = GAME.FINAL_RAID_START_MS - 1500;
@@ -118,7 +124,7 @@ function _buildBaseSchedule(): ScheduledTuck[] {
   return out;
 }
 
-function _buildFinalRaidSchedule(): ScheduledTuck[] {
+export function _buildFinalRaidSchedule(): ScheduledTuck[] {
   const n = GAME.FINAL_RAID_TUCK_COUNT;
   const span = GAME.FINAL_RAID_END_MS - GAME.FINAL_RAID_START_MS;
   const out: ScheduledTuck[] = [];
@@ -209,6 +215,23 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   let lastResolveMs = -9999;
   let isPoseLost = false;
 
+  // Read-only per-rep diagnostics (see types.ts's RepLogEntry) — appended to
+  // on every resolution below, never read by any scoring/detection decision.
+  // Feeds RawGameData.repLog only.
+  let repLog: RepLogEntry[] = [];
+
+  function _logRep(
+    modeVal: 'base' | 'final-raid', a: ActiveTuck, now: number,
+    result: 'clean' | 'fault', faultReason?: RepFaultReason,
+  ) {
+    repLog.push({
+      mode: modeVal, idx: a.idx, calledSide: null, cueElapsedMs: a.cueElapsedMs,
+      peakSignal: a.peakSignal, reachedAtMs: a.reachedAtMs,
+      loweredAtMs: result === 'clean' ? now - startTime : undefined,
+      result, faultReason,
+    });
+  }
+
   function _resetState() {
     limbEma.kneeX = limbEma.kneeY = limbEma.shoulderX = limbEma.shoulderY = 0;
     limbEma.primed = false;
@@ -231,6 +254,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
     lastResolveMs = -9999;
     isPoseLost = false;
+    repLog = [];
   }
 
   function _breakStreak() {
@@ -254,9 +278,25 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     }
   }
 
+  /** The marker's reach, in normalised image-y — how far above its live
+   *  resting height the knee midpoint must travel for a clean tuck. Derived
+   *  from the pair calibration already captured (restKneeY/targetKneeY), so
+   *  the difficulty intent is unchanged. */
+  function _reach(): number {
+    return Math.max(1e-6, cal!.restKneeY - cal!.targetKneeY);
+  }
+
+  /** THE tuck signal, as a fraction of the marker's reach: 0 = at rest, 1 =
+   *  exactly at the marker. Every gate below reads this one function, and the
+   *  Joint Focus range gauge is handed the very same number (clamped) — so
+   *  what the patient sees is literally what is being tested. */
+  function _riseFrac(kneeY: number): number {
+    return (restKneeYLive - kneeY) / _reach();
+  }
+
   function _markPos(): Vec2 {
     if (!cal) return { x: 0, y: 0 };
-    return { x: cal.kneeMid.x, y: restKneeYLive - (cal.restKneeY - cal.targetKneeY) };
+    return { x: cal.kneeMid.x, y: restKneeYLive - _reach() };
   }
 
   function _activateBase(idx: number, now: number) {
@@ -264,6 +304,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       idx, startMs: now, deadlineMs: now + baseSchedule[idx].windowMs,
       phase: 'RISE', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false, shoulderFaulted: false,
       lastSeenMs: now,
+      cueElapsedMs: now - startTime, peakSignal: 0,
     };
     sfxMarkerAppear();
   }
@@ -274,21 +315,24 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       sfxMomentumFault();
       speak('Keep your shoulders down', 'normal');
       _breakStreak();
+      _logRep('base', a, now, 'fault', 'shoulder-momentum');
     } else {
       cleanTucksCompleted++;
       sfxTuckScored();
       _onCleanTuck();
+      _logRep('base', a, now, 'clean');
     }
     lastResolveMs = now;
     a.resolved = true;
   }
 
-  function _resolveBaseFault(a: ActiveTuck, now: number) {
+  function _resolveBaseFault(a: ActiveTuck, now: number, faultReason: RepFaultReason) {
     tucksIncompleteOrMomentumAssisted++;
     _breakStreak();
     sfxMomentumFault();
     lastResolveMs = now;
     a.resolved = true;
+    _logRep('base', a, now, 'fault', faultReason);
   }
 
   function _processBase(kneePos: Vec2 | null, shoulderY: number | null, now: number, elapsed: number) {
@@ -298,7 +342,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
         // A rep that reached the top and was still lowering when the next
         // marker fell is a completed rise, not a missed rep.
         if (activeBase.phase === 'LOWER') _resolveBaseClean(activeBase, now);
-        else _resolveBaseFault(activeBase, now);
+        else _resolveBaseFault(activeBase, now, 'preempted-rise');
       }
       _activateBase(baseIdx, now);
       baseIdx++;
@@ -315,25 +359,29 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       if (a.phase === 'RISE') a.deadlineMs += dt; else a.lowerDeadlineMs += dt;
       a.lastSeenMs = now;
       const deadline = a.phase === 'RISE' ? a.deadlineMs : a.lowerDeadlineMs;
-      if (now >= deadline) _resolveBaseFault(a, now);
+      if (now >= deadline) _resolveBaseFault(a, now, 'no-landmarks-timeout');
       return;
     }
     a.lastSeenMs = now;
 
+    const frac = _riseFrac(kneePos.y);
+    if (frac > a.peakSignal) a.peakSignal = frac;
+
     if (shoulderY <= restShoulderYLive - cal.shoulderLiftTol) a.shoulderFaulted = true;
 
     if (a.phase === 'RISE') {
-      if (kneePos.y <= restKneeYLive - (cal.restKneeY - cal.targetKneeY)) {
+      if (frac >= 1) {
         a.phase = 'LOWER';
         a.phaseStartMs = now;
         a.lowerDeadlineMs = now + GAME.HOLD_GRACE_MS + GAME.LOWER_WINDOW_MS;
+        a.reachedAtMs = now - startTime;
         return;
       }
-      if (now >= a.deadlineMs) { _resolveBaseFault(a, now); return; }
+      if (now >= a.deadlineMs) { _resolveBaseFault(a, now, 'rise-timeout'); return; }
     } else {
       const lowered = kneePos.y >= restKneeYLive - cal.lowerToleranceY;
       if (lowered) { _resolveBaseClean(a, now); return; }
-      if (now >= a.lowerDeadlineMs) { _resolveBaseFault(a, now); return; }
+      if (now >= a.lowerDeadlineMs) { _resolveBaseFault(a, now, 'lower-timeout'); return; }
     }
   }
 
@@ -342,6 +390,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       idx, startMs: now, deadlineMs: now + finalRaidSchedule[idx].windowMs,
       phase: 'RISE', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false, shoulderFaulted: false,
       lastSeenMs: now,
+      cueElapsedMs: now - startTime, peakSignal: 0,
     };
     sfxMarkerAppear();
   }
@@ -358,9 +407,13 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
             finalRaidTucksCompleted++;
             sfxTuckScored();
             lastResolveMs = now;
+            _logRep('final-raid', activeFinalRaid, now, 'clean');
           } else {
             sfxMomentumFault();
+            _logRep('final-raid', activeFinalRaid, now, 'fault', 'shoulder-momentum');
           }
+        } else {
+          _logRep('final-raid', activeFinalRaid, now, 'fault', 'preempted-rise');
         }
         activeFinalRaid.resolved = true;
       }
@@ -370,15 +423,19 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     const a = activeFinalRaid;
     if (a && !a.resolved && kneePos && shoulderY !== null) {
       a.lastSeenMs = now;
+      const frac = _riseFrac(kneePos.y);
+      if (frac > a.peakSignal) a.peakSignal = frac;
       if (shoulderY <= restShoulderYLive - cal.shoulderLiftTol) a.shoulderFaulted = true;
 
       if (a.phase === 'RISE') {
-        if (kneePos.y <= restKneeYLive - (cal.restKneeY - cal.targetKneeY)) {
+        if (frac >= 1) {
           a.phase = 'LOWER';
           a.phaseStartMs = now;
           a.lowerDeadlineMs = now + GAME.FINAL_RAID_LOWER_WINDOW_MS;
+          a.reachedAtMs = now - startTime;
         } else if (now >= a.deadlineMs) {
           a.resolved = true;
+          _logRep('final-raid', a, now, 'fault', 'rise-timeout');
         }
       } else {
         const lowered = kneePos.y >= restKneeYLive - cal.lowerToleranceY;
@@ -387,12 +444,15 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
             finalRaidTucksCompleted++;
             sfxTuckScored();
             lastResolveMs = now;
+            _logRep('final-raid', a, now, 'clean');
           } else {
             sfxMomentumFault();
+            _logRep('final-raid', a, now, 'fault', 'shoulder-momentum');
           }
           a.resolved = true;
         } else if (now >= a.lowerDeadlineMs) {
           a.resolved = true;
+          _logRep('final-raid', a, now, 'fault', 'lower-timeout');
         }
       }
     } else if (a && !a.resolved) {
@@ -403,6 +463,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       a.lastSeenMs = now;
       if (now >= (a.phase === 'RISE' ? a.deadlineMs : a.lowerDeadlineMs)) {
         a.resolved = true;
+        _logRep('final-raid', a, now, 'fault', 'no-landmarks-timeout');
       }
     }
     if (finalRaidIdx >= finalRaidSchedule.length && (!activeFinalRaid || activeFinalRaid.resolved)) {
@@ -418,6 +479,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       raidPointsCollected, finalRaidTucksCompleted,
       longestCleanStreak, consecutiveMissedRaidPointWindows: longestWindowMissRun,
       baseScore, bonusScore,
+      repLog: [...repLog],
     };
   }
 
@@ -501,7 +563,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       // LOWER completed its rise and is resolved on its merits, not dropped.
       if (activeBase && !activeBase.resolved) {
         if (activeBase.phase === 'LOWER') _resolveBaseClean(activeBase, now);
-        else _resolveBaseFault(activeBase, now);
+        else _resolveBaseFault(activeBase, now, 'preempted-rise');
       }
       mode = 'final-raid';
       finalRaidFlashStartMs = now;
@@ -517,12 +579,20 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       _processFinalRaid(kneePos, shoulderY, now, elapsed);
     }
 
+    // Read-only, for the Joint Focus range gauge via HUDState — the SAME
+    // `_riseFrac` the gate above already read this frame, just also surfaced
+    // to the React overlay. Never fed back into scoring.
+    let liveRangeFrac: number | null = null;
+    let activePhase: 'RISE' | 'LOWER' | null = null;
+
     if (activeTuck && !activeTuck.resolved && cal) {
       const deadline = activeTuck.phase === 'RISE' ? activeTuck.deadlineMs : activeTuck.lowerDeadlineMs;
       const windowFrac = Math.max(0, 1 - (now - activeTuck.phaseStartMs) / Math.max(1, deadline - activeTuck.phaseStartMs));
       const flashAlpha = now - lastResolveMs < 250 ? Math.max(0, 1 - (now - lastResolveMs) / 250) : 0;
       const mark = _markPos();
       drawKneeMarker(ctx, w, h, mark.x, mark.y, cal.markRadius, activeTuck.phase, windowFrac, flashAlpha);
+      activePhase = activeTuck.phase;
+      if (kneePos) liveRangeFrac = Math.max(0, Math.min(1, _riseFrac(kneePos.y)));
     }
 
     if (shoulderY !== null) {
@@ -551,6 +621,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       streakLit: cleanStreak % GAME.STREAK_WINDOW,
       streakSize: GAME.STREAK_WINDOW,
       bonusCount: raidPointsCollected,
+      liveRangeFrac,
+      activePhase,
     });
   }
 
@@ -573,6 +645,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
         streakLit: 0,
         streakSize: GAME.STREAK_WINDOW,
         bonusCount: 0,
+        liveRangeFrac: null,
+        activePhase: null,
       });
 
       speak('The raid begins. Curl your knees up to the marker, then lower with control — keep your shoulders down.', 'high');
