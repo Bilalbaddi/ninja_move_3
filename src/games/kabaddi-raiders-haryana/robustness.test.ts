@@ -31,7 +31,7 @@ import {
   makeActivityHarness, driveRound, cleanPerformerFrame, staticSupinePose,
   scriptedHalfRangePerformer, scriptedSlowPerformer, scriptedCrunchOnlyPerformer,
   scriptedHipCurlOnlyPerformer, scriptedTuckWithNaturalHeadLiftPerformer,
-  kneesHeldUpBouncingFrame, momentumSwingFrame, armsHuggingKneesFrame,
+  kneesHeldUpBouncingFrame, momentumSwingFrame, armsHuggingKneesFrame, fixtureCalibrationData,
   BASE_TUCK_COUNT, FINAL_RAID_TUCK_COUNT,
 } from './test-helpers';
 import type { RawGameData } from './types';
@@ -173,4 +173,33 @@ describe('kabaddi-raiders-haryana detection robustness matrix (reports current c
     // idle machine, but the default 5s budget is tight when the whole suite
     // runs in parallel, so this one gets its own explicit ceiling.
   }, 30_000);
+
+  it('reports this game engine\'s own per-frame cost (a computational proxy, not a real-device number)', () => {
+    // HONESTY NOTE: there is no camera and no browser here, so this measures
+    // the JS cost of the engine's frame handler ONLY — detection, gates, the
+    // per-rep log and the canvas draw calls, against the shared no-op canvas
+    // stub. No real paint, no GPU, no MediaPipe inference. A real device will
+    // be slower than this, never faster. See docs/qa/kabaddi-QA-checklist.md
+    // for the numbers a human still has to take on a phone.
+    clock = installFakeClock(0);
+    const h = makeActivityHarness();
+    h.engine.startGame(fixtureCalibrationData());
+    const samples: number[] = [];
+    for (let t = 0; t <= 30000; t += 20) {
+      const pose = cleanPerformerFrame(t);
+      clock.advance(20);
+      const t0 = Date.now();
+      h.feed(pose);
+      samples.push(Date.now() - t0);
+      if (h.onComplete.mock.calls.length > 0) break;
+    }
+    const total = samples.reduce((a, b) => a + b, 0);
+    const avg = total / Math.max(1, samples.length);
+    // eslint-disable-next-line no-console
+    console.log(
+      `[perf] kabaddi activity engine frame handler: ${samples.length} frames, ` +
+      `${total}ms total, ~${avg.toFixed(3)}ms/frame (no-op canvas, no pose inference — a lower bound)`,
+    );
+    expect(samples.length).toBeGreaterThan(100);
+  });
 });

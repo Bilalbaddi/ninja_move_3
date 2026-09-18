@@ -20,7 +20,9 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { createCalibrationEngine, type CalibrationEngine } from '@/games/kabaddi-raiders-haryana/calibration';
-import { createActivityEngine, GAME, REACHABLE_RAID_POINTS, type ActivityEngine } from '@/games/kabaddi-raiders-haryana/activity';
+import {
+  createActivityEngine, GAME, REACHABLE_RAID_POINTS, _buildBaseSchedule, type ActivityEngine,
+} from '@/games/kabaddi-raiders-haryana/activity';
 import { BONUS_CEILING } from '@/games/kabaddi-raiders-haryana/scoring';
 import { TEN_WORLDS_BASE_CEILING } from '@/lib/scoring/ten-worlds-spine';
 import { cancelAllSpeech, speak } from '@/games/kabaddi-raiders-haryana/audio';
@@ -39,6 +41,7 @@ import { ActBannerTracker, type ActBannerState } from '@/lib/fun/act-banner';
 import { ParticlePool } from '@/lib/fun/particles';
 import { AudioManager } from '@/lib/fun/audio-manager';
 import { recordRun, getTrophyShelf, type TrophyShelfRecord } from '@/lib/fun/trophy-shelf';
+import { pickCosmetics, type CosmeticPick, type SafeWindow } from '@/lib/fun/cosmetic-scheduler';
 import { SpotlightRenderer } from '@/lib/joint-focus/spotlight';
 import { rangeGaugePercent } from '@/lib/joint-focus/range-gauge';
 import { bodyMapStateFor, BODY_MAP_IDLE, type BodyMapState } from '@/lib/joint-focus/body-map';
@@ -51,6 +54,34 @@ const TROPHY_SHELF_GAME_ID = 'kabaddi-raiders-haryana';
  *  BONUS_CEILING doc comment for why the reachable bonus is 45, not the build
  *  spec's nominal 84 (the old divisor here was 204 = 120 + 84). */
 const TOTAL_CEILING = TEN_WORLDS_BASE_CEILING + BONUS_CEILING;
+
+/** Only ever shown first-run-of-session (sessionStorage, try/catch). */
+const INTRO_SEEN_KEY = 'kriya:kabaddi-raiders-haryana:intro-seen';
+
+/**
+ * Windows in which a cosmetic surprise may appear: strictly BETWEEN cue
+ * windows — after a tuck's own rise window has closed and before the next cue
+ * lands — and never once the Final Raid has begun. Derived from the real
+ * schedule, so it can never drift into a cue.
+ */
+const COSMETIC_SAFE_WINDOWS: SafeWindow[] = _buildBaseSchedule()
+  .map((cue, i, all) => ({
+    startMs: cue.timeMs + cue.windowMs,
+    endMs: i + 1 < all.length ? all[i + 1].timeMs : GAME.FINAL_RAID_START_MS,
+  }))
+  .filter((w) => w.endMs - w.startMs > 400 && w.endMs <= GAME.FINAL_RAID_START_MS);
+
+/** How long one cosmetic stays on screen. */
+const COSMETIC_VISIBLE_MS = 1600;
+
+const COSMETIC_LABELS: Record<string, string> = {
+  'tractor-passing': 'A tractor trundles past behind the ground',
+  'distant-fireworks': 'Fireworks, somewhere across the fields',
+  'village-dog': 'A village dog trots across the line',
+  kite: 'A kite drifts over the floodlights',
+  'kid-drumming-on-a-tin': 'A kid drums on a tin by the fence',
+  'lassi-stall': 'The lassi stall opens up',
+};
 
 export interface GameLayerProps {
   age: number;
@@ -99,6 +130,31 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     shelf: TrophyShelfRecord; kambalEarned: boolean; raidPoints: number; cleanTucks: number;
   } | null>(null);
 
+  // ?debug=1 — the diagnostics overlay and window.__KRIYA_DIAG(). Read once.
+  const [debugEnabled] = useState(() => {
+    try {
+      return typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('debug') === '1';
+    } catch { return false; }
+  });
+  // Respected by the cosmetic layer only — never by anything that scores.
+  const [reducedMotion] = useState(() => {
+    try {
+      return typeof window !== 'undefined'
+        && typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch { return false; }
+  });
+  /** One seed per run: replayed cosmetics are deterministic for a given seed,
+   *  and the seed is printed in the diagnostics dump so a session can be
+   *  reproduced exactly. Never read by anything that scores. */
+  const [cosmeticSeed] = useState(() => Math.floor(Math.random() * 1_000_000_000));
+  const [cosmetics] = useState<CosmeticPick[]>(() => pickCosmetics(
+    cosmeticSeed,
+    [...KABADDI_RAIDERS_HARYANA_THEME.cosmeticsPool],
+    COSMETIC_SAFE_WINDOWS,
+    3,
+  ));
+
   const mutedRef = useRef(muted);
   useEffect(() => { mutedRef.current = muted; }, [muted]);
 
@@ -107,6 +163,35 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   const hudRef = useRef(hud);
   useEffect(() => { hudRef.current = hud; }, [hud]);
   const lastLandmarksRef = useRef<NormalizedLandmark[] | null>(null);
+  const reducedMotionRef = useRef(reducedMotion);
+  useEffect(() => { reducedMotionRef.current = reducedMotion; }, [reducedMotion]);
+
+  // Read-only diagnostics state — written on completion / during calibration,
+  // never read back by any scoring or detection decision.
+  const lastRawDataRef = useRef<RawGameData | null>(null);
+  const calibLogRef = useRef<{ atMs: number; message: string }[]>([]);
+
+  // window.__KRIYA_DIAG() — per-rep log, calibration log and the run's seed.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const w = window as unknown as Record<string, unknown>;
+    w.__KRIYA_DIAG = () => ({
+      game: 'kabaddi-raiders-haryana',
+      seed: cosmeticSeed,
+      funEnabled,
+      reducedMotion,
+      phase,
+      ceilings: { base: TEN_WORLDS_BASE_CEILING, bonus: BONUS_CEILING, total: TOTAL_CEILING },
+      reachableRaidPoints: REACHABLE_RAID_POINTS,
+      baseTuckCount: GAME.BASE_TUCK_COUNT,
+      finalRaidTuckCount: GAME.FINAL_RAID_TUCK_COUNT,
+      cosmetics,
+      calibrationLog: calibLogRef.current,
+      repLog: lastRawDataRef.current?.repLog ?? [],
+      rawData: lastRawDataRef.current,
+    });
+    return () => { delete w.__KRIYA_DIAG; };
+  }, [cosmeticSeed, funEnabled, reducedMotion, phase, cosmetics]);
 
   useEffect(() => {
     let alive = true;
@@ -186,7 +271,11 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         // grabs air. Display only — never a score input.
         streakMeter.onClean();
         setDefendersSlipped((n) => n + 1);
-        particles.spawn({ x: 0.5, y: 0.5, vx: 0, vy: -35, lifeMs: 600, kind: 'burst' });
+        // prefers-reduced-motion: the whiff burst is the only moving cosmetic
+        // here, so it is simply not spawned rather than animated slower.
+        if (!reducedMotionRef.current) {
+          particles.spawn({ x: 0.5, y: 0.5, vx: 0, vy: -35, lifeMs: 600, kind: 'burst' });
+        }
       });
       bus.on('repMissed', (p) => {
         streakMeter.onMiss();
@@ -266,7 +355,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               ctx.restore();
             }
           }
-          particles.update(16);
+          if (!reducedMotionRef.current) particles.update(16);
           particles.forEachActive((p) => {
             ctx.save();
             ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
@@ -341,6 +430,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       stopDetLoop();
       if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
       cancelAllSpeech();
+      lastRawDataRef.current = rawData; // read-only, for window.__KRIYA_DIAG()
       // rawScore: percentage of the ACTUAL reachable ceiling for the store —
       // derived from the same scoring.ts constants the report uses, never a
       // hard-coded divisor.
@@ -372,7 +462,17 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     engines.calib = createCalibrationEngine({
       startDetectionLoop: startDetLoop,
       stopDetectionLoop:  stopDetLoop,
-      onMessageUpdate:   msg   => { if (alive) setCalibUI(p => ({ ...p, message: msg })); },
+      onMessageUpdate:   msg   => {
+        if (!alive) return;
+        setCalibUI(p => ({ ...p, message: msg }));
+        // Read-only calibration log for window.__KRIYA_DIAG() — one entry per
+        // distinct message, so a stuck calibration can be read back later.
+        const log = calibLogRef.current;
+        if (log.length === 0 || log[log.length - 1].message !== msg) {
+          log.push({ atMs: Math.round(performance.now()), message: msg });
+          if (log.length > 40) log.shift();
+        }
+      },
       onChecklistUpdate: items => { if (alive) setCalibUI(p => ({ ...p, checklist: items })); },
       onJointChecklistUpdate: (items: JointCheckItem[]) => { if (alive) setCalibUI(p => ({ ...p, jointChecklist: items })); },
       onProgressUpdate:  frac  => { if (alive) setCalibUI(p => ({ ...p, progress: frac })); },
@@ -381,7 +481,16 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       onComplete: (calData) => {
         if (!alive) return;
         setPhase('playing');
-        if (funEnabled) speak('Keep your lower back gentle on the mat. Raid!', 'normal');
+        // The intro line, once per session: short, skippable (the Mute button
+        // is already on screen), and never repeated on a replay.
+        if (funEnabled) {
+          let introSeen = false;
+          try { introSeen = window.sessionStorage.getItem(INTRO_SEEN_KEY) === '1'; } catch { introSeen = false; }
+          if (!introSeen) {
+            speak('Keep your lower back gentle on the mat. Raid!', 'normal');
+            try { window.sessionStorage.setItem(INTRO_SEEN_KEY, '1'); } catch { /* private mode */ }
+          }
+        }
         engines.activity!.startGame(calData);
         if (funEnabled) { animFrameId = requestAnimationFrame(funRenderLoop); }
       },
@@ -483,6 +592,14 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   const showCalibOverlay = phase === 'init' || phase === 'loading' || phase === 'calib';
   const showHUD          = phase === 'playing';
   const currentAct = KABADDI_RAIDERS_HARYANA_THEME.acts[actState.actIndex];
+
+  // Cosmetic surprises: purely presentational, driven off the HUD's own round
+  // clock, confined to COSMETIC_SAFE_WINDOWS (between cues, never in the Final
+  // Raid) and drawn off-centre. Never read by anything that scores.
+  const elapsedMs = 30000 - hud.remainingMs;
+  const activeCosmetic = cosmetics.find(
+    (c) => elapsedMs >= c.atMs && elapsedMs < c.atMs + COSMETIC_VISIBLE_MS,
+  );
 
   return (
     <div className="relative w-full bg-black overflow-hidden" style={{ height: '100dvh' }}>
@@ -645,6 +762,18 @@ export function GameLayer({ onComplete }: GameLayerProps) {
                 </p>
               )}
 
+              {/* Replay variety: 2-3 seeded cosmetic events per run, only in
+                  the gaps between cue windows, never during the Final Raid,
+                  never at screen centre, never loud. */}
+              {activeCosmetic && (
+                <p
+                  className="absolute z-10 text-[18px] font-medium text-white/85 bg-black/40 rounded-lg px-3 py-1.5 pointer-events-none"
+                  style={{ top: `calc(${HUD_ROW2_TOP_CSS} + 92px)`, right: '16px', maxWidth: '58%' }}
+                >
+                  {COSMETIC_LABELS[activeCosmetic.cosmeticId] ?? activeCosmetic.cosmeticId}
+                </p>
+              )}
+
               {/* Mute toggle, always visible — silences everything. */}
               <button
                 type="button"
@@ -672,6 +801,31 @@ export function GameLayer({ onComplete }: GameLayerProps) {
             Your best so far: {endScreenExtra.shelf.bestScore} · Kambals collected: {endScreenExtra.shelf.pinsCollected}
           </p>
         </div>
+      )}
+
+      {/* ?debug=1 — diagnostics overlay. Read-only; window.__KRIYA_DIAG()
+          returns the same data plus the full per-rep and calibration logs. */}
+      {debugEnabled && (
+        <pre
+          className="absolute z-40 rounded bg-black/75 px-2 py-1.5 text-[11px] leading-tight text-[#7CFFB2] pointer-events-none"
+          style={{ top: 'calc(56px + env(safe-area-inset-top, 0px))', left: '8px', maxWidth: '62%' }}
+        >
+{`phase      ${phase}
+fun        ${funEnabled ? 'on' : 'off (?fun=0)'}
+seed       ${cosmeticSeed}
+reduced    ${reducedMotion}
+elapsed    ${Math.max(0, Math.round(elapsedMs))}ms
+tucks      ${hud.tucksText}
+raid pts   ${hud.raidPointsText}
+streak     ${hud.streakText}
+rep phase  ${hud.activePhase ?? '-'}
+range      ${hud.liveRangeFrac === null ? '-' : `${Math.round(hud.liveRangeFrac * 100)}%`}
+final raid ${hud.finalRaidActive}
+ceilings   ${TEN_WORLDS_BASE_CEILING}/${BONUS_CEILING}/${TOTAL_CEILING}
+cosmetics  ${cosmetics.map((c) => `${c.cosmeticId}@${Math.round(c.atMs)}`).join(', ') || '-'}
+reps       ${lastRawDataRef.current?.repLog.length ?? 0} logged
+__KRIYA_DIAG() for the full dump`}
+        </pre>
       )}
 
       {poseLost && (

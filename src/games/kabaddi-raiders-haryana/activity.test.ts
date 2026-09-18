@@ -16,6 +16,7 @@ vi.mock('./audio', () => ({
 import { installFakeClock, type FakeClock } from '@/lib/testing/fake-clock';
 import { applyJitter, seededRandom, type JitterLevel } from '@/lib/testing/noise';
 import { getPausableActivity } from '@/lib/game/pause-contract';
+import { pickCosmetics } from '@/lib/fun/cosmetic-scheduler';
 import {
   makeActivityHarness, driveRound, cleanPerformerFrame, staticSupinePose, restSupinePose,
   scriptedHalfRangePerformer, scriptedSlowPerformer, scriptedCrunchOnlyPerformer,
@@ -408,6 +409,78 @@ describe('kabaddi-raiders-haryana lifecycle', () => {
     const raw = h.onComplete.mock.calls[0][0] as RawGameData;
     expect(raw.repLog.filter((e) => e.mode === 'base')).toHaveLength(BASE_TUCK_COUNT);
     expect(raw.baseScore).toBe(120);
+  });
+});
+
+describe('kabaddi-raiders-haryana fun-layer guarantees (display only)', () => {
+  const src = fs.readFileSync(
+    path.resolve(__dirname, '../../components/games/kabaddi-raiders-haryana/game-layer.tsx'),
+    'utf8',
+  );
+
+  it('cosmetic surprises only ever land between cue windows and never in the Final Raid', () => {
+    const schedule = mirroredBaseSchedule();
+    const safeWindows = schedule
+      .map((cue, i, all) => ({
+        startMs: cue.timeMs + cue.windowMs,
+        endMs: i + 1 < all.length ? all[i + 1].timeMs : FINAL_RAID_START_MS,
+      }))
+      .filter((w) => w.endMs - w.startMs > 400 && w.endMs <= FINAL_RAID_START_MS);
+    expect(safeWindows.length).toBeGreaterThan(0);
+
+    for (let seed = 1; seed <= 50; seed++) {
+      const picks = pickCosmetics(seed, ['a', 'b', 'c', 'd', 'e', 'f'], safeWindows, 3);
+      expect(picks.length).toBeGreaterThanOrEqual(2);
+      expect(picks.length).toBeLessThanOrEqual(3);
+      for (const pick of picks) {
+        expect(pick.atMs).toBeLessThan(FINAL_RAID_START_MS);
+        // Never inside a cue's own rise window.
+        for (const cue of schedule) {
+          const inCue = pick.atMs >= cue.timeMs && pick.atMs < cue.timeMs + cue.windowMs;
+          expect(inCue).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('the same seed replays the same cosmetics, and different seeds vary', () => {
+    const safeWindows = mirroredBaseSchedule().map((cue, i, all) => ({
+      startMs: cue.timeMs + cue.windowMs,
+      endMs: i + 1 < all.length ? all[i + 1].timeMs : FINAL_RAID_START_MS,
+    })).filter((w) => w.endMs - w.startMs > 400);
+    const pool = ['a', 'b', 'c', 'd', 'e', 'f'];
+    expect(pickCosmetics(7, pool, safeWindows, 3)).toEqual(pickCosmetics(7, pool, safeWindows, 3));
+    expect(pickCosmetics(7, pool, safeWindows, 3)).not.toEqual(pickCosmetics(8, pool, safeWindows, 3));
+  });
+
+  it('the game layer exposes ?debug=1 and window.__KRIYA_DIAG() with the per-rep log, calibration log and seed', () => {
+    expect(src).toContain("get('debug') === '1'");
+    expect(src).toContain('__KRIYA_DIAG');
+    expect(src).toMatch(/seed:\s*cosmeticSeed/);
+    expect(src).toMatch(/repLog:\s*lastRawDataRef/);
+    expect(src).toMatch(/calibrationLog:\s*calibLogRef/);
+  });
+
+  it('the fun layer respects prefers-reduced-motion and the ?fun=0 kill switch', () => {
+    expect(src).toContain('prefers-reduced-motion');
+    expect(src).toContain('isFunLayerEnabled');
+    expect(src).toContain('if (!reducedMotionRef.current)');
+  });
+
+  it('the miss line is encouraging — never "OUT", "Wrong" or "Fail"', () => {
+    const theme = fs.readFileSync(
+      path.resolve(__dirname, '../../config/games/kabaddi-raiders-haryana.theme.ts'),
+      'utf8',
+    );
+    // The one patient-facing miss string, and nothing harsher anywhere in the
+    // theme's copy.
+    expect(theme).toContain("missLine: 'Close one — go again!'");
+    const patientStrings = theme.match(/'[^']*'/g) ?? [];
+    for (const str of patientStrings) {
+      expect(str).not.toMatch(/\bOUT\b/);
+      expect(str).not.toMatch(/\bWrong\b/i);
+      expect(str).not.toMatch(/\bFail(ed|ure)?\b/i);
+    }
   });
 });
 
