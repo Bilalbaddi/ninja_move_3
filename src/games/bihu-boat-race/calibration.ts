@@ -14,7 +14,8 @@
 
 import { drawSkeleton, drawProneGhost, drawCalibrationInstruction } from './ui';
 import { playCalibrationBeep, playRisingTone, speak } from './audio';
-import type { NormalizedLandmark, CalibrationData, CheckItem, FrameCallback } from './types';
+import type { NormalizedLandmark, CalibrationData, CheckItem, FrameCallback, JointCheckItem } from './types';
+import type { GameEventBus } from '@/lib/fun/event-bus';
 
 const CONFIRM_DURATION       = 700;
 const TIMEOUT_DURATION       = 30000;
@@ -31,11 +32,36 @@ export interface CalibrationCallbacks {
   onTimerUpdate:      (text: string) => void;
   onTimeout:          () => void;
   onComplete:         (data: CalibrationData) => void;
+  /** Read-only, additive (the Joint Focus calibration checklist): per-joint
+   *  visibility, alongside the existing aggregate `onChecklistUpdate`.
+   *  Optional so this stays backward-compatible with any caller that doesn't
+   *  supply it. Never affects whether calibration passes. */
+  onJointChecklistUpdate?: (items: JointCheckItem[]) => void;
 }
 
 export interface CalibrationEngine {
   start: () => void;
   stop:  () => void;
+}
+
+// Read-only, additive (the Joint Focus calibration checklist): per-joint
+// visibility, in plain names, independent of the aggregate armsVisible check
+// below — so the UI can say WHICH joint is hidden.
+const JOINT_LABELS: [number, string][] = [
+  [11, 'Left shoulder'], [12, 'Right shoulder'],
+  [13, 'Left elbow'], [14, 'Right elbow'],
+  [15, 'Left wrist'], [16, 'Right wrist'],
+];
+
+function _jointChecklist(lm: NormalizedLandmark[] | null): JointCheckItem[] {
+  return JOINT_LABELS.map(([idx, jointLabel]) => ({
+    jointLabel,
+    pass: !!lm && (lm[idx]?.visibility ?? 0) >= VIS_MIN,
+  }));
+}
+
+function _missingJointNames(lm: NormalizedLandmark[] | null): string[] {
+  return _jointChecklist(lm).filter((j) => !j.pass).map((j) => j.jointLabel);
 }
 
 function _angleDeg(
@@ -51,7 +77,7 @@ function _angleDeg(
   return Math.acos(Math.max(-1, Math.min(1, dot / mag))) * 180 / Math.PI;
 }
 
-export function createCalibrationEngine(callbacks: CalibrationCallbacks): CalibrationEngine {
+export function createCalibrationEngine(callbacks: CalibrationCallbacks, eventBus?: GameEventBus): CalibrationEngine {
   let calibrating      = false;
   let calibStartTime   = 0;
   let holdStartTime    = 0;
@@ -84,6 +110,8 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
         { label: 'Resting position — elbows bent in', pass: false },
       ]);
       callbacks.onProgressUpdate(0);
+      eventBus?.emit('calibrationProgress', { fraction: 0 });
+      callbacks.onJointChecklistUpdate?.(_jointChecklist(null));
       holdStartTime = 0; isHolding = false; risingTonePlayed = false;
       return;
     }
@@ -113,7 +141,12 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
 
     let msg: string;
     if (!armsVisible) {
-      msg = 'Get your wrists, elbows and shoulders all in frame';
+      // Name the body part the camera can't see, rather than a generic
+      // "get in frame" — plain names, no left/right jargon.
+      const missing = _missingJointNames(landmarks);
+      msg = missing.length > 0
+        ? `Can't see your ${missing.join(', ').toLowerCase()} — shift so your whole arm is in frame`
+        : 'Get your wrists, elbows and shoulders all in frame';
     } else if (!sideView) {
       msg = 'Reposition your camera to see you from the SIDE, not head-on';
     } else if (!restingPose) {
@@ -129,6 +162,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
       { label: 'Camera positioned to the side, near floor level',  pass: sideView },
       { label: 'Resting position — elbows bent in',                pass: restingPose },
     ]);
+    callbacks.onJointChecklistUpdate?.(_jointChecklist(landmarks));
 
     if (allPassed) {
       if (!isHolding) {
@@ -142,6 +176,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
       }
       const frac = Math.min(1, (now - holdStartTime) / CONFIRM_DURATION);
       callbacks.onProgressUpdate(frac);
+      eventBus?.emit('calibrationProgress', { fraction: frac });
       if (now - holdStartTime >= CONFIRM_DURATION) {
         _calibSuccess(landmarks);
       }
@@ -150,6 +185,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
       isHolding        = false;
       risingTonePlayed = false;
       callbacks.onProgressUpdate(0);
+      eventBus?.emit('calibrationProgress', { fraction: 0 });
     }
   }
 
@@ -180,6 +216,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
       callbacks.onMessageUpdate(msg);
       callbacks.onChecklistUpdate([]);
       callbacks.onProgressUpdate(0);
+      eventBus?.emit('calibrationProgress', { fraction: 0 });
       callbacks.onTimerUpdate('');
       speak('Lie face down on a mat, and position your camera to the side, near the floor, so it can see your arm pull. Rest with your elbows bent in, then hold still to begin.', 'high');
       callbacks.startDetectionLoop(_onFrame);

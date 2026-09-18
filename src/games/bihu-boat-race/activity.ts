@@ -18,13 +18,15 @@ import {
 } from './audio';
 import type {
   NormalizedLandmark, CalibrationData, RawGameData, HUDState, FrameCallback, StrokePosition,
+  RepLogEntry, RepFaultReason,
 } from './types';
 import {
   FramingProbe, PausableClock, registerPausableActivity, unregisterPausableActivity,
   type FramingState, type PausableActivity,
 } from '@/lib/game/pause-contract';
+import type { GameEventBus } from '@/lib/fun/event-bus';
 
-const GAME = {
+export const GAME = {
   DURATION_MS:               30000,
   FINAL_STRETCH_START_MS:    20000,
   FINAL_STRETCH_END_MS:      28000,
@@ -41,6 +43,18 @@ const GAME = {
   PULL_ANGLE_MAX:                100, // elbows bent in to the hip — pull complete
   LATE_MARGIN_FRAC:             0.25, // last quarter of a stroke's window counts as late
 };
+
+/**
+ * How many river reeds a perfect run can ACTUALLY collect — derived, never
+ * hand-typed. A reed is earned once per STREAK_TARGET clean strokes in a
+ * row, and BASE_STROKES(15) / STREAK_TARGET(5) = 3, which already equals
+ * MAX_REEDS. Kept as a named export so scoring.ts and the theme config
+ * import this instead of re-deriving or hand-copying it.
+ */
+export const REACHABLE_REEDS = Math.min(
+  GAME.MAX_REEDS,
+  Math.floor(GAME.BASE_STROKES / GAME.STREAK_TARGET),
+);
 
 // Front-loaded slower, back-loaded faster, per the build spec's stated pacing
 // flavour (2.6s cadence easing to 2.1s) — counts are a hard total, not pure
@@ -63,6 +77,32 @@ interface ActiveStroke {
   phase: 'awaiting-reach' | 'awaiting-pull';
   earlyFlag: boolean;
   resolved: boolean;
+  // Read-only diagnostics (see types.ts's RepLogEntry) — never read by any
+  // decision below; only ever written here and copied into repLog on
+  // resolution.
+  cueElapsedMs: number;
+  peakSignal: number;
+  reachedAtMs?: number;
+}
+
+/**
+ * THE continuous reach signal, as a fraction of the reach/pull cycle: 0 at
+ * (or below) the resting pull angle, 1 at (or above) the reach angle. Every
+ * gate above reads the discrete `_classifyPosition` for its pass/fail
+ * decision; this is the SAME underlying angle, just surfaced continuously
+ * for the per-rep log's peak and the Joint Focus range gauge — never fed
+ * back into scoring.
+ */
+function _reachFrac(lm: NormalizedLandmark[] | null): number | null {
+  if (!lm) return null;
+  const ls = lm[11], rs = lm[12], le = lm[13], re = lm[14], lw = lm[15], rw = lm[16];
+  const vis = (l: NormalizedLandmark | undefined) => (l?.visibility ?? 0) >= GAME.VIS_MIN;
+  if (![ls, rs, le, re, lw, rw].every(vis)) return null;
+  const leftAngle  = _angleDeg(ls, le, lw);
+  const rightAngle = _angleDeg(rs, re, rw);
+  const avg        = (leftAngle + rightAngle) / 2;
+  const span = GAME.REACH_ANGLE_MIN - GAME.PULL_ANGLE_MAX;
+  return Math.max(0, Math.min(1, (avg - GAME.PULL_ANGLE_MAX) / span));
 }
 
 function _angleDeg(
@@ -93,7 +133,7 @@ function _classifyPosition(lm: NormalizedLandmark[] | null): StrokePosition {
   return 'transition';
 }
 
-function _buildSchedule(): ScheduledStroke[] {
+export function _buildSchedule(): ScheduledStroke[] {
   const schedule: ScheduledStroke[] = [];
 
   for (const b of BASE_BUCKETS) {
@@ -127,7 +167,7 @@ export interface ActivityEngine extends PausableActivity {
   getRawData: () => RawGameData;
 }
 
-export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngine {
+export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: GameEventBus): ActivityEngine {
   let running   = false;
   let startTime = 0;
   const clock = new PausableClock();
@@ -138,6 +178,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   let activeStroke: ActiveStroke | null = null;
 
   let finalStretchAnnounced = false;
+  let finalStretchEnded = false;
 
   let cleanStrokesCompleted = 0;
   let strokesEarlyOrLate = 0;
@@ -151,11 +192,21 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
   let isPoseLost = false;
 
+  // Read-only, display-only event bookkeeping — never read by any scoring or
+  // detection decision anywhere in this file.
+  let lastPhaseIndex = -1;
+
+  // Read-only per-rep diagnostics (see types.ts's RepLogEntry) — appended to
+  // on every resolution below, never read by any scoring/detection decision.
+  // Feeds RawGameData.repLog only.
+  let repLog: RepLogEntry[] = [];
+
   function _resetState() {
     schedule = _buildSchedule();
     strokeIdx = 0;
     activeStroke = null;
     finalStretchAnnounced = false;
+    finalStretchEnded = false;
     cleanStrokesCompleted = 0;
     strokesEarlyOrLate = 0;
     riverReedsCollected = 0;
@@ -165,15 +216,32 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     missedWindowRun = 0;
     longestMissedWindowRun = 0;
     isPoseLost = false;
+    lastPhaseIndex = -1;
+    repLog = [];
+  }
+
+  function _logRep(
+    a: ActiveStroke, now: number, result: 'clean' | 'fault', faultReason?: RepFaultReason,
+  ) {
+    repLog.push({
+      mode: a.isFinalStretch ? 'final-stretch' : 'base', idx: a.idx, calledSide: null,
+      cueElapsedMs: a.cueElapsedMs, peakSignal: a.peakSignal, reachedAtMs: a.reachedAtMs,
+      loweredAtMs: result === 'clean' ? now - startTime : undefined,
+      result, faultReason,
+    });
   }
 
   function _onStreakHit() {
     currentStreak++;
     if (currentStreak > longestCleanStreak) longestCleanStreak = currentStreak;
+    eventBus?.emit('streakChanged', { streak: currentStreak, windowSize: GAME.STREAK_TARGET });
     if (currentStreak >= GAME.STREAK_TARGET) {
       if (riverReedsCollected < GAME.MAX_REEDS) {
         riverReedsCollected++;
         sfxReedCollected();
+        eventBus?.emit('collectibleEarned', {
+          collectibleId: 'river-reed', count: riverReedsCollected, max: REACHABLE_REEDS,
+        });
       }
       currentStreak = 0;
       missedWindowRun = 0;
@@ -184,6 +252,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     missedWindowRun++;
     if (missedWindowRun > longestMissedWindowRun) longestMissedWindowRun = missedWindowRun;
     currentStreak = 0;
+    eventBus?.emit('streakChanged', { streak: currentStreak, windowSize: GAME.STREAK_TARGET });
   }
 
   function _resolveCompleted(s: ActiveStroke, now: number) {
@@ -192,6 +261,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     if (s.isFinalStretch) {
       finalStretchStrokesCompleted = Math.min(GAME.FINAL_STRETCH_STROKES, finalStretchStrokesCompleted + 1);
       sfxStrokeScored();
+      _logRep(s, now, 'clean');
+      eventBus?.emit('repScored', { cueId: `final-stretch-${s.idx}`, peakValue: s.peakSignal });
       return;
     }
 
@@ -203,20 +274,30 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       strokesEarlyOrLate++;
       sfxRhythmBreak();
       _onStreakBreak();
+      const reason: RepFaultReason = s.earlyFlag ? 'early' : 'late';
+      _logRep(s, now, 'fault', reason);
+      eventBus?.emit('repMissed', { cueId: `base-${s.idx}`, reason });
     } else {
       cleanStrokesCompleted++;
       sfxStrokeScored();
       _onStreakHit();
+      _logRep(s, now, 'clean');
+      eventBus?.emit('repScored', { cueId: `base-${s.idx}`, peakValue: s.peakSignal });
     }
   }
 
-  function _resolveMissed(s: ActiveStroke) {
+  function _resolveMissed(s: ActiveStroke, now: number) {
     s.resolved = true;
     sfxRhythmBreak();
+    const reason: RepFaultReason = s.phase === 'awaiting-reach' ? 'missed-reach' : 'missed-pull';
     if (!s.isFinalStretch) {
       strokesEarlyOrLate++;
       _onStreakBreak();
     }
+    _logRep(s, now, 'fault', reason);
+    eventBus?.emit('repMissed', {
+      cueId: `${s.isFinalStretch ? 'final-stretch' : 'base'}-${s.idx}`, reason,
+    });
   }
 
   function _activateStroke(idx: number, now: number, position: StrokePosition) {
@@ -237,23 +318,34 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       phase: startingInReach ? 'awaiting-pull' : 'awaiting-reach',
       earlyFlag: startingInReach,
       resolved: false,
+      cueElapsedMs: now - startTime,
+      peakSignal: 0,
     };
 
     sfxTargetAppear();
+    eventBus?.emit('cue', {
+      cueId: `${c.isFinalStretch ? 'final-stretch' : 'base'}-${idx}`, windowMs,
+    });
   }
 
-  function _evaluateActiveStroke(position: StrokePosition, now: number) {
+  function _evaluateActiveStroke(position: StrokePosition, frac: number | null, now: number) {
     const s = activeStroke;
     if (!s || s.resolved) return;
 
+    if (frac !== null && frac > s.peakSignal) s.peakSignal = frac;
+
     if (s.phase === 'awaiting-reach') {
-      if (position === 'reach') { s.phase = 'awaiting-pull'; return; }
-      if (now >= s.deadlineMs) _resolveMissed(s);
+      if (position === 'reach') {
+        s.phase = 'awaiting-pull';
+        s.reachedAtMs = now - startTime;
+        return;
+      }
+      if (now >= s.deadlineMs) _resolveMissed(s, now);
       return;
     }
 
     if (position === 'pull') { _resolveCompleted(s, now); return; }
-    if (now >= s.deadlineMs) _resolveMissed(s);
+    if (now >= s.deadlineMs) _resolveMissed(s, now);
   }
 
   function _getRawData(): RawGameData {
@@ -263,6 +355,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       cleanStrokesCompleted, strokesEarlyOrLate, riverReedsCollected, finalStretchStrokesCompleted,
       longestCleanStreak, consecutiveMissedReedWindows: longestMissedWindowRun,
       baseScore, bonusScore,
+      repLog: [...repLog],
     };
   }
 
@@ -271,9 +364,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     unregisterPausableActivity(engine);
     callbacks.stopDetectionLoop();
     cancelAllSpeech();
-    if (activeStroke && !activeStroke.resolved) _resolveMissed(activeStroke);
+    if (activeStroke && !activeStroke.resolved) _resolveMissed(activeStroke, clock.nowMs());
     playCompleteChime();
     speak('The race is won. Let the boat show your strength.', 'high');
+    eventBus?.emit('gameEnd', { totalMs: GAME.DURATION_MS });
     callbacks.onComplete(_getRawData());
   }
 
@@ -288,24 +382,40 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
     if (elapsed >= GAME.DURATION_MS) { _endGame(); return; }
 
-    if (!lm && !isPoseLost) { isPoseLost = true; callbacks.onPoseLost(true); }
-    else if (lm && isPoseLost) { isPoseLost = false; callbacks.onPoseLost(false); }
+    if (!lm && !isPoseLost) { isPoseLost = true; callbacks.onPoseLost(true); eventBus?.emit('poseQuality', { visible: false }); }
+    else if (lm && isPoseLost) { isPoseLost = false; callbacks.onPoseLost(false); eventBus?.emit('poseQuality', { visible: true }); }
+
+    // Visual-only act boundaries (0-10s / 10-20s / 20-30s). Switching by TIME
+    // alone — nothing here touches the cue schedule or any gate.
+    const phaseIndex = elapsed < 10000 ? 0 : elapsed < 20000 ? 1 : 2;
+    if (phaseIndex !== lastPhaseIndex) {
+      lastPhaseIndex = phaseIndex;
+      eventBus?.emit('phaseChanged', { phaseIndex });
+    }
 
     const position = _classifyPosition(lm);
+    const frac = _reachFrac(lm);
 
     while (strokeIdx < schedule.length && schedule[strokeIdx].timeMs <= elapsed) {
-      if (activeStroke && !activeStroke.resolved) _resolveMissed(activeStroke);
+      if (activeStroke && !activeStroke.resolved) _resolveMissed(activeStroke, now);
       _activateStroke(strokeIdx, now, position);
       strokeIdx++;
     }
 
-    _evaluateActiveStroke(position, now);
+    _evaluateActiveStroke(position, frac, now);
 
     const finalStretchActive = elapsed >= GAME.FINAL_STRETCH_START_MS && elapsed < GAME.FINAL_STRETCH_END_MS;
     if (finalStretchActive && !finalStretchAnnounced) {
       finalStretchAnnounced = true;
       sfxFinalStretchStart();
       speak('Final stretch! Pull for the line!', 'high');
+      eventBus?.emit('specialStart', {
+        specialId: 'final-stretch', durationMs: GAME.FINAL_STRETCH_END_MS - GAME.FINAL_STRETCH_START_MS,
+      });
+    }
+    if (!finalStretchActive && finalStretchAnnounced && !finalStretchEnded && elapsed >= GAME.FINAL_STRETCH_END_MS) {
+      finalStretchEnded = true;
+      eventBus?.emit('specialEnd', { specialId: 'final-stretch' });
     }
 
     ctx.clearRect(0, 0, w, h);
@@ -322,6 +432,15 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     drawReedCord(ctx, w, h, riverReedsCollected, GAME.MAX_REEDS);
     drawStreakLabel(ctx, w, h, currentStreak, GAME.STREAK_TARGET);
 
+    // Read-only, for the Joint Focus range gauge via HUDState — the SAME
+    // `_reachFrac` the gate above already read this frame, just also
+    // surfaced to the React overlay. Never fed back into scoring.
+    const liveRangeFrac = activeStroke && !activeStroke.resolved && frac !== null ? frac : null;
+    const activePhase: 'reach' | 'pull' | null =
+      activeStroke && !activeStroke.resolved
+        ? (activeStroke.phase === 'awaiting-reach' ? 'reach' : 'pull')
+        : null;
+
     callbacks.onHUDUpdate({
       timerText: Math.max(0, Math.ceil((GAME.DURATION_MS - elapsed) / 1000)) + 's',
       reedsText: `${riverReedsCollected}/${GAME.MAX_REEDS}`,
@@ -333,6 +452,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       streakLit: currentStreak % GAME.STREAK_TARGET,
       streakSize: GAME.STREAK_TARGET,
       bonusCount: riverReedsCollected,
+      liveRangeFrac,
+      activePhase,
     });
   }
 
@@ -357,6 +478,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
         streakLit: 0,
         streakSize: GAME.STREAK_TARGET,
         bonusCount: 0,
+        liveRangeFrac: null,
+        activePhase: null,
       });
 
       speak('The race begins. Reach forward with straight arms, then pull your elbows back to your hips.', 'high');
