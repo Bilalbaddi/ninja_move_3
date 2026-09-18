@@ -75,6 +75,37 @@ export interface LandmarkRoles {
   rightAnkle: NormalizedLandmark;
 }
 
+/** Why a rep didn't score, for diagnostics only — never read by any
+ *  decision (see activity.ts's per-rep log). */
+export type RepFaultReason =
+  | 'kick-timeout'          // never reached EXTENSION_TARGET_K within its KICK window
+  | 'lower-timeout'         // reached, but never lowered within its LOWER window
+  | 'no-landmarks-timeout'  // roles were unavailable when its own deadline passed
+  | 'preempted-kick';       // still in KICK phase when the next cue force-ended it
+
+/**
+ * One completed rep, base or Baisakhi — read-only diagnostics recorded
+ * alongside the existing scoring bookkeeping (see activity.ts's repLog).
+ * Feeds the Section 8.7 diagnostics dump and, later, the Phase 3 fun-layer
+ * events; consumed by nothing that affects scoring or detection.
+ */
+export interface RepLogEntry {
+  mode: 'base' | 'baisakhi';
+  idx: number;
+  leg: 'LEFT' | 'RIGHT';
+  /** Elapsed round time (ms, from round start) the cue activated. */
+  cueElapsedMs: number;
+  /** Highest `_extension` value observed while this rep was active. */
+  peakExtension: number;
+  /** Elapsed round time the KICK phase reached EXTENSION_TARGET_K, or
+   *  undefined if it never did. */
+  reachedAtMs?: number;
+  /** Elapsed round time the rep resolved clean, or undefined if it faulted. */
+  loweredAtMs?: number;
+  result: 'clean' | 'fault';
+  faultReason?: RepFaultReason;
+}
+
 /** Full raw data returned after the 30-second round — feeds scoring.ts directly. */
 export interface RawGameData {
   cleanKicksCompleted: number;          // out of BASE_KICK_COUNT (activity.ts)
@@ -85,6 +116,9 @@ export interface RawGameData {
   consecutiveMissedBeatWindows: number; // longest run this session
   baseScore: number;                    // cleanKicksCompleted * PTS_BASE, clamped [0,120]
   bonusScore: number;                   // dholBeatsCollected*PTS_BEAT + baisakhiBeatKicksCompleted*PTS_BAISAKHI
+  /** Read-only per-rep diagnostics — see RepLogEntry. Additive: nothing in
+   *  scoring.ts reads this field. */
+  repLog: RepLogEntry[];
 }
 
 /** HUD state surfaced to the React overlay during the round. */

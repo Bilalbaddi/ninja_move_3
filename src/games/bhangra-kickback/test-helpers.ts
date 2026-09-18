@@ -3,24 +3,23 @@
  * scoring.test.ts and activity.test.ts.
  *
  * NOT shipped game logic — imported only from this game's own test files.
- * Mirrors two constants that activity.ts keeps private in its own `GAME`
- * object (EXTENSION_TARGET_K = 0.35, EXTENSION_LOWER_TOL_K = 0.12) so tests
- * can construct realistic "just reached" / "just lowered" landmark frames.
- * If activity.ts's GAME constants change, these must be updated to match —
- * that coupling is deliberate and cheap: a mismatch fails a test loudly
- * rather than silently measuring the wrong movement.
+ * All schedule/gate constants below are IMPORTED from activity.ts's now-
+ * exported `GAME`, `_buildBaseSchedule`, `_buildBaisakhiSchedule` and
+ * `_legForIndex` (export-only change, no logic touched) rather than
+ * hand-copied, so there is no drift risk if those values ever change.
  */
 import { vi } from 'vitest';
 import { standingPose, type RawLandmark } from '@/lib/testing/pose-landmarks';
 import { createFakeCanvasContext } from '@/lib/testing/fake-canvas';
 import type { FakeClock } from '@/lib/testing/fake-clock';
-import { createActivityEngine, type ActivityCallbacks, type ActivityEngine } from './activity';
+import {
+  createActivityEngine, GAME, _buildBaseSchedule, _buildBaisakhiSchedule, _legForIndex,
+  type ActivityCallbacks, type ActivityEngine,
+} from './activity';
 import type { CalibrationData, HUDState, RawGameData } from './types';
 
-/** Matches activity.ts's private GAME.EXTENSION_TARGET_K. */
-export const EXTENSION_TARGET_K = 0.35;
-/** Matches activity.ts's private GAME.EXTENSION_LOWER_TOL_K. */
-export const EXTENSION_LOWER_TOL_K = 0.12;
+export const EXTENSION_TARGET_K = GAME.EXTENSION_TARGET_K;
+export const EXTENSION_LOWER_TOL_K = GAME.EXTENSION_LOWER_TOL_K;
 
 /** The standing rest geometry every fixture in this file is built from. */
 export const TEST_HIP_X = 0.5;
@@ -123,62 +122,25 @@ export function torsoLeanPose(leanForward: number, visibility = 1): RawLandmark[
   });
 }
 
-// ── Mirrored schedule constants ─────────────────────────────────────────
-// Pure copies of activity.ts's private GAME constants and its
-// _buildBaseSchedule()/_buildBaisakhiSchedule() formulas — needed to script
-// a performer that is clean/miss on SPECIFIC rep indices (S3/S4). Mirrored,
-// not imported, because activity.ts does not export them (by design — see
-// Phase 0 audit). If activity.ts's schedule constants ever change, this
-// file must be updated to match, and a mismatch will fail S1's ceiling
-// test loudly rather than silently mis-measuring.
-export const BASE_KICK_COUNT = 10;
-export const STREAK_WINDOW = 5;
-export const MAX_BEATS = 4;
-export const BAISAKHI_KICK_COUNT = 5;
-export const PTS_BASE = 12;
-export const PTS_BEAT = 5;
-export const PTS_BAISAKHI = 8;
-export const BAISAKHI_BEAT_START_MS = 20000;
-export const BAISAKHI_BEAT_END_MS = 28000;
-export const KICK_WINDOW_FIRST = 2200;
-export const LOWER_WINDOW_MS = 900;
-export const BAISAKHI_KICK_WINDOW_FIRST = 1000;
-export const BAISAKHI_KICK_WINDOW_LAST = 750;
-export const BAISAKHI_LOWER_WINDOW_MS = 500;
+// ── Schedule constants, imported live from activity.ts — see file header ──
+export const BASE_KICK_COUNT = GAME.BASE_KICK_COUNT;
+export const STREAK_WINDOW = GAME.STREAK_WINDOW;
+export const MAX_BEATS = GAME.MAX_BEATS;
+export const BAISAKHI_KICK_COUNT = GAME.BAISAKHI_KICK_COUNT;
+export const PTS_BASE = GAME.PTS_BASE;
+export const PTS_BEAT = GAME.PTS_BEAT;
+export const PTS_BAISAKHI = GAME.PTS_BAISAKHI;
+export const BAISAKHI_BEAT_START_MS = GAME.BAISAKHI_BEAT_START_MS;
+export const BAISAKHI_BEAT_END_MS = GAME.BAISAKHI_BEAT_END_MS;
+export const LOWER_WINDOW_MS = GAME.LOWER_WINDOW_MS;
 
-export interface MirroredKick { timeMs: number; windowMs: number; }
-
-/** Mirrors activity.ts's private `_buildBaseSchedule()`. */
-export function mirroredBaseSchedule(): MirroredKick[] {
-  const n = BASE_KICK_COUNT;
-  const start = 500;
-  const end = BAISAKHI_BEAT_START_MS - 1500;
-  const kickWindow = Math.min(
-    KICK_WINDOW_FIRST,
-    Math.max(900, Math.floor((end - start) / Math.max(1, n - 1)) - LOWER_WINDOW_MS),
-  );
-  const repCost = kickWindow + LOWER_WINDOW_MS;
-  const spacing = Math.max(repCost, Math.floor((end - start) / Math.max(1, n - 1)));
-  const out: MirroredKick[] = [];
-  for (let i = 0; i < n; i++) out.push({ timeMs: start + i * spacing, windowMs: kickWindow });
-  return out;
-}
-
-/** Mirrors activity.ts's private `_buildBaisakhiSchedule()`. */
-export function mirroredBaisakhiSchedule(): MirroredKick[] {
-  const n = BAISAKHI_KICK_COUNT;
-  const span = BAISAKHI_BEAT_END_MS - BAISAKHI_BEAT_START_MS;
-  const out: MirroredKick[] = [];
-  for (let i = 0; i < n; i++) {
-    const frac = n > 1 ? i / (n - 1) : 0;
-    const t = BAISAKHI_BEAT_START_MS + Math.round((span * i) / n);
-    const windowMs = Math.round(
-      BAISAKHI_KICK_WINDOW_FIRST + (BAISAKHI_KICK_WINDOW_LAST - BAISAKHI_KICK_WINDOW_FIRST) * frac,
-    );
-    out.push({ timeMs: t, windowMs });
-  }
-  return out;
-}
+/** The real schedule the engine itself builds — imported, not mirrored. */
+export const mirroredBaseSchedule = _buildBaseSchedule;
+export const mirroredBaisakhiSchedule = _buildBaisakhiSchedule;
+/** The real leg-alternation rule the engine itself uses — imported, not
+ *  mirrored. Index space matches activity.ts: base reps are `_legForIndex(idx)`;
+ *  Baisakhi rep `idx` continues the alternation as `_legForIndex(BASE_KICK_COUNT + idx)`. */
+export const legForIndex = _legForIndex;
 
 /**
  * A performer for the BASE round only (returns rest for elapsedMs past the
@@ -262,6 +224,36 @@ export function scriptedTorsoLeanPerformer() {
     const half = 40;
     const extended = Math.floor(rel / half) % 2 === 0;
     return torsoLeanPose(extended ? lean : 0);
+  };
+}
+
+/**
+ * A performer who, for EVERY base rep, moves only the leg the cue did NOT
+ * call — using the real, imported `legForIndex` so it is always exactly
+ * wrong, never accidentally right. If the engine ever credits a rep from
+ * the uncalled leg's landmarks, this is how it would show up: a clean
+ * count > 0 here is a genuine wrong-side credit (addition 1).
+ */
+export function scriptedOppositeLegPerformer() {
+  const schedule = mirroredBaseSchedule();
+  return (elapsedMs: number): RawLandmark[] => {
+    if (elapsedMs >= BAISAKHI_BEAT_START_MS) return restPose();
+    let idx = -1;
+    for (let i = schedule.length - 1; i >= 0; i--) {
+      if (elapsedMs >= schedule[i].timeMs) { idx = i; break; }
+    }
+    if (idx === -1) return restPose();
+    const calledLeg = legForIndex(idx);
+    const movedLeg = calledLeg === 'LEFT' ? 'RIGHT' : 'LEFT';
+    const rel = elapsedMs - schedule[idx].timeMs;
+    const half = 40;
+    const extended = Math.floor(rel / half) % 2 === 0;
+    const back = extended ? kneeBackForExtension(EXTENSION_TARGET_K) * 1.6 : 0;
+    return standingPose({
+      hipX: TEST_HIP_X, hipY: TEST_HIP_Y, thighLen: TEST_THIGH_LEN,
+      leftKneeBack: movedLeg === 'LEFT' ? back : 0,
+      rightKneeBack: movedLeg === 'RIGHT' ? back : 0,
+    });
   };
 }
 

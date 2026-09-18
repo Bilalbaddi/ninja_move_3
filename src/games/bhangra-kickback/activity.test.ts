@@ -18,6 +18,7 @@ import { getPausableActivity } from '@/lib/game/pause-contract';
 import {
   makeActivityHarness, driveRound, cleanPerformerFrame, halfRangePose,
   sidewaysLiftPose, scriptedSlowKickerPerformer, scriptedTorsoLeanPerformer,
+  scriptedOppositeLegPerformer, legForIndex,
   mirroredBaseSchedule, mirroredBaisakhiSchedule, restPose, fixtureCalibrationData,
   BASE_KICK_COUNT, BAISAKHI_KICK_COUNT, BAISAKHI_BEAT_START_MS,
 } from './test-helpers';
@@ -112,22 +113,24 @@ describe('bhangra-kickback rep state machine (Section 8.3)', () => {
     expect(raw.cleanKicksCompleted).toBeGreaterThanOrEqual(BASE_KICK_COUNT - 1);
   });
 
-  it('Baisakhi Beat: a realistic ~900ms kick-and-lower performer, run against the real per-rep window, is reported', () => {
+  // Addition 3: sweep realistic kick-and-lower total durations (half up,
+  // half down) across the 0.8-1.0s range Section 8.3 asks about, against
+  // the REAL per-rep Baisakhi window (imported schedule, not guessed).
+  it.each([800, 900, 1000])('Baisakhi Beat sweep: a realistic %dms kick-and-lower performer is reported', (totalMs) => {
     clock = installFakeClock(0);
     const h = makeActivityHarness();
     const schedule = mirroredBaisakhiSchedule();
+    const half = totalMs / 2;
     driveRound(clock, h, (t) => {
       if (t < BAISAKHI_BEAT_START_MS) return restPose();
       let idx = -1;
       for (let i = schedule.length - 1; i >= 0; i--) if (t >= schedule[i].timeMs) { idx = i; break; }
       if (idx === -1) return restPose();
       const rel = t - schedule[idx].timeMs;
-      // ~450ms up, ~450ms down = ~900ms total, inside the "realistic
-      // 0.8-1.0s" range Section 8.3 asks about.
       const target = 0.35 * 0.15 * 1.3;
       let back: number;
-      if (rel < 450) back = target * (rel / 450);
-      else if (rel < 900) back = target * (1 - (rel - 450) / 450);
+      if (rel < half) back = target * (rel / half);
+      else if (rel < totalMs) back = target * (1 - (rel - half) / half);
       else back = 0;
       return standingPose({ hipX: 0.5, hipY: 0.55, thighLen: 0.15, leftKneeBack: back, rightKneeBack: back });
     });
@@ -137,7 +140,7 @@ describe('bhangra-kickback rep state machine (Section 8.3)', () => {
     expect(raw.baisakhiBeatKicksCompleted).toBeGreaterThanOrEqual(0);
     expect(raw.baisakhiBeatKicksCompleted).toBeLessThanOrEqual(BAISAKHI_KICK_COUNT);
     // eslint-disable-next-line no-console
-    console.log(`[8.3] realistic ~900ms Baisakhi performer: ${raw.baisakhiBeatKicksCompleted}/${BAISAKHI_KICK_COUNT} credited`);
+    console.log(`[8.3 sweep] realistic ${totalMs}ms Baisakhi performer: ${raw.baisakhiBeatKicksCompleted}/${BAISAKHI_KICK_COUNT} credited`);
   });
 });
 
@@ -169,6 +172,46 @@ describe('bhangra-kickback compensation-gap finding (Q6): torso lean vs real hip
       expect(raw.cleanKicksCompleted).toBeGreaterThanOrEqual(0); // recorded, not gated — see Phase 1 report table
     },
   );
+});
+
+describe('bhangra-kickback wrong-side credit (addition 1, using the new per-rep log)', () => {
+  let clock: FakeClock;
+  afterEach(() => { clock?.restore(); vi.restoreAllMocks(); });
+
+  it('a left kick is never credited to a right cue, and vice versa — 0 clean kicks moving only the uncalled leg', () => {
+    clock = installFakeClock(0);
+    const h = makeActivityHarness();
+    driveRound(clock, h, scriptedOppositeLegPerformer());
+    const raw = h.onComplete.mock.calls[0][0] as RawGameData;
+    expect(raw.cleanKicksCompleted).toBe(0);
+    expect(raw.kicksIncomplete).toBe(BASE_KICK_COUNT);
+
+    // Cross-check via the per-rep log: every base rep's logged `leg` must
+    // match the real engine's own alternation, and every one must be a
+    // fault — a clean entry here would be a genuine wrong-side credit.
+    const baseEntries = raw.repLog.filter((e) => e.mode === 'base');
+    expect(baseEntries).toHaveLength(BASE_KICK_COUNT);
+    for (const entry of baseEntries) {
+      expect(entry.leg).toBe(legForIndex(entry.idx));
+      expect(entry.result).toBe('fault');
+    }
+  });
+
+  it('the per-rep log records a plausible peak extension and fault reason for a half-range performer', () => {
+    clock = installFakeClock(0);
+    const h = makeActivityHarness();
+    driveRound(clock, h, (t) => (t < BAISAKHI_BEAT_START_MS ? halfRangePose() : restPose()));
+    const raw = h.onComplete.mock.calls[0][0] as RawGameData;
+    const baseEntries = raw.repLog.filter((e) => e.mode === 'base');
+    expect(baseEntries).toHaveLength(BASE_KICK_COUNT);
+    for (const entry of baseEntries) {
+      expect(entry.result).toBe('fault');
+      expect(entry.faultReason).toBe('kick-timeout');
+      expect(entry.peakExtension).toBeGreaterThan(0);
+      expect(entry.peakExtension).toBeLessThan(0.35); // never reached EXTENSION_TARGET_K
+      expect(entry.reachedAtMs).toBeUndefined();
+    }
+  });
 });
 
 describe('bhangra-kickback lifecycle (Section 8.6 — no new features needed)', () => {

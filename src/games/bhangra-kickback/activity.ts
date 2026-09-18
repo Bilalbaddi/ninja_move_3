@@ -60,14 +60,14 @@ import {
 } from './audio';
 import type {
   NormalizedLandmark, CalibrationData, RawGameData, HUDState, FrameCallback,
-  Vec2,
+  Vec2, RepLogEntry, RepFaultReason,
 } from './types';
 import {
   FramingProbe, PausableClock, registerPausableActivity, unregisterPausableActivity,
   type FramingState, type PausableActivity,
 } from '@/lib/game/pause-contract';
 
-const GAME = {
+export const GAME = {
   DURATION_MS: 30000,
   BAISAKHI_BEAT_START_MS: 20000,
   BAISAKHI_BEAT_END_MS: 28000,
@@ -114,9 +114,15 @@ interface ActiveKick {
   phaseStartMs: number;
   lowerDeadlineMs: number;
   resolved: boolean;
+  // Read-only diagnostics (see types.ts's RepLogEntry) — never read by any
+  // decision below; only ever written here and copied into repLog on
+  // resolution.
+  cueElapsedMs: number;
+  peakExtension: number;
+  reachedAtMs?: number;
 }
 
-function _buildBaseSchedule(): ScheduledKick[] {
+export function _buildBaseSchedule(): ScheduledKick[] {
   const n = GAME.BASE_KICK_COUNT;
   const start = 500;
   const end = GAME.BAISAKHI_BEAT_START_MS - 1500;
@@ -138,7 +144,7 @@ function _buildBaseSchedule(): ScheduledKick[] {
   return out;
 }
 
-function _buildBaisakhiSchedule(): ScheduledKick[] {
+export function _buildBaisakhiSchedule(): ScheduledKick[] {
   const n = GAME.BAISAKHI_KICK_COUNT;
   const span = GAME.BAISAKHI_BEAT_END_MS - GAME.BAISAKHI_BEAT_START_MS;
   const out: ScheduledKick[] = [];
@@ -175,7 +181,7 @@ function _getRoles(lm: NormalizedLandmark[]): RuntimeRoles | null {
 
 // Derives which leg a rep targets from its position in the schedule, not a
 // mutable shared counter — see §5 in the file header.
-function _legForIndex(i: number): 'LEFT' | 'RIGHT' {
+export function _legForIndex(i: number): 'LEFT' | 'RIGHT' {
   return i % 2 === 0 ? 'RIGHT' : 'LEFT';
 }
 
@@ -232,6 +238,23 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   let lastResolveMs = -9999;
   let isPoseLost = false;
 
+  // Read-only per-rep diagnostics (see types.ts's RepLogEntry) — appended
+  // to on every resolution below, never read by any scoring/detection
+  // decision. Feeds RawGameData.repLog only.
+  let repLog: RepLogEntry[] = [];
+
+  function _logRep(
+    modeVal: 'base' | 'baisakhi', a: ActiveKick, now: number,
+    result: 'clean' | 'fault', faultReason?: RepFaultReason,
+  ) {
+    repLog.push({
+      mode: modeVal, idx: a.idx, leg: a.leg, cueElapsedMs: a.cueElapsedMs,
+      peakExtension: a.peakExtension, reachedAtMs: a.reachedAtMs,
+      loweredAtMs: result === 'clean' ? now - startTime : undefined,
+      result, faultReason,
+    });
+  }
+
   function _resetState() {
     limbEma.lHipX = limbEma.lHipY = limbEma.rHipX = limbEma.rHipY = 0;
     limbEma.lKneeX = limbEma.lKneeY = limbEma.rKneeX = limbEma.rKneeY = 0;
@@ -251,6 +274,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
     lastResolveMs = -9999;
     isPoseLost = false;
+    repLog = [];
   }
 
   function _breakStreak() {
@@ -313,7 +337,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   function _activateBase(idx: number, now: number) {
     const s = baseSchedule[idx];
     const leg = _legForIndex(idx);
-    activeBase = { idx, leg, startMs: now, deadlineMs: now + s.windowMs, phase: 'KICK', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false };
+    activeBase = {
+      idx, leg, startMs: now, deadlineMs: now + s.windowMs, phase: 'KICK', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false,
+      cueElapsedMs: now - startTime, peakExtension: 0,
+    };
     sfxMarkAppear();
   }
 
@@ -323,14 +350,16 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     sfxKickScored();
     lastResolveMs = now;
     a.resolved = true;
+    _logRep('base', a, now, 'clean');
   }
 
-  function _resolveBaseFault(a: ActiveKick, now: number) {
+  function _resolveBaseFault(a: ActiveKick, now: number, faultReason: RepFaultReason) {
     kicksIncomplete++;
     _breakStreak();
     sfxKickIncomplete();
     lastResolveMs = now;
     a.resolved = true;
+    _logRep('base', a, now, 'fault', faultReason);
   }
 
   function _processBase(roles: RuntimeRoles | null, aspect: number, now: number, elapsed: number) {
@@ -340,7 +369,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
         // A rep that reached KICK and was still lowering when the next
         // marker fell is a completed kick, not a missed rep (§3's fix).
         if (activeBase.phase === 'LOWER') _resolveBaseClean(activeBase, now);
-        else _resolveBaseFault(activeBase, now);
+        else _resolveBaseFault(activeBase, now, 'preempted-kick');
       }
       _activateBase(baseIdx, now);
       baseIdx++;
@@ -349,12 +378,13 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     if (!a || a.resolved) return;
     if (!roles) {
       const deadline = a.phase === 'KICK' ? a.deadlineMs : a.lowerDeadlineMs;
-      if (now >= deadline) _resolveBaseFault(a, now);
+      if (now >= deadline) _resolveBaseFault(a, now, 'no-landmarks-timeout');
       return;
     }
 
     const { hip, knee } = _legLandmarks(roles, a.leg);
     const extension = _extension(hip, knee, aspect);
+    a.peakExtension = Math.max(a.peakExtension, extension);
 
     if (a.phase === 'KICK') {
       const reached = extension >= GAME.EXTENSION_TARGET_K;
@@ -362,20 +392,24 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
         a.phase = 'LOWER';
         a.phaseStartMs = now;
         a.lowerDeadlineMs = now + GAME.LOWER_WINDOW_MS;
+        a.reachedAtMs = now - startTime;
         return;
       }
-      if (now >= a.deadlineMs) { _resolveBaseFault(a, now); return; }
+      if (now >= a.deadlineMs) { _resolveBaseFault(a, now, 'kick-timeout'); return; }
     } else {
       const lowered = Math.abs(extension) <= GAME.EXTENSION_LOWER_TOL_K;
       if (lowered) { _resolveBaseClean(a, now); return; }
-      if (now >= a.lowerDeadlineMs) { _resolveBaseFault(a, now); return; }
+      if (now >= a.lowerDeadlineMs) { _resolveBaseFault(a, now, 'lower-timeout'); return; }
     }
   }
 
   function _activateBaisakhi(idx: number, now: number) {
     const s = baisakhiSchedule[idx];
     const leg = _legForIndex(GAME.BASE_KICK_COUNT + idx);
-    activeBaisakhi = { idx, leg, startMs: now, deadlineMs: now + s.windowMs, phase: 'KICK', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false };
+    activeBaisakhi = {
+      idx, leg, startMs: now, deadlineMs: now + s.windowMs, phase: 'KICK', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false,
+      cueElapsedMs: now - startTime, peakExtension: 0,
+    };
     sfxMarkAppear();
   }
 
@@ -388,11 +422,18 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
         // on its merits, not silently discarded.
         if (activeBaisakhi.phase === 'LOWER' && roles) {
           const { hip, knee } = _legLandmarks(roles, activeBaisakhi.leg);
-          if (Math.abs(_extension(hip, knee, aspect)) <= GAME.EXTENSION_LOWER_TOL_K) {
+          const ext = _extension(hip, knee, aspect);
+          activeBaisakhi.peakExtension = Math.max(activeBaisakhi.peakExtension, ext);
+          if (Math.abs(ext) <= GAME.EXTENSION_LOWER_TOL_K) {
             baisakhiBeatKicksCompleted++;
             sfxKickScored();
             lastResolveMs = now;
+            _logRep('baisakhi', activeBaisakhi, now, 'clean');
+          } else {
+            _logRep('baisakhi', activeBaisakhi, now, 'fault', 'lower-timeout');
           }
+        } else {
+          _logRep('baisakhi', activeBaisakhi, now, 'fault', activeBaisakhi.phase === 'LOWER' ? 'no-landmarks-timeout' : 'preempted-kick');
         }
         activeBaisakhi.resolved = true;
       }
@@ -403,14 +444,17 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     if (a && !a.resolved && roles) {
       const { hip, knee } = _legLandmarks(roles, a.leg);
       const extension = _extension(hip, knee, aspect);
+      a.peakExtension = Math.max(a.peakExtension, extension);
       if (a.phase === 'KICK') {
         const reached = extension >= GAME.EXTENSION_TARGET_K;
         if (reached) {
           a.phase = 'LOWER';
           a.phaseStartMs = now;
           a.lowerDeadlineMs = now + GAME.BAISAKHI_LOWER_WINDOW_MS;
+          a.reachedAtMs = now - startTime;
         } else if (now >= a.deadlineMs) {
           a.resolved = true;
+          _logRep('baisakhi', a, now, 'fault', 'kick-timeout');
         }
       } else {
         const lowered = Math.abs(extension) <= GAME.EXTENSION_LOWER_TOL_K;
@@ -419,12 +463,15 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
           sfxKickScored();
           lastResolveMs = now;
           a.resolved = true;
+          _logRep('baisakhi', a, now, 'clean');
         } else if (now >= a.lowerDeadlineMs) {
           a.resolved = true;
+          _logRep('baisakhi', a, now, 'fault', 'lower-timeout');
         }
       }
     } else if (a && !a.resolved && now >= (a.phase === 'KICK' ? a.deadlineMs : a.lowerDeadlineMs)) {
       a.resolved = true;
+      _logRep('baisakhi', a, now, 'fault', 'no-landmarks-timeout');
     }
     if (baisakhiIdx >= baisakhiSchedule.length && (!activeBaisakhi || activeBaisakhi.resolved)) {
       mode = 'idle';
@@ -439,6 +486,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       dholBeatsCollected, baisakhiBeatKicksCompleted,
       longestCleanStreak, consecutiveMissedBeatWindows: longestWindowMissRun,
       baseScore, bonusScore,
+      repLog: [...repLog],
     };
   }
 
@@ -511,13 +559,15 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       if (activeBase && !activeBase.resolved) {
         if (activeBase.phase === 'LOWER' && roles) {
           const { hip, knee } = _legLandmarks(roles, activeBase.leg);
-          if (Math.abs(_extension(hip, knee, aspect)) <= GAME.EXTENSION_LOWER_TOL_K) {
+          const ext = _extension(hip, knee, aspect);
+          activeBase.peakExtension = Math.max(activeBase.peakExtension, ext);
+          if (Math.abs(ext) <= GAME.EXTENSION_LOWER_TOL_K) {
             _resolveBaseClean(activeBase, now);
           } else {
-            _resolveBaseFault(activeBase, now);
+            _resolveBaseFault(activeBase, now, 'lower-timeout');
           }
         } else {
-          _resolveBaseFault(activeBase, now);
+          _resolveBaseFault(activeBase, now, activeBase.phase === 'LOWER' ? 'no-landmarks-timeout' : 'preempted-kick');
         }
       }
       mode = 'baisakhi';

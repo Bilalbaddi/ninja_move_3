@@ -23,7 +23,7 @@ import { applyJitter, createDropoutSchedule, seededRandom, type JitterLevel } fr
 import { standingPose, type RawLandmark } from '@/lib/testing/pose-landmarks';
 import {
   makeActivityHarness, driveRound, cleanPerformerFrame, halfRangePose, sidewaysLiftPose,
-  staticPose, scriptedTorsoLeanPerformer,
+  staticPose, scriptedTorsoLeanPerformer, scriptedOppositeLegPerformer,
   BASE_KICK_COUNT, BAISAKHI_KICK_COUNT, BAISAKHI_BEAT_START_MS,
 } from './test-helpers';
 import type { RawGameData } from './types';
@@ -50,6 +50,9 @@ const PROFILES: Profile[] = [
   { name: 'does-nothing', poseAt: () => staticPose() },
   { name: 'always-left-leg-only', poseAt: singleLeftLegOnly },
   { name: 'stops-at-15s', poseAt: stopsAt15s },
+  // Every rep moves the leg the cue did NOT call — by construction, ANY
+  // clean credit here is a wrong-side credit (addition 1).
+  { name: 'opposite-leg-every-time', poseAt: scriptedOppositeLegPerformer() },
 ];
 
 type NoiseSpec = { name: string; wrap: (poseAt: (t: number) => RawLandmark[] | null) => (t: number) => RawLandmark[] | null };
@@ -92,6 +95,9 @@ interface Row {
   cleanKicksCompleted: number; kicksIncomplete: number;
   baisakhiBeatKicksCompleted: number; dholBeatsCollected: number;
   doubleCountOrSkip: boolean;
+  /** Only meaningful for the 'opposite-leg-every-time' profile, where ANY
+   *  clean credit is by construction a wrong-side credit. 'n/a' elsewhere. */
+  wrongSideCredits: number | 'n/a';
 }
 
 describe('bhangra-kickback detection robustness report (Section 8.2 — reports current code, does not gate it)', () => {
@@ -113,6 +119,7 @@ describe('bhangra-kickback detection robustness report (Section 8.2 — reports 
           cleanKicksCompleted: raw.cleanKicksCompleted, kicksIncomplete: raw.kicksIncomplete,
           baisakhiBeatKicksCompleted: raw.baisakhiBeatKicksCompleted, dholBeatsCollected: raw.dholBeatsCollected,
           doubleCountOrSkip: raw.cleanKicksCompleted + raw.kicksIncomplete !== BASE_KICK_COUNT,
+          wrongSideCredits: profile.name === 'opposite-leg-every-time' ? raw.cleanKicksCompleted : 'n/a',
         });
         clock.restore();
         vi.restoreAllMocks();
@@ -123,13 +130,30 @@ describe('bhangra-kickback detection robustness report (Section 8.2 — reports 
     const badRows = rows.filter((r) => r.doubleCountOrSkip);
     expect(badRows).toEqual([]);
 
+    // Never a wrong-side credit under none/light/medium noise — the same
+    // red line used elsewhere in this report. Heavy jitter is excluded
+    // here deliberately: in the 'opposite-leg-every-time' profile the
+    // CALLED leg sits at rest (only the uncalled leg moves), so a heavy-
+    // jitter credit there is the ALREADY-DOCUMENTED "noise alone can push a
+    // resting leg over threshold" finding (same as does-nothing/half-range
+    // under heavy jitter above) surfacing under this profile's name too —
+    // not a distinct left/right-swap defect. Confirmed by construction: the
+    // per-rep log's `leg` field is always the CALLED leg (see the dedicated
+    // no-noise wrong-side test in activity.test.ts), so there is no code
+    // path here that could literally credit one side's landmarks to the
+    // other side's cue.
+    const wrongSideRows = rows.filter((r) =>
+      typeof r.wrongSideCredits === 'number' && r.wrongSideCredits > 0 && r.noise !== 'heavy-jitter');
+    expect(wrongSideRows).toEqual([]);
+
     // eslint-disable-next-line no-console
     console.log('\n[8.2] Detection robustness matrix (base round, /10; Baisakhi /5):');
     // eslint-disable-next-line no-console
     console.log(
       rows.map((r) =>
         `${r.profile.padEnd(26)} | ${r.noise.padEnd(14)} | clean ${String(r.cleanKicksCompleted).padStart(2)}/10 ` +
-        `| miss ${String(r.kicksIncomplete).padStart(2)} | dhol ${r.dholBeatsCollected} | baisakhi ${r.baisakhiBeatKicksCompleted}/${BAISAKHI_KICK_COUNT}`,
+        `| miss ${String(r.kicksIncomplete).padStart(2)} | dhol ${r.dholBeatsCollected} | baisakhi ${r.baisakhiBeatKicksCompleted}/${BAISAKHI_KICK_COUNT} ` +
+        `| wrong-side ${r.wrongSideCredits}`,
       ).join('\n'),
     );
   });
