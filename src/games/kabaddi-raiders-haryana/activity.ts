@@ -214,11 +214,11 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     primed: false,
   };
 
-  // Live re-baseline of the RESTING THIGH LIFT and the resting shoulder
-  // height (see REST_BASELINE_EMA). The thigh lift is already hip-relative,
-  // so this only has to absorb a slow change in how the legs settle, not
-  // whole-body drift.
-  let restThighLiftLive = 0;
+  // Live re-baseline of the RESTING THIGH ANGLE and the resting shoulder
+  // height (see REST_BASELINE_EMA). The thigh angle is already hip-relative
+  // and scale-free, so this only has to absorb a slow change in how the legs
+  // settle, not whole-body drift.
+  let restThighAngleLive = 0;
   let restShoulderYLive = 0;
   let restPrimed = false;
 
@@ -273,7 +273,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     limbEma.shoulderX = limbEma.shoulderY = 0;
     limbEma.primed = false;
 
-    restThighLiftLive = 0;
+    restThighAngleLive = 0;
     restShoulderYLive = 0;
     restPrimed = false;
 
@@ -321,33 +321,57 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     }
   }
 
-  /** The marker's reach, in normalised, aspect-corrected units — how far the
-   *  thigh must lift above its resting height off the floor line for a clean
-   *  tuck. Unchanged from the original calibration (thighLen x TUCK_REACH_K),
-   *  so the difficulty intent is exactly what it always was. */
-  function _reach(): number {
-    return Math.max(1e-6, cal!.restKneeY - cal!.targetKneeY);
+  /**
+   * How far the thigh must SWING toward the chest, in radians, for a clean
+   * tuck — derived from the calibration the game already captured, not a new
+   * number: the original gate asked the knee to rise TUCK_REACH_K (0.45)
+   * thigh-lengths, and asin() turns exactly that fraction into the angle a
+   * thigh of that length has to sweep to cover it.
+   */
+  function _targetAngle(): number {
+    const k = (cal!.restKneeY - cal!.targetKneeY) / Math.max(1e-6, cal!.thighLen);
+    return Math.max(1e-6, Math.asin(Math.min(0.999, Math.max(0, k))));
+  }
+
+  /** The matching lower tolerance as an angle, from cal.lowerToleranceY by
+   *  exactly the same conversion — so both halves of the rep read one signal
+   *  in one unit. */
+  function _lowerTolAngle(): number {
+    const k = cal!.lowerToleranceY / Math.max(1e-6, cal!.thighLen);
+    return Math.asin(Math.min(0.999, Math.max(0, k)));
   }
 
   /**
-   * How far the thigh currently sits above the CALIBRATED FLOOR LINE, in
-   * aspect-corrected normalised units — the hip-to-knee vector projected onto
-   * `cal.floorUp`.
+   * The thigh's angle above the CALIBRATED FLOOR LINE, in radians: the
+   * hip-to-knee vector of THIS frame, measured from cal.floorFwd toward
+   * cal.floorUp, both frozen at calibration.
    *
-   * This is measured hip-to-knee, from THIS frame's own hip, against a floor
-   * reference frozen at calibration. That makes it blind to everything that
-   * is not a real knee-to-chest travel:
+   * Measured hip-to-knee against a frozen reference, this is blind to
+   * everything that is not real thigh travel:
    *  - an ab CRUNCH lifts the head and shoulders but leaves the hip-knee
    *    vector untouched, and the floor reference is frozen rather than
-   *    re-derived from the live shoulders, so the signal does not move;
-   *  - a pure HIP CURL / bridge raises hip and knee together (or rotates the
-   *    thigh downward about planted feet), so the projection does not rise;
-   *  - the patient shuffling up the mat, or the phone nudging, translates hip
-   *    and knee equally and cancels out entirely.
-   * Only swinging the thigh toward the chest raises it.
+   *    re-derived from live shoulders, so the angle does not move;
+   *  - a pure HIP CURL / bridge raises hip and knee together (or, with the
+   *    feet planted, rotates the thigh the WRONG way), so the angle does not
+   *    rise;
+   *  - the patient shuffling up the mat, or the phone being nudged,
+   *    translates hip and knee equally and cancels out;
+   *  - moving nearer or further from the camera changes no angle at all.
+   *
+   * An ANGLE rather than a perpendicular height, because height is not
+   * monotonic: a knee pulled right over the chest passes vertical and starts
+   * coming back DOWN, so a height-based signal would peak mid-rep and then
+   * fall. It also means a patient who rests with deeply bent knees can still
+   * reach the marker — their remaining vertical headroom may be under 0.45
+   * thigh-lengths, but the sweep is always available.
    */
-  function _thighLift(hip: Vec2, knee: Vec2, aspect: number): number {
-    return (knee.x - hip.x) * aspect * cal!.floorUp.x + (knee.y - hip.y) * cal!.floorUp.y;
+  function _thighAngle(hip: Vec2, knee: Vec2, aspect: number): number {
+    const vx = (knee.x - hip.x) * aspect;
+    const vy = knee.y - hip.y;
+    return Math.atan2(
+      vx * cal!.floorUp.x + vy * cal!.floorUp.y,
+      vx * cal!.floorFwd.x + vy * cal!.floorFwd.y,
+    );
   }
 
   /** THE tuck signal, as a fraction of the marker's reach: 0 = at rest, 1 =
@@ -355,24 +379,24 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
    *  Joint Focus range gauge is handed the very same number (clamped) — so
    *  what the patient sees is literally what is being tested. */
   function _riseFrac(hip: Vec2, knee: Vec2, aspect: number): number {
-    return (_thighLift(hip, knee, aspect) - restThighLiftLive) / _reach();
+    return (_thighAngle(hip, knee, aspect) - restThighAngleLive) / _targetAngle();
   }
 
-  /** How far back down the signal must come for the LOWER half to count.
-   *  Carried over unchanged from `cal.lowerToleranceY`, expressed in the same
-   *  units as the rise so both halves read one signal. */
+  /** How far back down the signal must come for the LOWER half to count. */
   function _lowerTolFrac(): number {
-    return cal!.lowerToleranceY / _reach();
+    return _lowerTolAngle() / _targetAngle();
   }
 
-  /** The glowing marker, drawn from the LIVE hip so what the patient sees
-   *  always matches what is being tested. */
+  /** The glowing marker, drawn from the LIVE hip and the live resting angle,
+   *  so what the patient sees is exactly where the gate is. */
   function _markPos(hip: Vec2, aspect: number): Vec2 {
     if (!cal) return { x: 0, y: 0 };
-    const d = (restThighLiftLive - cal.restThighLift) + _reach();
+    const a = restThighAngleLive + _targetAngle();
+    const dx = cal.floorFwd.x * Math.cos(a) + cal.floorUp.x * Math.sin(a);
+    const dy = cal.floorFwd.y * Math.cos(a) + cal.floorUp.y * Math.sin(a);
     return {
-      x: hip.x + cal.restThighOffset.x + (cal.floorUp.x * d) / Math.max(1e-6, aspect),
-      y: hip.y + cal.restThighOffset.y + cal.floorUp.y * d,
+      x: hip.x + (dx * cal.thighLen) / Math.max(1e-6, aspect),
+      y: hip.y + dy * cal.thighLen,
     };
   }
 
@@ -663,15 +687,15 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     }
 
     // Re-baseline only while the thigh is at or below its current resting
-    // lift (i.e. NOT mid-tuck), so a tuck can never drag the baseline up.
+    // angle (i.e. NOT mid-tuck), so a tuck can never drag the baseline up.
     if (hipPos !== null && kneePos !== null && shoulderY !== null) {
       if (!restPrimed) {
-        restThighLiftLive = cal.restThighLift;
+        restThighAngleLive = cal.restThighAngle;
         restShoulderYLive = cal.restShoulderY;
         restPrimed = true;
       } else if (_riseFrac(hipPos, kneePos, aspect) <= _lowerTolFrac()) {
         const b = GAME.REST_BASELINE_EMA;
-        restThighLiftLive = b * _thighLift(hipPos, kneePos, aspect) + (1 - b) * restThighLiftLive;
+        restThighAngleLive = b * _thighAngle(hipPos, kneePos, aspect) + (1 - b) * restThighAngleLive;
         restShoulderYLive = b * shoulderY + (1 - b) * restShoulderYLive;
       }
     }

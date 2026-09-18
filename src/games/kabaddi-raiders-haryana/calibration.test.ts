@@ -330,21 +330,40 @@ describe('kabaddi-raiders-haryana calibration', () => {
   });
 });
 
-describe('kabaddi-raiders-haryana calibration — known gap (proved here, fixed in Phase 4)', () => {
+describe('kabaddi-raiders-haryana calibration — knees-bent gate (PHASE 1 finding, fixed in Phase 4)', () => {
   let clock: FakeClock;
   afterEach(() => { clock?.restore(); vi.restoreAllMocks(); });
 
-  it('PHASE 1 FINDING: lying FACE DOWN currently passes — the gate only checks that shoulders and hips are level, never that the knees are bent up off the mat', () => {
+  it('FIXED: lying FACE DOWN no longer passes — the thighs lie along the mat, so the knees-bent check fails', () => {
     clock = installFakeClock(0);
     const h = makeHarness();
     h.engine.start();
     // Prone, side-on: shoulders and hips still level on the mat, but the
     // thighs lie flat along it (knees on the mat, shins folded up behind).
-    const faceDown = () => supinePose({ tuckFrac: 0 - (20 / 55) }); // thigh angle 0deg: flat on the mat
-    runFrames(clock, 1200, 25, h.feed, faceDown);
-    // eslint-disable-next-line no-console
-    console.log(`[calibration][PHASE 1 FINDING] face-down pose completes calibration: ${h.onComplete.mock.calls.length > 0}`);
+    const faceDown = () => supinePose({ restDeg: 0 });
+    runFrames(clock, 3000, 25, h.feed, faceDown);
+    expect(h.onComplete).not.toHaveBeenCalled();
+    expect(h.lastChecklist().find((c) => c.label === 'Knees bent, feet on the floor')?.pass).toBe(false);
+    expect(h.lastMessage()).toContain('knees bent');
+  });
+
+  it('a token bend is enough — the gate asks for one lower-tolerance\'s worth of daylight, not a held position', () => {
+    clock = installFakeClock(0);
+    const h = makeHarness();
+    h.engine.start();
+    // 12 degrees: barely bent, comfortably past the ~8.6 degree minimum.
+    runFrames(clock, 1200, 25, h.feed, () => supinePose({ restDeg: 12 }));
     expect(h.onComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('a patient who settles with deeply bent knees still calibrates', () => {
+    clock = installFakeClock(0);
+    const h = makeHarness();
+    h.engine.start();
+    runFrames(clock, 1200, 25, h.feed, () => supinePose({ restDeg: 45 }));
+    expect(h.onComplete).toHaveBeenCalledTimes(1);
+    const data = h.onComplete.mock.calls[0][0];
+    expect(data.restThighAngle).toBeCloseTo((45 * Math.PI) / 180, 3);
   });
 });
 

@@ -22,6 +22,21 @@ const GAME = {
   MARK_RADIUS_K: 0.5,
 };
 
+/**
+ * The setup asks the patient to lie on their back with their KNEES BENT, and
+ * the round's whole signal is the angle the thigh sweeps up from that resting
+ * bend (see activity.ts's _thighAngle). Without checking it, the gate passed
+ * anyone lying flat and level — including face DOWN, where the thighs lie
+ * along the mat and the shins fold up behind, which reads identically to
+ * supine on a shoulder/hip line alone.
+ *
+ * Derived, not invented: asin(LOWER_TOL_K) is the very angle the round itself
+ * calls "back at rest", so requiring at least that much bend asks for nothing
+ * more than one tolerance's worth of daylight under the knees. About 8.6
+ * degrees — a token bend, not a position to hold.
+ */
+const KNEES_BENT_MIN_RAD = Math.asin(GAME.LOWER_TOL_K);
+
 const CONFIRM_DURATION = 700;
 const TIMEOUT_DURATION = 30000;
 
@@ -53,6 +68,38 @@ export interface CalibrationEngine {
 // into y-normalised units so the result is comparable to a y-only threshold.
 function _dist2d(a: { x: number; y: number }, b: { x: number; y: number }, aspect: number): number {
   return Math.hypot((a.x - b.x) * aspect, a.y - b.y);
+}
+
+/** The frozen floor frame: the unit vector along the mat from shoulders to
+ *  hips, and the unit normal pointing up out of it (see CalibrationData). */
+function _floorFrame(shoulderMid: { x: number; y: number }, hipMid: { x: number; y: number }, aspect: number) {
+  const fx = (hipMid.x - shoulderMid.x) * aspect;
+  const fy = hipMid.y - shoulderMid.y;
+  const flen = Math.hypot(fx, fy);
+  let floorFwd = { x: 1, y: 0 };
+  let floorUp = { x: 0, y: -1 }; // image y grows downward, so -1 is "up off the mat"
+  if (flen > 1e-6) {
+    let nx = -fy / flen;
+    let ny = fx / flen;
+    // Of the two normals, take the one pointing up out of the image.
+    if (ny > 0) { nx = -nx; ny = -ny; }
+    // A body lying along the image vertical would leave this ambiguous; fall
+    // back to plain image-up rather than pick a coin-flip normal.
+    if (Math.abs(ny) > 1e-6) { floorUp = { x: nx, y: ny }; floorFwd = { x: fx / flen, y: fy / flen }; }
+  }
+  return { floorFwd, floorUp };
+}
+
+/** The thigh's angle above that floor line, in radians — the same quantity
+ *  activity.ts's `_thighAngle` reads every frame during the round. */
+function _thighAngleAboveFloor(
+  shoulderMid: { x: number; y: number }, hipMid: { x: number; y: number },
+  kneeMid: { x: number; y: number }, aspect: number,
+): number {
+  const { floorFwd, floorUp } = _floorFrame(shoulderMid, hipMid, aspect);
+  const vx = (kneeMid.x - hipMid.x) * aspect;
+  const vy = kneeMid.y - hipMid.y;
+  return Math.atan2(vx * floorUp.x + vy * floorUp.y, vx * floorFwd.x + vy * floorFwd.y);
 }
 
 function _getRoles(lm: NormalizedLandmark[]): LandmarkRoles | null {
@@ -126,6 +173,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks, eventBu
       callbacks.onChecklistUpdate([
         { label: 'Full body in frame, side-on',      pass: false },
         { label: 'Lying flat on your back, relaxed', pass: false },
+        { label: 'Knees bent, feet on the floor',    pass: false },
       ]);
       callbacks.onProgressUpdate(0);
       eventBus?.emit('calibrationProgress', { fraction: 0 });
@@ -140,6 +188,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks, eventBu
     const bodyVisible = !!roles;
 
     let lyingFlat = false;
+    let kneesBent = false;
     const aspect = w / h;
 
     if (roles) {
@@ -151,9 +200,20 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks, eventBu
         aspect,
       );
       lyingFlat = Math.abs(hipMidY - shoulderMidY) < Math.max(0.03, torsoLen * GAME.LYING_FLAT_TOL_K);
+
+      // Knees bent up off the mat, measured the same way the round measures
+      // the tuck: the thigh's angle above the shoulder-to-hip floor line.
+      const hipMidX = (roles.leftHip.x + roles.rightHip.x) / 2;
+      const shoulderMidX = (roles.leftShoulder.x + roles.rightShoulder.x) / 2;
+      const kneeMidX = (roles.leftKnee.x + roles.rightKnee.x) / 2;
+      const kneeMidY = (roles.leftKnee.y + roles.rightKnee.y) / 2;
+      kneesBent = _thighAngleAboveFloor(
+        { x: shoulderMidX, y: shoulderMidY }, { x: hipMidX, y: hipMidY },
+        { x: kneeMidX, y: kneeMidY }, aspect,
+      ) >= KNEES_BENT_MIN_RAD;
     }
 
-    const allPassed = bodyVisible && lyingFlat;
+    const allPassed = bodyVisible && lyingFlat && kneesBent;
 
     let msg: string;
     if (!bodyVisible) {
@@ -165,6 +225,8 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks, eventBu
         : 'Get your shoulders, hips and knees all in frame, side-on';
     } else if (!lyingFlat) {
       msg = 'Lie flat on your back, hips and shoulders level with the floor';
+    } else if (!kneesBent) {
+      msg = 'Lie on your BACK with your knees bent and feet on the floor';
     } else {
       msg = 'Hold still…';
     }
@@ -174,6 +236,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks, eventBu
     callbacks.onChecklistUpdate([
       { label: 'Full body in frame, side-on',      pass: bodyVisible },
       { label: 'Lying flat on your back, relaxed', pass: lyingFlat },
+      { label: 'Knees bent, feet on the floor',    pass: kneesBent },
     ]);
     callbacks.onJointChecklistUpdate?.(_jointChecklist(landmarks));
 
@@ -238,21 +301,9 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks, eventBu
     // at a slight tilt still reads a true floor. Frozen here, once: the live
     // gate must never re-derive it from moving shoulders, or an ab crunch
     // would rotate the reference and fake a tuck.
-    const fx = (hipMid.x - shoulderMid.x) * aspect;
-    const fy = hipMid.y - shoulderMid.y;
-    const flen = Math.hypot(fx, fy);
-    let floorUp = { x: 0, y: -1 }; // image y grows downward, so -1 is "up off the mat"
-    if (flen > 1e-6) {
-      let nx = -fy / flen;
-      let ny = fx / flen;
-      // Of the two normals, take the one pointing up out of the image.
-      if (ny > 0) { nx = -nx; ny = -ny; }
-      // A body lying along the image vertical would leave this ambiguous;
-      // fall back to plain image-up rather than pick a coin-flip normal.
-      if (Math.abs(ny) > 1e-6) floorUp = { x: nx, y: ny };
-    }
+    const { floorFwd, floorUp } = _floorFrame(shoulderMid, hipMid, aspect);
     const restThighOffset = { x: kneeMid.x - hipMid.x, y: kneeMid.y - hipMid.y };
-    const restThighLift = restThighOffset.x * aspect * floorUp.x + restThighOffset.y * floorUp.y;
+    const restThighAngle = _thighAngleAboveFloor(shoulderMid, hipMid, kneeMid, aspect);
 
     const data: CalibrationData = {
       shoulderMid, hipMid, kneeMid, ankleMid,
@@ -262,7 +313,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks, eventBu
       lowerToleranceY: Math.max(0.02, thighLen * GAME.LOWER_TOL_K),
       shoulderLiftTol: Math.max(0.02, torsoLen * GAME.SHOULDER_LIFT_TOL_K),
       markRadius: Math.max(0.03, thighLen * GAME.MARK_RADIUS_K),
-      floorUp, restThighOffset, restThighLift,
+      floorUp, floorFwd, restThighOffset, restThighAngle,
       timestamp: Date.now(),
     };
 

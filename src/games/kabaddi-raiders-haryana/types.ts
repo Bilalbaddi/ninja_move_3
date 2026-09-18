@@ -53,13 +53,18 @@ export interface CalibrationData {
    * would otherwise rotate the reference and fake a tuck.
    */
   floorUp: Vec2;
+  /** The other half of the frozen floor reference: the unit vector ALONG the
+   *  floor from the shoulders toward the hips (head-to-foot), aspect-
+   *  corrected. Together with floorUp it gives the thigh a signed angle. */
+  floorFwd: Vec2;
   /** Raw (not aspect-corrected) knee-midpoint offset from the hip midpoint at
    *  rest — used only to draw the marker at a natural knee position. */
   restThighOffset: Vec2;
-  /** How far the resting thigh already sits above the floor line, in
-   *  aspect-corrected normalised units: dot(restThighOffset, floorUp). The
-   *  live tuck signal is measured as a rise ABOVE this. */
-  restThighLift: number;
+  /** The resting thigh's angle above the floor line, in radians, measured
+   *  from floorFwd toward floorUp. The live tuck signal is the angle SWEPT
+   *  above this — see activity.ts's _thighAngle for why a swept angle rather
+   *  than a perpendicular height. */
+  restThighAngle: number;
   timestamp: number;
 }
 

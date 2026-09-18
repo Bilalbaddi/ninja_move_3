@@ -53,6 +53,10 @@ export interface SupinePoseOptions {
   /** 0 = resting thigh angle, 1 = full tuck. Rotates the thigh about the HIP
    *  — the genuine reverse-crunch motion. */
   tuckFrac?: number;
+  /** Override the resting / fully-tucked thigh angles (degrees above the mat)
+   *  — for the "patient who rests with deeply bent knees" case. */
+  restDeg?: number;
+  fullDeg?: number;
   /** Whole pelvis + thigh raised off the mat by this much (image-y), with NO
    *  change in thigh angle — a bridge/hip-curl compensation, or a patient who
    *  simply shuffled up the frame. */
@@ -73,7 +77,7 @@ export function supinePose(opts: SupinePoseOptions = {}): RawLandmark[] {
   const {
     hipX = TEST_HIP_X, floorY = TEST_FLOOR_Y, thighLen = TEST_THIGH_LEN,
     torsoLen = TEST_TORSO_LEN, tuckFrac = 0, hipLiftY = 0, shoulderLiftY = 0,
-    visibility = 1,
+    visibility = 1, restDeg = TEST_REST_THIGH_DEG, fullDeg = TEST_FULL_TUCK_DEG,
   } = opts;
   const kneeVisibility = opts.kneeVisibility ?? visibility;
 
@@ -87,7 +91,7 @@ export function supinePose(opts: SupinePoseOptions = {}): RawLandmark[] {
   lm[23] = { x: hipX, y: hipY, z: 0, visibility };
   lm[24] = { x: hipX, y: hipY, z: 0, visibility };
 
-  const angle = (TEST_REST_THIGH_DEG + tuckFrac * (TEST_FULL_TUCK_DEG - TEST_REST_THIGH_DEG)) * DEG;
+  const angle = (restDeg + tuckFrac * (fullDeg - restDeg)) * DEG;
   const kneeX = hipX + thighLen * Math.cos(angle);
   const kneeY = hipY - thighLen * Math.sin(angle);
   lm[25] = { x: kneeX, y: kneeY, z: 0, visibility: kneeVisibility };
@@ -107,7 +111,14 @@ export function restSupinePose(visibility = 1): RawLandmark[] {
 /** CalibrationData matching `restSupinePose()`'s geometry exactly, as if
  *  calibration.ts's `_calibSuccess` had just run against it at aspect 1. */
 export function fixtureCalibrationData(overrides: Partial<CalibrationData> = {}): CalibrationData {
-  const rest = restSupinePose();
+  return calibrationDataFor(restSupinePose(), overrides);
+}
+
+/** The same, for an arbitrary rest pose — e.g. a patient who settles with
+ *  much more deeply bent knees than the default fixture. */
+export function calibrationDataFor(
+  rest: RawLandmark[], overrides: Partial<CalibrationData> = {},
+): CalibrationData {
   const shoulderMid = { x: rest[11].x, y: rest[11].y };
   const hipMid = { x: rest[23].x, y: rest[23].y };
   const kneeMid = { x: rest[25].x, y: rest[25].y };
@@ -121,18 +132,22 @@ export function fixtureCalibrationData(overrides: Partial<CalibrationData> = {})
   const fx = hipMid.x - shoulderMid.x;
   const fy = hipMid.y - shoulderMid.y;
   const flen = Math.hypot(fx, fy);
+  let floorFwd = { x: 1, y: 0 };
   let floorUp = { x: 0, y: -1 };
   if (flen > 1e-6) {
     let nx = -fy / flen;
     let ny = fx / flen;
     if (ny > 0) { nx = -nx; ny = -ny; }
-    if (Math.abs(ny) > 1e-6) floorUp = { x: nx, y: ny };
+    if (Math.abs(ny) > 1e-6) { floorUp = { x: nx, y: ny }; floorFwd = { x: fx / flen, y: fy / flen }; }
   }
   const restThighOffset = { x: kneeMid.x - hipMid.x, y: kneeMid.y - hipMid.y };
-  const restThighLift = restThighOffset.x * floorUp.x + restThighOffset.y * floorUp.y;
+  const restThighAngle = Math.atan2(
+    restThighOffset.x * floorUp.x + restThighOffset.y * floorUp.y,
+    restThighOffset.x * floorFwd.x + restThighOffset.y * floorFwd.y,
+  );
   return {
     shoulderMid, hipMid, kneeMid, ankleMid,
-    floorUp, restThighOffset, restThighLift,
+    floorUp, floorFwd, restThighOffset, restThighAngle,
     torsoLen, thighLen,
     restKneeY: kneeMid.y,
     restShoulderY: shoulderMid.y,

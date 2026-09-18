@@ -21,7 +21,8 @@ import {
   scriptedHalfRangePerformer, scriptedSlowPerformer, scriptedCrunchOnlyPerformer,
   scriptedHipCurlOnlyPerformer, scriptedTuckWithNaturalHeadLiftPerformer,
   kneesHeldUpBouncingFrame, momentumSwingFrame, armsHuggingKneesFrame,
-  fixtureCalibrationData, mirroredBaseSchedule,
+  fixtureCalibrationData, calibrationDataFor, mirroredBaseSchedule, supinePose,
+  _tuckAndLowerFrac,
   BASE_TUCK_COUNT, FINAL_RAID_TUCK_COUNT, FINAL_RAID_START_MS,
 } from './test-helpers';
 import type { RawGameData } from './types';
@@ -203,6 +204,28 @@ describe('kabaddi-raiders-haryana compensation gap: faking the tuck', () => {
       expect(raw.cleanTucksCompleted).toBe(0);
     },
   );
+
+  it('a patient who calibrates with DEEPLY bent knees can still reach the marker on every rep', () => {
+    // A perpendicular-height gate would lock this patient out for good: from a
+    // 45-degree resting thigh there is only 1 - sin(45) = 0.29 thigh-lengths of
+    // vertical headroom left, and the marker asks for 0.45. The swept-angle
+    // gate asks for a rotation instead, which is always available.
+    clock = installFakeClock(0);
+    const h = makeActivityHarness();
+    const cal = calibrationDataFor(supinePose({ restDeg: 45 }));
+    const schedule = mirroredBaseSchedule();
+    driveRound(clock, h, (t) => {
+      if (t >= FINAL_RAID_START_MS) return supinePose({ restDeg: 45 });
+      let idx = -1;
+      for (let i = schedule.length - 1; i >= 0; i--) if (t >= schedule[i].timeMs) { idx = i; break; }
+      if (idx === -1) return supinePose({ restDeg: 45 });
+      const frac = _tuckAndLowerFrac(t - schedule[idx].timeMs);
+      return supinePose({ restDeg: 45, fullDeg: 100, tuckFrac: frac });
+    }, 20, cal);
+    const raw = h.onComplete.mock.calls[0][0] as RawGameData;
+    expect(raw.cleanTucksCompleted).toBe(BASE_TUCK_COUNT);
+    expect(raw.baseScore).toBe(120);
+  });
 
   it('a whole-body shuffle up the frame (patient or phone drifting) credits nothing', () => {
     clock = installFakeClock(0);
