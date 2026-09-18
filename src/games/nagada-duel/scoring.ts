@@ -5,10 +5,19 @@
 // computeCDE()/computeMusculage() engines — see the build prompt §0 for why.
 
 import { computeTenWorldsScore, computeMuscleMood, type TenWorldsScoreResult, type MuscleMood } from '@/lib/scoring/ten-worlds-spine';
+import { GAME, REACHABLE_EMBERS } from './activity';
 import type { RawGameData } from './types';
 
-/** This game's own bonus ceiling — 6 embers × 5pts + 14 storm cues × 6pts. */
-export const BONUS_CEILING = 114;
+export { REACHABLE_EMBERS };
+
+/**
+ * This game's own bonus ceiling, DERIVED from activity.ts's own exported
+ * constants rather than hand-typed: REACHABLE_EMBERS embers x PTS_EMBER +
+ * STORM_CUES storm cues x PTS_STORM. Currently 6 x 5 + 14 x 6 = 114 — if
+ * either constant ever changes, this stays correct automatically instead of
+ * silently drifting stale.
+ */
+export const BONUS_CEILING = REACHABLE_EMBERS * GAME.PTS_EMBER + GAME.STORM_CUES * GAME.PTS_STORM;
 
 export interface NagadaDuelScoreResult extends TenWorldsScoreResult {
   muscleMood: MuscleMood;

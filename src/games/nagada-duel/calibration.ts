@@ -18,8 +18,9 @@
 import { drawSkeleton, drawPlankGhost, drawCalibrationInstruction } from './ui';
 import { playCalibrationBeep, playRisingTone, speak } from './audio';
 import type {
-  NormalizedLandmark, WorldLandmark, CalibrationData, CheckItem, FrameCallback,
+  NormalizedLandmark, WorldLandmark, CalibrationData, CheckItem, FrameCallback, JointCheckItem,
 } from './types';
+import type { GameEventBus } from '@/lib/fun/event-bus';
 
 const CONFIRM_DURATION = 600;
 const TIMEOUT_DURATION = 30000;
@@ -46,6 +47,27 @@ const ARM_STRAIGHT_RATIO_MIN = 0.9;
 // for what still needs confirming against a real body.
 const HIP_STRAIGHT_ANGLE_MIN = 155;
 
+// Read-only, additive (the Joint Focus calibration checklist): per-joint
+// visibility, in plain names, independent of the aggregate gates below — so
+// the UI can say WHICH joint is hidden.
+const JOINT_LABELS: [number, string][] = [
+  [11, 'Left shoulder'], [12, 'Right shoulder'],
+  [13, 'Left elbow'], [14, 'Right elbow'],
+  [15, 'Left wrist'], [16, 'Right wrist'],
+  [23, 'Left hip'], [24, 'Right hip'],
+];
+
+function _jointChecklist(lm: NormalizedLandmark[] | null): JointCheckItem[] {
+  return JOINT_LABELS.map(([idx, jointLabel]) => ({
+    jointLabel,
+    pass: !!lm && (lm[idx]?.visibility ?? 0) >= VIS_MIN,
+  }));
+}
+
+function _missingJointNames(lm: NormalizedLandmark[] | null): string[] {
+  return _jointChecklist(lm).filter((j) => !j.pass).map((j) => j.jointLabel);
+}
+
 export interface CalibrationCallbacks {
   startDetectionLoop: (cb: FrameCallback) => void;
   stopDetectionLoop:  () => void;
@@ -55,6 +77,11 @@ export interface CalibrationCallbacks {
   onTimerUpdate:      (text: string) => void;
   onTimeout:          () => void;
   onComplete:         (data: CalibrationData) => void;
+  /** Read-only, additive (the Joint Focus calibration checklist): per-joint
+   *  visibility, alongside the existing aggregate `onChecklistUpdate`.
+   *  Optional so this stays backward-compatible with any caller that doesn't
+   *  supply it. Never affects whether calibration passes. */
+  onJointChecklistUpdate?: (items: JointCheckItem[]) => void;
 }
 
 export interface CalibrationEngine {
@@ -193,7 +220,9 @@ export function computeHandsHeld(
   return leftOk && rightOk;
 }
 
-export function createCalibrationEngine(callbacks: CalibrationCallbacks): CalibrationEngine {
+export function createCalibrationEngine(
+  callbacks: CalibrationCallbacks, eventBus?: GameEventBus,
+): CalibrationEngine {
   let calibrating      = false;
   let calibStartTime   = 0;
   let holdStartTime    = 0;
@@ -231,7 +260,9 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
         { label: 'Straight body line',      pass: false },
         { label: 'Starting in HANDS position', pass: false },
       ]);
+      callbacks.onJointChecklistUpdate?.(_jointChecklist(null));
       callbacks.onProgressUpdate(0);
+      eventBus?.emit('calibrationProgress', { fraction: 0 });
       holdStartTime = 0; isHolding = false; risingTonePlayed = false;
       return;
     }
@@ -246,7 +277,10 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
 
     let msg: string;
     if (!bodyVisible) {
-      msg = 'Get your shoulders, elbows, wrists and hips all in frame';
+      const missing = _missingJointNames(landmarks);
+      msg = missing.length > 0
+        ? `Can't see your ${missing.join(', ').toLowerCase()} — shift so your shoulders, elbows, wrists and hips are all in frame`
+        : 'Get your shoulders, elbows, wrists and hips all in frame';
     } else if (!straightLine) {
       msg = 'Line your body up so the camera sees the full plank, head to feet';
     } else if (!handsHeld) {
@@ -262,6 +296,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
       { label: 'Straight body line',         pass: straightLine },
       { label: 'Starting in HANDS position', pass: handsHeld },
     ]);
+    callbacks.onJointChecklistUpdate?.(_jointChecklist(landmarks));
 
     if (allPassed) {
       if (!isHolding) {
@@ -275,6 +310,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
       }
       const frac = Math.min(1, (now - holdStartTime) / CONFIRM_DURATION);
       callbacks.onProgressUpdate(frac);
+      eventBus?.emit('calibrationProgress', { fraction: frac });
       if (now - holdStartTime >= CONFIRM_DURATION) {
         _calibSuccess(landmarks);
       }
@@ -283,6 +319,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
       isHolding        = false;
       risingTonePlayed = false;
       callbacks.onProgressUpdate(0);
+      eventBus?.emit('calibrationProgress', { fraction: 0 });
     }
   }
 
@@ -314,7 +351,9 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks): Calibr
       const msg = 'Get into a plank — full body in frame, arms straight';
       callbacks.onMessageUpdate(msg);
       callbacks.onChecklistUpdate([]);
+      callbacks.onJointChecklistUpdate?.([]);
       callbacks.onProgressUpdate(0);
+      eventBus?.emit('calibrationProgress', { fraction: 0 });
       callbacks.onTimerUpdate('');
       speak('Get into a plank position with your full body visible, starting on straight arms. Then hold still to begin the duel.', 'high');
       callbacks.startDetectionLoop(_onFrame);
