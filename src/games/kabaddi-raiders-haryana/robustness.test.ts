@@ -151,11 +151,11 @@ describe('kabaddi-raiders-haryana detection robustness matrix (reports current c
       expect(bad).toEqual([]);
     }
 
-    // And every genuine-movement profile must still reach a full round at the
-    // noise levels a real home setup actually produces (none/light/medium and
-    // an 800ms dropout) — the fix may not cost a single rep.
-    for (const name of ['perfect', 'slow tucks (late finish)']) {
-      const lost = rows.filter((r) => r.profile === name && r.noise !== 'heavy-jitter' && r.clean !== BASE_TUCK_COUNT);
+    // And every genuine-movement profile must reach a full round at EVERY
+    // noise level, heavy included — the sustained shoulder gate removed the
+    // last place sensor noise alone could cost a clean rep.
+    for (const name of ['perfect', 'slow tucks (late finish)', 'swinging with momentum']) {
+      const lost = rows.filter((r) => r.profile === name && r.clean !== BASE_TUCK_COUNT);
       expect(lost).toEqual([]);
     }
 

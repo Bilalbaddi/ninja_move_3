@@ -20,6 +20,7 @@ import {
   makeActivityHarness, driveRound, cleanPerformerFrame, staticSupinePose, restSupinePose,
   scriptedHalfRangePerformer, scriptedSlowPerformer, scriptedCrunchOnlyPerformer,
   scriptedHipCurlOnlyPerformer, scriptedTuckWithNaturalHeadLiftPerformer,
+  scriptedTuckWithShoulderRockPerformer,
   kneesHeldUpBouncingFrame, momentumSwingFrame, armsHuggingKneesFrame,
   fixtureCalibrationData, calibrationDataFor, mirroredBaseSchedule, supinePose,
   _tuckAndLowerFrac,
@@ -92,6 +93,32 @@ describe('kabaddi-raiders-haryana tuck state machine', () => {
     const raw = h.onComplete.mock.calls[0][0] as RawGameData;
     expect(raw.cleanTucksCompleted).toBe(BASE_TUCK_COUNT);
     expect(raw.repLog.filter((e) => e.faultReason === 'shoulder-momentum')).toHaveLength(0);
+  });
+
+  it.each(['light', 'medium'] as JitterLevel[])(
+    'a real tuck with a natural head lift keeps every rep under %s jitter — a single noisy shoulder frame cannot condemn it',
+    (level) => {
+      clock = installFakeClock(0);
+      const h = makeActivityHarness();
+      const perf = scriptedTuckWithNaturalHeadLiftPerformer();
+      const rand = seededRandom(11);
+      driveRound(clock, h, (t) => applyJitter(perf(t), level, rand));
+      const raw = h.onComplete.mock.calls[0][0] as RawGameData;
+      expect(raw.cleanTucksCompleted).toBe(BASE_TUCK_COUNT);
+    },
+  );
+
+  it('a genuine sustained shoulder rock still faults every rep — the flicker fix did not weaken the momentum gate', () => {
+    clock = installFakeClock(0);
+    const h = makeActivityHarness();
+    driveRound(clock, h, scriptedTuckWithShoulderRockPerformer());
+    const raw = h.onComplete.mock.calls[0][0] as RawGameData;
+    expect(raw.cleanTucksCompleted).toBe(0);
+    const baseEntries = raw.repLog.filter((e) => e.mode === 'base');
+    expect(baseEntries).toHaveLength(BASE_TUCK_COUNT);
+    expect(baseEntries.every((e) => e.faultReason === 'shoulder-momentum')).toBe(true);
+    // It reached the marker — the rep failed on the rock, not on range.
+    expect(baseEntries.every((e) => e.reachedAtMs !== undefined)).toBe(true);
   });
 
   it('knees held up over the chest and bounced credits at most 1 tuck (no controlled return, no rep)', () => {

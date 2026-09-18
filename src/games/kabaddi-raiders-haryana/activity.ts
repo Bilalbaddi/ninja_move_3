@@ -123,6 +123,10 @@ interface ActiveTuck {
   // sighted frames, or null if it is not currently across. See
   // GAME.RISE_CONFIRM_MS.
   reachedSinceMs: number | null;
+  // When the shoulders FIRST came off the mat in the current unbroken run of
+  // sighted frames, or null if they are down. Same sustained-crossing rule as
+  // reachedSinceMs — see GAME.RISE_CONFIRM_MS.
+  shoulderOverSinceMs: number | null;
 }
 
 export function _buildBaseSchedule(): ScheduledTuck[] {
@@ -400,12 +404,35 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     };
   }
 
+  /**
+   * The momentum gate: rocking the upper body off the mat to help the knees up
+   * does not count as a clean tuck.
+   *
+   * SUSTAINED, for the same reason the rise is (GAME.RISE_CONFIRM_MS): the
+   * shoulder line is one of the noisiest things in a supine side-on frame, and
+   * a single jittery sample used to condemn an otherwise perfect rep outright,
+   * permanently, with no way back. A patient whose head lifts a little — well
+   * inside the tolerance — was losing reps to sensor noise alone. The
+   * shoulders must now be off the mat across consecutive SIGHTED frames
+   * before the rep is flagged; a real rock easily clears that, a noise spike
+   * does not.
+   */
+  function _updateShoulderGate(a: ActiveTuck, shoulderY: number, now: number) {
+    if (!cal) return;
+    if (shoulderY <= restShoulderYLive - cal.shoulderLiftTol) {
+      if (a.shoulderOverSinceMs === null) a.shoulderOverSinceMs = now;
+      if (now - a.shoulderOverSinceMs >= GAME.RISE_CONFIRM_MS) a.shoulderFaulted = true;
+    } else {
+      a.shoulderOverSinceMs = null;
+    }
+  }
+
   function _activateBase(idx: number, now: number) {
     activeBase = {
       idx, startMs: now, deadlineMs: now + baseSchedule[idx].windowMs,
       phase: 'RISE', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false, shoulderFaulted: false,
       lastSeenMs: now,
-      cueElapsedMs: now - startTime, peakSignal: 0, reachedSinceMs: null,
+      cueElapsedMs: now - startTime, peakSignal: 0, reachedSinceMs: null, shoulderOverSinceMs: null,
     };
     sfxMarkerAppear();
     eventBus?.emit('cue', { cueId: `base-${idx}`, windowMs: baseSchedule[idx].windowMs });
@@ -466,8 +493,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       if (a.phase === 'RISE') a.deadlineMs += dt; else a.lowerDeadlineMs += dt;
       a.lastSeenMs = now;
       // A frame with no usable landmarks is not evidence the marker is still
-      // being held, so the sustained-crossing run restarts.
+      // being held — nor that the shoulders are up — so both sustained-
+      // crossing runs restart.
       a.reachedSinceMs = null;
+      a.shoulderOverSinceMs = null;
       const deadline = a.phase === 'RISE' ? a.deadlineMs : a.lowerDeadlineMs;
       if (now >= deadline) _resolveBaseFault(a, now, 'no-landmarks-timeout');
       return;
@@ -476,7 +505,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
 
     if (frac > a.peakSignal) a.peakSignal = frac;
 
-    if (shoulderY <= restShoulderYLive - cal.shoulderLiftTol) a.shoulderFaulted = true;
+    _updateShoulderGate(a, shoulderY, now);
 
     if (a.phase === 'RISE') {
       if (frac >= 1) {
@@ -504,7 +533,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       idx, startMs: now, deadlineMs: now + finalRaidSchedule[idx].windowMs,
       phase: 'RISE', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false, shoulderFaulted: false,
       lastSeenMs: now,
-      cueElapsedMs: now - startTime, peakSignal: 0, reachedSinceMs: null,
+      cueElapsedMs: now - startTime, peakSignal: 0, reachedSinceMs: null, shoulderOverSinceMs: null,
     };
     sfxMarkerAppear();
     eventBus?.emit('cue', { cueId: `final-raid-${idx}`, windowMs: finalRaidSchedule[idx].windowMs });
@@ -551,7 +580,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     if (a && !a.resolved && frac !== null && shoulderY !== null) {
       a.lastSeenMs = now;
       if (frac > a.peakSignal) a.peakSignal = frac;
-      if (shoulderY <= restShoulderYLive - cal.shoulderLiftTol) a.shoulderFaulted = true;
+      _updateShoulderGate(a, shoulderY, now);
 
       if (a.phase === 'RISE') {
         if (frac >= 1 && a.reachedSinceMs === null) a.reachedSinceMs = now;
@@ -590,6 +619,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       if (a.phase === 'RISE') a.deadlineMs += dt; else a.lowerDeadlineMs += dt;
       a.lastSeenMs = now;
       a.reachedSinceMs = null;
+      a.shoulderOverSinceMs = null;
       if (now >= (a.phase === 'RISE' ? a.deadlineMs : a.lowerDeadlineMs)) {
         a.resolved = true;
         _closeFinalRaid(a, now, 'fault', 'no-landmarks-timeout');

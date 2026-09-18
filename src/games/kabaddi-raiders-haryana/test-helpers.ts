@@ -291,6 +291,20 @@ export function scriptedTuckWithNaturalHeadLiftPerformer(headLiftY = 0.015) {
   };
 }
 
+/** A real tuck, but the patient rocks the upper body off the mat to help the
+ *  knees up — a sustained shoulder lift well past the momentum tolerance.
+ *  Must fault every rep with 'shoulder-momentum'. */
+export function scriptedTuckWithShoulderRockPerformer(rockY = 0.05) {
+  const schedule = mirroredBaseSchedule();
+  return (elapsedMs: number): RawLandmark[] => {
+    if (elapsedMs >= FINAL_RAID_START_MS) return restSupinePose();
+    const idx = _cueIndexAt(schedule, elapsedMs);
+    if (idx === -1) return restSupinePose();
+    const frac = _tuckAndLowerFrac(elapsedMs - schedule[idx].timeMs);
+    return supinePose({ tuckFrac: frac, shoulderLiftY: rockY * frac });
+  };
+}
+
 /** Knees held up over the chest for the whole round with small bounces —
  *  never a controlled return to rest. At most one rep may ever be credited. */
 export function kneesHeldUpBouncingFrame(elapsedMs: number): RawLandmark[] {
