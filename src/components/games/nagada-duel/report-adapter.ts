@@ -13,6 +13,7 @@
  * persistence layer anywhere in this repo to draw real session history from.
  */
 import { computeNagadaDuelScore } from '@/games/nagada-duel/scoring';
+import { GAME, LIVE_CUES, REACHABLE_EMBERS } from '@/games/nagada-duel/activity';
 import type { RawGameData } from '@/games/nagada-duel/types';
 import {
   buildTrajectory,
@@ -48,8 +49,8 @@ export function buildReportProps(
   const delta = deltaPill(musculage, age);
   const trajectory = buildTrajectory(dummyTrend(age), 'reflex');
 
-  const preStormRate = (rawData.liveCuesAnswered / 30) * 100;
-  const stormRate = (rawData.stormCuesAnswered / 14) * 100;
+  const preStormRate = (rawData.liveCuesAnswered / LIVE_CUES) * 100;
+  const stormRate = (rawData.stormCuesAnswered / GAME.STORM_CUES) * 100;
   const read = phasesRead(preStormRate, stormRate, PHASES_SENTENCES);
 
   const curve: CurvePoint[] = [
@@ -58,9 +59,9 @@ export function buildReportProps(
   ];
 
   const stats: V6PerfStat[] = [
-    { label: 'Live cues answered', value: `${rawData.liveCuesAnswered}/30`, color: V6.green },
-    { label: 'Embers collected', value: `${rawData.embersCollected}/6`, color: V6.amber },
-    { label: 'Storm cues answered', value: `${rawData.stormCuesAnswered}/14`, color: read.color },
+    { label: 'Live cues answered', value: `${rawData.liveCuesAnswered}/${LIVE_CUES}`, color: V6.green },
+    { label: 'Embers collected', value: `${rawData.embersCollected}/${REACHABLE_EMBERS}`, color: V6.amber },
+    { label: 'Storm cues answered', value: `${rawData.stormCuesAnswered}/${GAME.STORM_CUES}`, color: read.color },
   ];
 
   const lens = resolveLens(age);
