@@ -171,27 +171,49 @@ describe('kabaddi-raiders-haryana compensation gap: faking the tuck', () => {
     },
   );
 
-  // PHASE 1 FINDING (expected-fail until the Phase 4 detection fix): the RISE
-  // gate compares the knee midpoint's ABSOLUTE image height against a
-  // baseline. Lifting the whole pelvis off the mat — a bridge, or simply
-  // shuffling up the frame — raises the knees past that height with no
-  // knee-to-chest travel whatsoever, and scores a perfect round.
-  it.fails('TRICK B — a pure hip curl with no knee travel should score 0 clean tucks', () => {
-    clock = installFakeClock(0);
-    const h = makeActivityHarness();
-    driveRound(clock, h, scriptedHipCurlOnlyPerformer());
-    const raw = h.onComplete.mock.calls[0][0] as RawGameData;
-    expect(raw.cleanTucksCompleted).toBe(0);
-  });
-
-  it('TRICK B is confirmed to score a FULL round against the current absolute-height gate', () => {
+  // FIXED in Phase 4 (was a PHASE 1 expected-fail scoring a full 8/8): the
+  // RISE gate used to compare the knee midpoint's ABSOLUTE image height
+  // against a baseline, so lifting the whole pelvis off the mat — a bridge,
+  // or simply shuffling up the frame — raised the knees past that height with
+  // no knee-to-chest travel whatsoever and scored a perfect round. The gate is
+  // now the hip-to-knee vector projected onto the floor line frozen at
+  // calibration, which a shared hip+knee rise cannot move.
+  it('TRICK B — a pure hip curl with no knee travel scores 0 clean tucks', () => {
     clock = installFakeClock(0);
     const h = makeActivityHarness();
     driveRound(clock, h, scriptedHipCurlOnlyPerformer());
     const raw = h.onComplete.mock.calls[0][0] as RawGameData;
     // eslint-disable-next-line no-console
-    console.log(`[compensation][PHASE 1 FINDING] hip-curl-only (no knee travel): ${raw.cleanTucksCompleted}/${BASE_TUCK_COUNT} false-positive clean tucks, baseScore ${raw.baseScore}`);
-    expect(raw.cleanTucksCompleted).toBe(BASE_TUCK_COUNT);
+    console.log(`[compensation] hip-curl-only (no knee travel): ${raw.cleanTucksCompleted}/${BASE_TUCK_COUNT} false-positive clean tucks, baseScore ${raw.baseScore}`);
+    expect(raw.cleanTucksCompleted).toBe(0);
+    expect(raw.baseScore).toBe(0);
+  });
+
+  it.each(['light', 'medium', 'heavy'] as JitterLevel[])(
+    'TRICK B stays at 0 false-positive clean tucks under %s jitter',
+    (level) => {
+      clock = installFakeClock(0);
+      const h = makeActivityHarness();
+      const perf = scriptedHipCurlOnlyPerformer();
+      const rand = seededRandom(7);
+      driveRound(clock, h, (t) => applyJitter(perf(t), level, rand));
+      const raw = h.onComplete.mock.calls[0][0] as RawGameData;
+      // eslint-disable-next-line no-console
+      console.log(`[compensation] hip-curl-only, ${level} jitter: ${raw.cleanTucksCompleted}/${BASE_TUCK_COUNT} false-positive clean tucks`);
+      expect(raw.cleanTucksCompleted).toBe(0);
+    },
+  );
+
+  it('a whole-body shuffle up the frame (patient or phone drifting) credits nothing', () => {
+    clock = installFakeClock(0);
+    const h = makeActivityHarness();
+    // Everything — shoulders, hips, knees, ankles — translates up together.
+    driveRound(clock, h, (t) => {
+      const shift = Math.min(0.12, (t / 30000) * 0.12);
+      return staticSupinePose().map((l) => ({ ...l, y: l.y - shift }));
+    });
+    const raw = h.onComplete.mock.calls[0][0] as RawGameData;
+    expect(raw.cleanTucksCompleted).toBe(0);
   });
 });
 

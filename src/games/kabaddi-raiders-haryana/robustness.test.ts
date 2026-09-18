@@ -139,11 +139,24 @@ describe('kabaddi-raiders-haryana detection robustness matrix (reports current c
     expect(perfectNoNoise.clean).toBe(BASE_TUCK_COUNT);
     expect(perfectNoNoise.finalRaid).toBe(FINAL_RAID_TUCK_COUNT);
 
-    // The "no real movement" profiles that the CURRENT gate already defeats
-    // must stay at zero at every noise level.
-    for (const name of ['does nothing', 'arms hugging knees', 'crunch only (trick A)']) {
+    // Every "no real knee-to-chest travel" profile must score zero at EVERY
+    // noise level up to heavy — the acceptance rule for the Phase 4 detection
+    // fix. "hip curl only" is the one this fix was written for: it used to
+    // score a full 8/8 at none/light/medium/dropout and 6/8 at heavy.
+    for (const name of [
+      'does nothing', 'arms hugging knees', 'crunch only (trick A)',
+      'hip curl only (trick B)', 'half-range tucks', 'knees held up, bouncing',
+    ]) {
       const bad = rows.filter((r) => r.profile === name && r.clean > 0);
       expect(bad).toEqual([]);
+    }
+
+    // And every genuine-movement profile must still reach a full round at the
+    // noise levels a real home setup actually produces (none/light/medium and
+    // an 800ms dropout) — the fix may not cost a single rep.
+    for (const name of ['perfect', 'slow tucks (late finish)']) {
+      const lost = rows.filter((r) => r.profile === name && r.noise !== 'heavy-jitter' && r.clean !== BASE_TUCK_COUNT);
+      expect(lost).toEqual([]);
     }
 
     // eslint-disable-next-line no-console

@@ -232,6 +232,28 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks, eventBu
     const restShoulderY = shoulderMid.y;
     const tuckReach      = Math.max(0.04, thighLen * GAME.TUCK_REACH_K);
 
+    // ── The floor reference (see CalibrationData.floorUp) ────────────────
+    // The shoulder-to-hip line IS the floor when the patient is lying flat on
+    // it, and using it rather than the image horizontal means a phone propped
+    // at a slight tilt still reads a true floor. Frozen here, once: the live
+    // gate must never re-derive it from moving shoulders, or an ab crunch
+    // would rotate the reference and fake a tuck.
+    const fx = (hipMid.x - shoulderMid.x) * aspect;
+    const fy = hipMid.y - shoulderMid.y;
+    const flen = Math.hypot(fx, fy);
+    let floorUp = { x: 0, y: -1 }; // image y grows downward, so -1 is "up off the mat"
+    if (flen > 1e-6) {
+      let nx = -fy / flen;
+      let ny = fx / flen;
+      // Of the two normals, take the one pointing up out of the image.
+      if (ny > 0) { nx = -nx; ny = -ny; }
+      // A body lying along the image vertical would leave this ambiguous;
+      // fall back to plain image-up rather than pick a coin-flip normal.
+      if (Math.abs(ny) > 1e-6) floorUp = { x: nx, y: ny };
+    }
+    const restThighOffset = { x: kneeMid.x - hipMid.x, y: kneeMid.y - hipMid.y };
+    const restThighLift = restThighOffset.x * aspect * floorUp.x + restThighOffset.y * floorUp.y;
+
     const data: CalibrationData = {
       shoulderMid, hipMid, kneeMid, ankleMid,
       torsoLen, thighLen,
@@ -240,6 +262,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks, eventBu
       lowerToleranceY: Math.max(0.02, thighLen * GAME.LOWER_TOL_K),
       shoulderLiftTol: Math.max(0.02, torsoLen * GAME.SHOULDER_LIFT_TOL_K),
       markRadius: Math.max(0.03, thighLen * GAME.MARK_RADIUS_K),
+      floorUp, restThighOffset, restThighLift,
       timestamp: Date.now(),
     };
 

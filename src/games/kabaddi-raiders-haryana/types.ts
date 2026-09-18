@@ -41,6 +41,25 @@ export interface CalibrationData {
   /** Max allowed rise in shoulder height (decrease in y) before a rep is flagged as momentum-assisted. */
   shoulderLiftTol: number;
   markRadius: number;
+  /**
+   * The FLOOR REFERENCE, frozen at calibration: a unit vector normal to the
+   * shoulder-to-hip line and pointing "up" out of the mat, in aspect-corrected
+   * space (x already multiplied by frameWidth/frameHeight).
+   *
+   * The shoulder-hip line is used rather than the image horizontal so a phone
+   * resting at a slight tilt still reads a true floor. It is captured ONCE and
+   * never recomputed from live shoulders — that is what makes the tuck signal
+   * immune to the ab-crunch compensation, where lifting the head and shoulders
+   * would otherwise rotate the reference and fake a tuck.
+   */
+  floorUp: Vec2;
+  /** Raw (not aspect-corrected) knee-midpoint offset from the hip midpoint at
+   *  rest — used only to draw the marker at a natural knee position. */
+  restThighOffset: Vec2;
+  /** How far the resting thigh already sits above the floor line, in
+   *  aspect-corrected normalised units: dot(restThighOffset, floorUp). The
+   *  live tuck signal is measured as a rise ABOVE this. */
+  restThighLift: number;
   timestamp: number;
 }
 

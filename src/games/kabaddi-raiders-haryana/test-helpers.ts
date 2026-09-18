@@ -115,8 +115,24 @@ export function fixtureCalibrationData(overrides: Partial<CalibrationData> = {})
   const torsoLen = Math.max(0.05, Math.hypot(shoulderMid.x - hipMid.x, shoulderMid.y - hipMid.y));
   const thighLen = Math.max(0.05, Math.hypot(hipMid.x - kneeMid.x, hipMid.y - kneeMid.y));
   const tuckReach = Math.max(0.04, thighLen * 0.45);
+  // The floor reference, computed exactly as calibration.ts's _calibSuccess
+  // does at aspect 1 (see TEST_CANVAS): normal to the shoulder-to-hip line,
+  // pointing up out of the mat.
+  const fx = hipMid.x - shoulderMid.x;
+  const fy = hipMid.y - shoulderMid.y;
+  const flen = Math.hypot(fx, fy);
+  let floorUp = { x: 0, y: -1 };
+  if (flen > 1e-6) {
+    let nx = -fy / flen;
+    let ny = fx / flen;
+    if (ny > 0) { nx = -nx; ny = -ny; }
+    if (Math.abs(ny) > 1e-6) floorUp = { x: nx, y: ny };
+  }
+  const restThighOffset = { x: kneeMid.x - hipMid.x, y: kneeMid.y - hipMid.y };
+  const restThighLift = restThighOffset.x * floorUp.x + restThighOffset.y * floorUp.y;
   return {
     shoulderMid, hipMid, kneeMid, ankleMid,
+    floorUp, restThighOffset, restThighLift,
     torsoLen, thighLen,
     restKneeY: kneeMid.y,
     restShoulderY: shoulderMid.y,

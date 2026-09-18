@@ -67,6 +67,13 @@ export const GAME = {
   FINAL_RAID_LOWER_WINDOW_MS: 500,
   FINAL_RAID_FLASH_MS: 900,
   EMA_LIMB: 0.5,
+  // SUSTAINED CROSSING: the tuck signal must sit at or past the marker for
+  // this long, on consecutive frames the camera could actually see, before
+  // the rise counts. Two pose samples at the 30fps the detection loop aims
+  // for, and still under a single sample at the 12fps floor the adaptive
+  // frame-skip degrades to — enough to reject a one-frame tracking spike,
+  // never enough to demand a hold the patient has to think about.
+  RISE_CONFIRM_MS: 60,
   // Rolling re-baseline of the resting knee/shoulder height. Slow enough that
   // a tuck cannot drag it, fast enough to absorb postural drift over 30s.
   REST_BASELINE_EMA: 0.02,
@@ -112,6 +119,10 @@ interface ActiveTuck {
   cueElapsedMs: number;
   peakSignal: number;
   reachedAtMs?: number;
+  // When the signal FIRST crossed the marker in the current unbroken run of
+  // sighted frames, or null if it is not currently across. See
+  // GAME.RISE_CONFIRM_MS.
+  reachedSinceMs: number | null;
 }
 
 export function _buildBaseSchedule(): ScheduledTuck[] {
@@ -154,23 +165,26 @@ export function _buildFinalRaidSchedule(): ScheduledTuck[] {
   return out;
 }
 
-// Runtime tuck detection only ever reads knees and shoulders (see _onFrame
-// below) — hips and ankles are not part of this gate. Lying side-on, the
-// ankles pass behind the thighs/far leg at the exact moment a tuck folds the
-// knees toward the chest, so requiring them here would blind the detector
-// during the very motion it is grading.
+// Runtime tuck detection reads shoulders, HIPS and knees — ankles are not
+// part of this gate. Lying side-on, the ankles pass behind the thighs/far leg
+// at the exact moment a tuck folds the knees toward the chest, so requiring
+// them here would blind the detector during the very motion it is grading.
+// The hips, by contrast, sit flat on the mat in full view the whole round and
+// are what makes the tuck signal hip-relative (see _thighLift).
 interface RuntimeRoles {
   leftShoulder: NormalizedLandmark;
   rightShoulder: NormalizedLandmark;
+  leftHip: NormalizedLandmark;
+  rightHip: NormalizedLandmark;
   leftKnee: NormalizedLandmark;
   rightKnee: NormalizedLandmark;
 }
 
 function _getRoles(lm: NormalizedLandmark[]): RuntimeRoles | null {
   const vis = (l: NormalizedLandmark | undefined) => (l?.visibility ?? 0) >= GAME.VIS_MIN;
-  const ls = lm[11], rs = lm[12], lk = lm[25], rk = lm[26];
-  if (![ls, rs, lk, rk].every(vis)) return null;
-  return { leftShoulder: ls, rightShoulder: rs, leftKnee: lk, rightKnee: rk };
+  const ls = lm[11], rs = lm[12], lh = lm[23], rh = lm[24], lk = lm[25], rk = lm[26];
+  if (![ls, rs, lh, rh, lk, rk].every(vis)) return null;
+  return { leftShoulder: ls, rightShoulder: rs, leftHip: lh, rightHip: rh, leftKnee: lk, rightKnee: rk };
 }
 
 export interface ActivityCallbacks {
@@ -196,12 +210,15 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   let cal: CalibrationData | null = null;
 
   const limbEma = {
-    kneeX: 0, kneeY: 0, shoulderX: 0, shoulderY: 0,
+    kneeX: 0, kneeY: 0, hipX: 0, hipY: 0, shoulderX: 0, shoulderY: 0,
     primed: false,
   };
 
-  // Live re-baseline of the resting knee/shoulder height (see REST_BASELINE_EMA).
-  let restKneeYLive = 0;
+  // Live re-baseline of the RESTING THIGH LIFT and the resting shoulder
+  // height (see REST_BASELINE_EMA). The thigh lift is already hip-relative,
+  // so this only has to absorb a slow change in how the legs settle, not
+  // whole-body drift.
+  let restThighLiftLive = 0;
   let restShoulderYLive = 0;
   let restPrimed = false;
 
@@ -252,10 +269,11 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   }
 
   function _resetState() {
-    limbEma.kneeX = limbEma.kneeY = limbEma.shoulderX = limbEma.shoulderY = 0;
+    limbEma.kneeX = limbEma.kneeY = limbEma.hipX = limbEma.hipY = 0;
+    limbEma.shoulderX = limbEma.shoulderY = 0;
     limbEma.primed = false;
 
-    restKneeYLive = 0;
+    restThighLiftLive = 0;
     restShoulderYLive = 0;
     restPrimed = false;
 
@@ -303,25 +321,59 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     }
   }
 
-  /** The marker's reach, in normalised image-y — how far above its live
-   *  resting height the knee midpoint must travel for a clean tuck. Derived
-   *  from the pair calibration already captured (restKneeY/targetKneeY), so
-   *  the difficulty intent is unchanged. */
+  /** The marker's reach, in normalised, aspect-corrected units — how far the
+   *  thigh must lift above its resting height off the floor line for a clean
+   *  tuck. Unchanged from the original calibration (thighLen x TUCK_REACH_K),
+   *  so the difficulty intent is exactly what it always was. */
   function _reach(): number {
     return Math.max(1e-6, cal!.restKneeY - cal!.targetKneeY);
+  }
+
+  /**
+   * How far the thigh currently sits above the CALIBRATED FLOOR LINE, in
+   * aspect-corrected normalised units — the hip-to-knee vector projected onto
+   * `cal.floorUp`.
+   *
+   * This is measured hip-to-knee, from THIS frame's own hip, against a floor
+   * reference frozen at calibration. That makes it blind to everything that
+   * is not a real knee-to-chest travel:
+   *  - an ab CRUNCH lifts the head and shoulders but leaves the hip-knee
+   *    vector untouched, and the floor reference is frozen rather than
+   *    re-derived from the live shoulders, so the signal does not move;
+   *  - a pure HIP CURL / bridge raises hip and knee together (or rotates the
+   *    thigh downward about planted feet), so the projection does not rise;
+   *  - the patient shuffling up the mat, or the phone nudging, translates hip
+   *    and knee equally and cancels out entirely.
+   * Only swinging the thigh toward the chest raises it.
+   */
+  function _thighLift(hip: Vec2, knee: Vec2, aspect: number): number {
+    return (knee.x - hip.x) * aspect * cal!.floorUp.x + (knee.y - hip.y) * cal!.floorUp.y;
   }
 
   /** THE tuck signal, as a fraction of the marker's reach: 0 = at rest, 1 =
    *  exactly at the marker. Every gate below reads this one function, and the
    *  Joint Focus range gauge is handed the very same number (clamped) — so
    *  what the patient sees is literally what is being tested. */
-  function _riseFrac(kneeY: number): number {
-    return (restKneeYLive - kneeY) / _reach();
+  function _riseFrac(hip: Vec2, knee: Vec2, aspect: number): number {
+    return (_thighLift(hip, knee, aspect) - restThighLiftLive) / _reach();
   }
 
-  function _markPos(): Vec2 {
+  /** How far back down the signal must come for the LOWER half to count.
+   *  Carried over unchanged from `cal.lowerToleranceY`, expressed in the same
+   *  units as the rise so both halves read one signal. */
+  function _lowerTolFrac(): number {
+    return cal!.lowerToleranceY / _reach();
+  }
+
+  /** The glowing marker, drawn from the LIVE hip so what the patient sees
+   *  always matches what is being tested. */
+  function _markPos(hip: Vec2, aspect: number): Vec2 {
     if (!cal) return { x: 0, y: 0 };
-    return { x: cal.kneeMid.x, y: restKneeYLive - _reach() };
+    const d = (restThighLiftLive - cal.restThighLift) + _reach();
+    return {
+      x: hip.x + cal.restThighOffset.x + (cal.floorUp.x * d) / Math.max(1e-6, aspect),
+      y: hip.y + cal.restThighOffset.y + cal.floorUp.y * d,
+    };
   }
 
   function _activateBase(idx: number, now: number) {
@@ -329,7 +381,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       idx, startMs: now, deadlineMs: now + baseSchedule[idx].windowMs,
       phase: 'RISE', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false, shoulderFaulted: false,
       lastSeenMs: now,
-      cueElapsedMs: now - startTime, peakSignal: 0,
+      cueElapsedMs: now - startTime, peakSignal: 0, reachedSinceMs: null,
     };
     sfxMarkerAppear();
     eventBus?.emit('cue', { cueId: `base-${idx}`, windowMs: baseSchedule[idx].windowMs });
@@ -364,7 +416,9 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     eventBus?.emit('repMissed', { cueId: `base-${a.idx}`, reason: faultReason });
   }
 
-  function _processBase(kneePos: Vec2 | null, shoulderY: number | null, now: number, elapsed: number) {
+  // `frac` is the one tuck signal (see _riseFrac), already computed once per
+  // frame in _onFrame, or null when the landmarks this gate needs are missing.
+  function _processBase(frac: number | null, shoulderY: number | null, now: number, elapsed: number) {
     if (!cal) return;
     while (baseIdx < baseSchedule.length && baseSchedule[baseIdx].timeMs <= elapsed) {
       if (activeBase && !activeBase.resolved) {
@@ -379,7 +433,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     const a = activeBase;
     if (!a || a.resolved) return;
 
-    if (!kneePos || shoulderY === null) {
+    if (frac === null || shoulderY === null) {
       // A frame the camera couldn't see is not a rep the player failed —
       // push the active deadline out by exactly this blind interval so the
       // clock effectively pauses while vision is lost, rather than counting
@@ -387,28 +441,35 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       const dt = Math.max(0, now - a.lastSeenMs);
       if (a.phase === 'RISE') a.deadlineMs += dt; else a.lowerDeadlineMs += dt;
       a.lastSeenMs = now;
+      // A frame with no usable landmarks is not evidence the marker is still
+      // being held, so the sustained-crossing run restarts.
+      a.reachedSinceMs = null;
       const deadline = a.phase === 'RISE' ? a.deadlineMs : a.lowerDeadlineMs;
       if (now >= deadline) _resolveBaseFault(a, now, 'no-landmarks-timeout');
       return;
     }
     a.lastSeenMs = now;
 
-    const frac = _riseFrac(kneePos.y);
     if (frac > a.peakSignal) a.peakSignal = frac;
 
     if (shoulderY <= restShoulderYLive - cal.shoulderLiftTol) a.shoulderFaulted = true;
 
     if (a.phase === 'RISE') {
       if (frac >= 1) {
-        a.phase = 'LOWER';
-        a.phaseStartMs = now;
-        a.lowerDeadlineMs = now + GAME.HOLD_GRACE_MS + GAME.LOWER_WINDOW_MS;
-        a.reachedAtMs = now - startTime;
-        return;
+        if (a.reachedSinceMs === null) a.reachedSinceMs = now;
+        if (now - a.reachedSinceMs >= GAME.RISE_CONFIRM_MS) {
+          a.phase = 'LOWER';
+          a.phaseStartMs = now;
+          a.lowerDeadlineMs = now + GAME.HOLD_GRACE_MS + GAME.LOWER_WINDOW_MS;
+          a.reachedAtMs = now - startTime;
+          return;
+        }
+      } else {
+        a.reachedSinceMs = null;
       }
       if (now >= a.deadlineMs) { _resolveBaseFault(a, now, 'rise-timeout'); return; }
     } else {
-      const lowered = kneePos.y >= restKneeYLive - cal.lowerToleranceY;
+      const lowered = frac <= _lowerTolFrac();
       if (lowered) { _resolveBaseClean(a, now); return; }
       if (now >= a.lowerDeadlineMs) { _resolveBaseFault(a, now, 'lower-timeout'); return; }
     }
@@ -419,7 +480,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       idx, startMs: now, deadlineMs: now + finalRaidSchedule[idx].windowMs,
       phase: 'RISE', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false, shoulderFaulted: false,
       lastSeenMs: now,
-      cueElapsedMs: now - startTime, peakSignal: 0,
+      cueElapsedMs: now - startTime, peakSignal: 0, reachedSinceMs: null,
     };
     sfxMarkerAppear();
     eventBus?.emit('cue', { cueId: `final-raid-${idx}`, windowMs: finalRaidSchedule[idx].windowMs });
@@ -437,7 +498,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     }
   }
 
-  function _processFinalRaid(kneePos: Vec2 | null, shoulderY: number | null, now: number, elapsed: number) {
+  function _processFinalRaid(frac: number | null, shoulderY: number | null, now: number, elapsed: number) {
     if (!cal || mode !== 'final-raid') return;
     while (finalRaidIdx < finalRaidSchedule.length && finalRaidSchedule[finalRaidIdx].timeMs <= elapsed) {
       if (activeFinalRaid && !activeFinalRaid.resolved) {
@@ -463,14 +524,15 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       finalRaidIdx++;
     }
     const a = activeFinalRaid;
-    if (a && !a.resolved && kneePos && shoulderY !== null) {
+    if (a && !a.resolved && frac !== null && shoulderY !== null) {
       a.lastSeenMs = now;
-      const frac = _riseFrac(kneePos.y);
       if (frac > a.peakSignal) a.peakSignal = frac;
       if (shoulderY <= restShoulderYLive - cal.shoulderLiftTol) a.shoulderFaulted = true;
 
       if (a.phase === 'RISE') {
-        if (frac >= 1) {
+        if (frac >= 1 && a.reachedSinceMs === null) a.reachedSinceMs = now;
+        if (frac < 1) a.reachedSinceMs = null;
+        if (a.reachedSinceMs !== null && now - a.reachedSinceMs >= GAME.RISE_CONFIRM_MS) {
           a.phase = 'LOWER';
           a.phaseStartMs = now;
           a.lowerDeadlineMs = now + GAME.FINAL_RAID_LOWER_WINDOW_MS;
@@ -480,7 +542,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
           _closeFinalRaid(a, now, 'fault', 'rise-timeout');
         }
       } else {
-        const lowered = kneePos.y >= restKneeYLive - cal.lowerToleranceY;
+        const lowered = frac <= _lowerTolFrac();
         if (lowered) {
           if (!a.shoulderFaulted) {
             finalRaidTucksCompleted++;
@@ -503,6 +565,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       const dt = Math.max(0, now - a.lastSeenMs);
       if (a.phase === 'RISE') a.deadlineMs += dt; else a.lowerDeadlineMs += dt;
       a.lastSeenMs = now;
+      a.reachedSinceMs = null;
       if (now >= (a.phase === 'RISE' ? a.deadlineMs : a.lowerDeadlineMs)) {
         a.resolved = true;
         _closeFinalRaid(a, now, 'fault', 'no-landmarks-timeout');
@@ -561,6 +624,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
 
     ctx.clearRect(0, 0, w, h);
 
+    const aspect = w / h;
+    let hipPos: Vec2 | null = null;
     let kneePos: Vec2 | null = null;
     let shoulderY: number | null = null;
     let shoulderX = cal.shoulderMid.x;
@@ -571,39 +636,50 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       if (roles) {
         const rawKneeX = (roles.leftKnee.x + roles.rightKnee.x) / 2;
         const rawKneeY = (roles.leftKnee.y + roles.rightKnee.y) / 2;
+        const rawHipX = (roles.leftHip.x + roles.rightHip.x) / 2;
+        const rawHipY = (roles.leftHip.y + roles.rightHip.y) / 2;
         const rawShoulderX = (roles.leftShoulder.x + roles.rightShoulder.x) / 2;
         const rawShoulderY = (roles.leftShoulder.y + roles.rightShoulder.y) / 2;
 
         if (!limbEma.primed) {
           limbEma.kneeX = rawKneeX; limbEma.kneeY = rawKneeY;
+          limbEma.hipX = rawHipX; limbEma.hipY = rawHipY;
           limbEma.shoulderX = rawShoulderX; limbEma.shoulderY = rawShoulderY;
           limbEma.primed = true;
         } else {
           const a = GAME.EMA_LIMB;
           limbEma.kneeX = a * rawKneeX + (1 - a) * limbEma.kneeX;
           limbEma.kneeY = a * rawKneeY + (1 - a) * limbEma.kneeY;
+          limbEma.hipX = a * rawHipX + (1 - a) * limbEma.hipX;
+          limbEma.hipY = a * rawHipY + (1 - a) * limbEma.hipY;
           limbEma.shoulderX = a * rawShoulderX + (1 - a) * limbEma.shoulderX;
           limbEma.shoulderY = a * rawShoulderY + (1 - a) * limbEma.shoulderY;
         }
+        hipPos = { x: limbEma.hipX, y: limbEma.hipY };
         kneePos = { x: limbEma.kneeX, y: limbEma.kneeY };
         shoulderY = limbEma.shoulderY;
         shoulderX = limbEma.shoulderX;
       }
     }
 
-    // Re-baseline only while the knee is at or below its current resting
-    // height (i.e. NOT mid-tuck), so a tuck can never drag the baseline up.
-    if (kneePos !== null && shoulderY !== null) {
+    // Re-baseline only while the thigh is at or below its current resting
+    // lift (i.e. NOT mid-tuck), so a tuck can never drag the baseline up.
+    if (hipPos !== null && kneePos !== null && shoulderY !== null) {
       if (!restPrimed) {
-        restKneeYLive = cal.restKneeY;
+        restThighLiftLive = cal.restThighLift;
         restShoulderYLive = cal.restShoulderY;
         restPrimed = true;
-      } else if (kneePos.y >= restKneeYLive - cal.lowerToleranceY) {
+      } else if (_riseFrac(hipPos, kneePos, aspect) <= _lowerTolFrac()) {
         const b = GAME.REST_BASELINE_EMA;
-        restKneeYLive = b * kneePos.y + (1 - b) * restKneeYLive;
+        restThighLiftLive = b * _thighLift(hipPos, kneePos, aspect) + (1 - b) * restThighLiftLive;
         restShoulderYLive = b * shoulderY + (1 - b) * restShoulderYLive;
       }
     }
+
+    // THE tuck signal for this frame — computed once, read by the RISE gate,
+    // the LOWER gate, the per-rep log's peak and the Joint Focus range gauge.
+    const frac: number | null =
+      hipPos !== null && kneePos !== null && restPrimed ? _riseFrac(hipPos, kneePos, aspect) : null;
 
     // Final Raid trigger — unconditional, evaluated exactly once at 0:20.
     if (!finalRaidChecked && elapsed >= GAME.FINAL_RAID_START_MS) {
@@ -630,9 +706,9 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     const activeTuck = mode === 'final-raid' ? activeFinalRaid : mode === 'base' ? activeBase : null;
 
     if (mode === 'base') {
-      _processBase(kneePos, shoulderY, now, elapsed);
+      _processBase(frac, shoulderY, now, elapsed);
     } else if (mode === 'final-raid') {
-      _processFinalRaid(kneePos, shoulderY, now, elapsed);
+      _processFinalRaid(frac, shoulderY, now, elapsed);
     }
 
     // Read-only, for the Joint Focus range gauge via HUDState — the SAME
@@ -645,10 +721,12 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       const deadline = activeTuck.phase === 'RISE' ? activeTuck.deadlineMs : activeTuck.lowerDeadlineMs;
       const windowFrac = Math.max(0, 1 - (now - activeTuck.phaseStartMs) / Math.max(1, deadline - activeTuck.phaseStartMs));
       const flashAlpha = now - lastResolveMs < 250 ? Math.max(0, 1 - (now - lastResolveMs) / 250) : 0;
-      const mark = _markPos();
+      // Drawn from the LIVE hip, so the glowing marker sits where the gate is.
+      const markAnchor = hipPos ?? { x: cal.hipMid.x, y: cal.hipMid.y };
+      const mark = _markPos(markAnchor, aspect);
       drawKneeMarker(ctx, w, h, mark.x, mark.y, cal.markRadius, activeTuck.phase, windowFrac, flashAlpha);
       activePhase = activeTuck.phase;
-      if (kneePos) liveRangeFrac = Math.max(0, Math.min(1, _riseFrac(kneePos.y)));
+      if (frac !== null) liveRangeFrac = Math.max(0, Math.min(1, frac));
     }
 
     if (shoulderY !== null) {
