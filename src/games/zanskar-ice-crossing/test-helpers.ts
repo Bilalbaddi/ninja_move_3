@@ -170,9 +170,8 @@ export function cleanPerformer() {
 
 /** Simpler standalone clean-performer generator (no manual schedule lookup
  *  needed by the caller) — matching cleanPerformerFrame's role in bhangra's
- *  own test-helpers. `periodMs` is accepted for call-site compatibility but
- *  unused: this game's mechanic needs a sustained hold, not an oscillation. */
-export function cleanPerformerFrame(elapsedMs: number, _periodMs = 200): RawLandmark[] {
+ *  own test-helpers. */
+export function cleanPerformerFrame(elapsedMs: number): RawLandmark[] {
   return cleanPerformer()(elapsedMs);
 }
 

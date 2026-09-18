@@ -17,7 +17,7 @@ import { createFakeCanvasContext } from '@/lib/testing/fake-canvas';
 import { installFakeClock, type FakeClock } from '@/lib/testing/fake-clock';
 import { applyJitter } from '@/lib/testing/noise';
 import type { RawLandmark } from '@/lib/testing/pose-landmarks';
-import { restBridgePose, bridgePose, TEST_CANVAS, TEST_HIP_X, TEST_HIP_Y, TEST_THIGH_LEN } from './test-helpers';
+import { restBridgePose, bridgePose, TEST_CANVAS, TEST_HIP_Y } from './test-helpers';
 import type { CalibrationData, CheckItem, JointCheckItem } from './types';
 
 type FrameCb = (lm: RawLandmark[] | null, ctx: CanvasRenderingContext2D, w: number, h: number) => void;

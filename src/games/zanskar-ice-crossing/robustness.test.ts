@@ -43,7 +43,7 @@ function sagsEveryThird(t: number): RawLandmark[] {
   if (marchIndex % 3 === 2) return saggedHipsPose(); // genuinely sagged
   return cleanPerformerFrame(t);
 }
-function cannotBridge(_t: number): RawLandmark[] {
+function cannotBridge(): RawLandmark[] {
   return saggedHipsPose(); // hips never reach the bridge line at all
 }
 
