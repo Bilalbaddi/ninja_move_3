@@ -135,6 +135,22 @@ export interface HUDState {
   streakLit: number;
   streakSize: number;
   bonusCount: number;
+  /** The Joint Focus range gauge's read-only source (Section 6): the SAME
+   *  signal detection already reads (current extension / EXTENSION_TARGET_K),
+   *  clamped 0-1. `null` when there is no active kick or no usable
+   *  landmarks this frame — never NaN. Additive; nothing in activity.ts's
+   *  own scoring reads this field back. */
+  liveRangeFrac: number | null;
+  /** Which leg the active kick is currently reading, for the spotlight/
+   *  LEFT-RIGHT indicator. `null` between reps. */
+  activeLeg: 'LEFT' | 'RIGHT' | null;
+}
+
+/** One joint's calibration visibility, for the Section 4 Joint Focus
+ *  calibration checklist — display only, does not gate calibration. */
+export interface JointCheckItem {
+  jointLabel: string;
+  pass: boolean;
 }
 
 /** Calibration UI state surfaced to the React overlay. */
@@ -144,6 +160,10 @@ export interface CalibrationUIState {
   progress: number;
   timerText: string;
   showTimeout: boolean;
+  /** Read-only, additive (Section 4's Joint Focus calibration checklist):
+   *  per-joint visibility, alongside (not instead of) the existing
+   *  aggregate `checklist`. Empty until the engine has seen a frame. */
+  jointChecklist: JointCheckItem[];
 }
 
 /** Frame callback type used by the detection loop. */

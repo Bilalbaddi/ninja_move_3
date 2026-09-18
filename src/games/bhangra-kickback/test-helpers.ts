@@ -17,6 +17,7 @@ import {
   type ActivityCallbacks, type ActivityEngine,
 } from './activity';
 import type { CalibrationData, HUDState, RawGameData } from './types';
+import type { GameEventBus } from '@/lib/fun/event-bus';
 
 export const EXTENSION_TARGET_K = GAME.EXTENSION_TARGET_K;
 export const EXTENSION_LOWER_TOL_K = GAME.EXTENSION_LOWER_TOL_K;
@@ -284,8 +285,10 @@ export interface ActivityHarness {
 }
 
 /** Drives the real, unmodified activity engine through its public callback
- *  API using synthetic frames — no camera, no MediaPipe. */
-export function makeActivityHarness(): ActivityHarness {
+ *  API using synthetic frames — no camera, no MediaPipe. Pass `eventBus` to
+ *  exercise the Phase 3 event emits (e.g. to wire real fun-layer listeners
+ *  in a fun-ON/OFF parity test); omit it for the plain "fun OFF" case. */
+export function makeActivityHarness(eventBus?: GameEventBus): ActivityHarness {
   const onHUDUpdate = vi.fn<(hud: HUDState) => void>();
   const onPoseLost = vi.fn<(lost: boolean) => void>();
   const onComplete = vi.fn<(data: RawGameData) => void>();
@@ -298,7 +301,7 @@ export function makeActivityHarness(): ActivityHarness {
     onHUDUpdate, onPoseLost, onComplete,
   };
 
-  const engine = createActivityEngine(callbacks);
+  const engine = createActivityEngine(callbacks, eventBus);
   const ctx = createFakeCanvasContext();
 
   function feed(lm: RawLandmark[] | null): void {

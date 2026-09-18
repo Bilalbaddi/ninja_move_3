@@ -66,6 +66,7 @@ import {
   FramingProbe, PausableClock, registerPausableActivity, unregisterPausableActivity,
   type FramingState, type PausableActivity,
 } from '@/lib/game/pause-contract';
+import type { GameEventBus } from '@/lib/fun/event-bus';
 
 export const GAME = {
   DURATION_MS: 30000,
@@ -102,6 +103,15 @@ export const GAME = {
   // Carried over unchanged from calibration.ts's old LOWER_TOL_K — same unit
   // change as EXTENSION_TARGET_K above.
   EXTENSION_LOWER_TOL_K: 0.12,
+  // Display-only sway reminder (Section 5.8) — never a fault gate, never
+  // read by any scoring/detection decision below. 0.5 thigh-lengths of hip
+  // drift from the calibrated hipMid is a substantial, visibly-off-balance
+  // sway (for comparison, EXTENSION_TARGET_K itself is 0.35 thigh-lengths),
+  // not incidental weight-shift during a normal kick. No number for this
+  // was given in the build spec; this is a starting point to tune from
+  // real-device footage, not a clinical threshold.
+  SWAY_DRIFT_K: 0.5,
+  SWAY_MIN_INTERVAL_MS: 8000,
 };
 
 interface ScheduledKick { timeMs: number; windowMs: number; }
@@ -199,7 +209,7 @@ export interface ActivityEngine extends PausableActivity {
   getRawData: () => RawGameData;
 }
 
-export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngine {
+export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: GameEventBus): ActivityEngine {
   let running = false;
   let startTime = 0;
 
@@ -243,6 +253,12 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   // decision. Feeds RawGameData.repLog only.
   let repLog: RepLogEntry[] = [];
 
+  // Read-only, display-only event-emit bookkeeping — see GAME.SWAY_* above
+  // and Section 7's event list. Neither of these is read by any scoring/
+  // detection decision anywhere in this file.
+  let lastSwayEmitMs = -Infinity;
+  let lastPhaseIndex = -1;
+
   function _logRep(
     modeVal: 'base' | 'baisakhi', a: ActiveKick, now: number,
     result: 'clean' | 'fault', faultReason?: RepFaultReason,
@@ -275,6 +291,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     lastResolveMs = -9999;
     isPoseLost = false;
     repLog = [];
+    lastSwayEmitMs = -Infinity;
+    lastPhaseIndex = -1;
   }
 
   function _breakStreak() {
@@ -282,16 +300,19 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     segmentCount = 0;
     windowMissRun++;
     if (windowMissRun > longestWindowMissRun) longestWindowMissRun = windowMissRun;
+    eventBus?.emit('streakChanged', { streak: cleanStreak, windowSize: GAME.STREAK_WINDOW });
   }
 
   function _onCleanKick() {
     cleanStreak++;
     if (cleanStreak > longestCleanStreak) longestCleanStreak = cleanStreak;
     segmentCount++;
+    eventBus?.emit('streakChanged', { streak: cleanStreak, windowSize: GAME.STREAK_WINDOW });
     if (segmentCount === GAME.STREAK_WINDOW) {
       if (dholBeatsCollected < GAME.MAX_BEATS) {
         dholBeatsCollected++;
         sfxBeatCollected();
+        eventBus?.emit('collectibleEarned', { collectibleId: 'dhol-beat', count: dholBeatsCollected, max: GAME.MAX_BEATS });
       }
       segmentCount = 0;
       windowMissRun = 0;
@@ -342,6 +363,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       cueElapsedMs: now - startTime, peakExtension: 0,
     };
     sfxMarkAppear();
+    eventBus?.emit('cue', { cueId: `base-${idx}`, calledSide: leg, windowMs: s.windowMs });
+    eventBus?.emit('sideCalled', { side: leg });
   }
 
   function _resolveBaseClean(a: ActiveKick, now: number) {
@@ -351,6 +374,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     lastResolveMs = now;
     a.resolved = true;
     _logRep('base', a, now, 'clean');
+    eventBus?.emit('repScored', { cueId: `base-${a.idx}`, peakValue: a.peakExtension });
   }
 
   function _resolveBaseFault(a: ActiveKick, now: number, faultReason: RepFaultReason) {
@@ -360,6 +384,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     lastResolveMs = now;
     a.resolved = true;
     _logRep('base', a, now, 'fault', faultReason);
+    eventBus?.emit('repMissed', { cueId: `base-${a.idx}`, reason: faultReason });
   }
 
   function _processBase(roles: RuntimeRoles | null, aspect: number, now: number, elapsed: number) {
@@ -411,6 +436,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       cueElapsedMs: now - startTime, peakExtension: 0,
     };
     sfxMarkAppear();
+    eventBus?.emit('cue', { cueId: `baisakhi-${idx}`, calledSide: leg, windowMs: s.windowMs });
+    eventBus?.emit('sideCalled', { side: leg });
   }
 
   function _processBaisakhi(roles: RuntimeRoles | null, aspect: number, now: number, elapsed: number) {
@@ -429,11 +456,15 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
             sfxKickScored();
             lastResolveMs = now;
             _logRep('baisakhi', activeBaisakhi, now, 'clean');
+            eventBus?.emit('repScored', { cueId: `baisakhi-${activeBaisakhi.idx}`, peakValue: activeBaisakhi.peakExtension });
           } else {
             _logRep('baisakhi', activeBaisakhi, now, 'fault', 'lower-timeout');
+            eventBus?.emit('repMissed', { cueId: `baisakhi-${activeBaisakhi.idx}`, reason: 'lower-timeout' });
           }
         } else {
-          _logRep('baisakhi', activeBaisakhi, now, 'fault', activeBaisakhi.phase === 'LOWER' ? 'no-landmarks-timeout' : 'preempted-kick');
+          const reason = activeBaisakhi.phase === 'LOWER' ? 'no-landmarks-timeout' : 'preempted-kick';
+          _logRep('baisakhi', activeBaisakhi, now, 'fault', reason);
+          eventBus?.emit('repMissed', { cueId: `baisakhi-${activeBaisakhi.idx}`, reason });
         }
         activeBaisakhi.resolved = true;
       }
@@ -455,6 +486,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
         } else if (now >= a.deadlineMs) {
           a.resolved = true;
           _logRep('baisakhi', a, now, 'fault', 'kick-timeout');
+          eventBus?.emit('repMissed', { cueId: `baisakhi-${a.idx}`, reason: 'kick-timeout' });
         }
       } else {
         const lowered = Math.abs(extension) <= GAME.EXTENSION_LOWER_TOL_K;
@@ -464,17 +496,21 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
           lastResolveMs = now;
           a.resolved = true;
           _logRep('baisakhi', a, now, 'clean');
+          eventBus?.emit('repScored', { cueId: `baisakhi-${a.idx}`, peakValue: a.peakExtension });
         } else if (now >= a.lowerDeadlineMs) {
           a.resolved = true;
           _logRep('baisakhi', a, now, 'fault', 'lower-timeout');
+          eventBus?.emit('repMissed', { cueId: `baisakhi-${a.idx}`, reason: 'lower-timeout' });
         }
       }
     } else if (a && !a.resolved && now >= (a.phase === 'KICK' ? a.deadlineMs : a.lowerDeadlineMs)) {
       a.resolved = true;
       _logRep('baisakhi', a, now, 'fault', 'no-landmarks-timeout');
+      eventBus?.emit('repMissed', { cueId: `baisakhi-${a.idx}`, reason: 'no-landmarks-timeout' });
     }
     if (baisakhiIdx >= baisakhiSchedule.length && (!activeBaisakhi || activeBaisakhi.resolved)) {
       mode = 'idle';
+      eventBus?.emit('specialEnd', { specialId: 'baisakhi-beat' });
     }
   }
 
@@ -497,6 +533,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     cancelAllSpeech();
     playCompleteChime();
     speak('The dhol settles. A clean kickback, sharp and true.', 'high');
+    eventBus?.emit('gameEnd', { totalMs: GAME.DURATION_MS });
     callbacks.onComplete(_getRawData());
   }
 
@@ -512,8 +549,14 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
 
     if (elapsed >= GAME.DURATION_MS) { _endGame(); return; }
 
-    if (!lm && !isPoseLost) { isPoseLost = true; callbacks.onPoseLost(true); }
-    else if (lm && isPoseLost) { isPoseLost = false; callbacks.onPoseLost(false); }
+    if (!lm && !isPoseLost) { isPoseLost = true; callbacks.onPoseLost(true); eventBus?.emit('poseQuality', { visible: false }); }
+    else if (lm && isPoseLost) { isPoseLost = false; callbacks.onPoseLost(false); eventBus?.emit('poseQuality', { visible: true }); }
+
+    const phaseIndex = elapsed < 10000 ? 0 : elapsed < 20000 ? 1 : 2;
+    if (phaseIndex !== lastPhaseIndex) {
+      lastPhaseIndex = phaseIndex;
+      eventBus?.emit('phaseChanged', { phaseIndex });
+    }
 
     ctx.clearRect(0, 0, w, h);
 
@@ -545,6 +588,20 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
           leftKnee: { ...rawRoles.leftKnee, x: limbEma.lKneeX, y: limbEma.lKneeY },
           rightKnee: { ...rawRoles.rightKnee, x: limbEma.rKneeX, y: limbEma.rKneeY },
         };
+
+        // Display-only sway reminder (Section 5.8, GAME.SWAY_* above) —
+        // reads roles/cal that are already computed for the real gate,
+        // writes only to the throttle timestamp and the event bus. Never
+        // read by _processBase/_processBaisakhi/_extension.
+        if (cal && eventBus) {
+          const hipMidX = (roles.leftHip.x + roles.rightHip.x) / 2;
+          const hipMidY = (roles.leftHip.y + roles.rightHip.y) / 2;
+          const drift = Math.hypot((hipMidX - cal.hipMid.x) * aspect, hipMidY - cal.hipMid.y) / cal.thighLen;
+          if (drift > GAME.SWAY_DRIFT_K && now - lastSwayEmitMs >= GAME.SWAY_MIN_INTERVAL_MS) {
+            lastSwayEmitMs = now;
+            eventBus.emit('swayWarning', { magnitude: drift });
+          }
+        }
       }
     }
 
@@ -574,6 +631,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       baisakhiFlashStartMs = now;
       sfxBaisakhiBeatStart();
       speak('The dhol builds! Kick back fast — the Baisakhi Beat is here!', 'high');
+      eventBus?.emit('specialStart', { specialId: 'baisakhi-beat', durationMs: GAME.BAISAKHI_BEAT_END_MS - GAME.BAISAKHI_BEAT_START_MS });
     }
 
     const activeKick = mode === 'baisakhi' ? activeBaisakhi : mode === 'base' ? activeBase : null;
@@ -583,6 +641,12 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     } else if (mode === 'baisakhi') {
       _processBaisakhi(roles, aspect, now, elapsed);
     }
+
+    // Read-only, for the Joint Focus range gauge (Section 6) via HUDState —
+    // the SAME `kickFrac` already computed for drawKickIndicator below,
+    // just also surfaced to the React overlay. Never fed back into scoring.
+    let liveRangeFrac: number | null = null;
+    let activeLegForHud: 'LEFT' | 'RIGHT' | null = null;
 
     if (activeKick && !activeKick.resolved && cal && roles) {
       const deadline = activeKick.phase === 'KICK' ? activeKick.deadlineMs : activeKick.lowerDeadlineMs;
@@ -596,6 +660,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       const kickFrac = Math.max(0, Math.min(1, extension / GAME.EXTENSION_TARGET_K));
       const reached = extension >= GAME.EXTENSION_TARGET_K;
       drawKickIndicator(ctx, w, h, hip.x, hip.y, kickFrac, reached);
+      liveRangeFrac = kickFrac;
+      activeLegForHud = activeKick.leg;
     }
 
     const baisakhiFade = baisakhiFlashStartMs > 0 ? Math.max(0, 1 - (now - baisakhiFlashStartMs) / GAME.BAISAKHI_FLASH_MS) : 0;
@@ -619,6 +685,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       streakLit: cleanStreak % GAME.STREAK_WINDOW,
       streakSize: GAME.STREAK_WINDOW,
       bonusCount: dholBeatsCollected,
+      liveRangeFrac,
+      activeLeg: activeLegForHud,
     });
   }
 
@@ -641,6 +709,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
         streakLit: 0,
         streakSize: GAME.STREAK_WINDOW,
         bonusCount: 0,
+        liveRangeFrac: null,
+        activeLeg: null,
       });
 
       speak('The dhol is calling. Kick your bent leg back to the mark, side-on, then lower it with control.', 'high');

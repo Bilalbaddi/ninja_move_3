@@ -65,15 +65,15 @@ export const bhangraKickbackConfig: GameConfig = {
 
   detailedInstructions: {
     title: 'The Bhangra Kickback — Alternating Hip Extension',
-    subtitle: 'A beat sounds in time only on a full, controlled kickback. One is caught for every five clean kicks in a row on the same leg.',
+    subtitle: 'A beat sounds in time only on a full, controlled kickback. One is caught for every five clean kicks in a row.',
     quickSteps: [
       'Turn side-on to the camera, with a wall or chair nearby for support, hips, knees and ankles clearly visible.',
       'A glowing marker lights up behind the working hip.',
       'Kick that bent leg backward to meet the marker, then lower it with control to complete and score the kick.',
-      'Five clean kicks in a row on the same leg catches a dhol beat, up to 4.',
+      'Five clean kicks in a row catches a dhol beat, up to 4.',
       'At 0:20, the dhol builds to the Baisakhi Beat — up to 5 rapid, still-controlled kicks in 8 seconds, unconditional, no streak required.',
     ],
-    safetyNotice: 'Avoid if you have active pain. Consult a physician first. This is a standing game — clear a two-metre space; keep a wall or a chair within reach. The kickback is a backward movement performed while standing on one leg momentarily, so keep support within reach throughout.',
+    safetyNotice: 'Avoid if you have active pain. Consult a physician first. This is a standing activity — clear a two-metre space; keep a wall or a chair within reach. The kickback is a backward movement performed while standing on one leg momentarily, so keep support within reach throughout.',
     imageSteps: [
       { image: '/games/bhangra-kickback/step-1.png', caption: 'Stand side-on, wall or chair within reach', stepTag: 'Step 1' },
       { image: '/games/bhangra-kickback/step-2.png', caption: 'Kick the bent leg back to the marker', stepTag: 'Step 2' },
@@ -85,7 +85,7 @@ export const bhangraKickbackConfig: GameConfig = {
     { image: '/games/bhangra-kickback/step-1.png', text: 'Turn side-on to the camera, with a wall or chair nearby for support, hips, knees and ankles clearly visible.' },
     { image: '/games/bhangra-kickback/step-2.png', text: 'When a marker lights up behind the working hip, kick that bent leg backward to meet it.' },
     { image: '/games/bhangra-kickback/step-3.png', text: 'Lower the leg back down with control to complete the kickback, before the window closes.' },
-    { image: '/games/bhangra-kickback/step-3.png', text: 'Five clean kicks in a row on the same leg catches a dhol beat, up to 4.' },
+    { image: '/games/bhangra-kickback/step-3.png', text: 'Five clean kicks in a row catches a dhol beat, up to 4.' },
     { image: '/games/bhangra-kickback/step-2.png', text: 'At 0:20, the dhol builds — the Baisakhi Beat — rapid kickbacks, still controlled, alternating sides.' },
   ],
 

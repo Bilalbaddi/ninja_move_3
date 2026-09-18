@@ -5,21 +5,41 @@
  *
  * Phase machine: init → loading → calib → playing → done
  * Mirror convention: CSS scaleX(-1) on canvas; raw lm.x * w in game engine.
+ *
+ * Phase 3 additions (fun layer + Joint Focus, Sections 5-6): a `GameEventBus`
+ * is always created and passed to both engines — the kill switch (`?fun=0`)
+ * controls only whether anything LISTENS to it, never whether the engines
+ * emit. This keeps the architecture's one-way data flow real: the fun/Joint
+ * Focus code reads events and draws a second, purely cosmetic canvas layer;
+ * nothing here ever calls back into the activity/calibration engines.
  */
 
 import React, { useEffect, useRef, useState } from 'react';
 import { createCalibrationEngine, type CalibrationEngine } from '@/games/bhangra-kickback/calibration';
 import { createActivityEngine, type ActivityEngine } from '@/games/bhangra-kickback/activity';
-import { cancelAllSpeech } from '@/games/bhangra-kickback/audio';
+import { cancelAllSpeech, speak } from '@/games/bhangra-kickback/audio';
 import type {
-  RawGameData, FrameCallback, CalibrationUIState, HUDState,
+  RawGameData, FrameCallback, CalibrationUIState, HUDState, JointCheckItem, NormalizedLandmark,
 } from '@/games/bhangra-kickback/types';
 import type { GameResult } from '@/lib/game/use-game-store';
 import { CalibrationOverlay } from '@/components/games/shared/calibration-overlay-iso';
 import ActivityHud from '@/components/games/shared/activity-hud';
 import { HUD_BELOW_MESSAGE_PX, HUD_ROW2_TOP_CSS, HUD_SCORE_RIGHT_CSS } from '@/lib/game/hud-regions';
+import { BHANGRA_KICKBACK_THEME } from '@/config/games/bhangra-kickback.theme';
+import { isFunLayerEnabled } from '@/lib/fun/kill-switch';
+import { GameEventBus } from '@/lib/fun/event-bus';
+import { StreakMeter, type StreakMeterState } from '@/lib/fun/streak-meter';
+import { ActBannerTracker, type ActBannerState } from '@/lib/fun/act-banner';
+import { ParticlePool } from '@/lib/fun/particles';
+import { AudioManager } from '@/lib/fun/audio-manager';
+import { recordRun, getTrophyShelf, type TrophyShelfRecord } from '@/lib/fun/trophy-shelf';
+import { SpotlightRenderer } from '@/lib/joint-focus/spotlight';
+import { rangeGaugePercent } from '@/lib/joint-focus/range-gauge';
+import { bodyMapStateFor, BODY_MAP_IDLE, type BodyMapState } from '@/lib/joint-focus/body-map';
 
 type Phase = 'init' | 'loading' | 'calib' | 'playing' | 'done';
+
+const TROPHY_SHELF_GAME_ID = 'bhangra-kickback';
 
 export interface GameLayerProps {
   age: number;
@@ -32,6 +52,7 @@ const GAME_NAME = 'The Bhangra Kickback';
 export function GameLayer({ onComplete }: GameLayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const funCanvasRef = useRef<HTMLCanvasElement>(null);
   const onCompleteRef = useRef(onComplete);
   useEffect(() => { onCompleteRef.current = onComplete; });
 
@@ -40,6 +61,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   const [calibUI, setCalibUI] = useState<CalibrationUIState>({
     message: 'Setting up camera…',
     checklist: [],
+    jointChecklist: [],
     progress: 0,
     timerText: '',
     showTimeout: false,
@@ -47,8 +69,28 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   const [hud, setHud] = useState<HUDState>({
     timerText: '30s', kicksText: '0/10', streakText: '0', beatsText: '0/4', baisakhiBeatActive: false,
     remainingMs: 30000, countValue: 0, countTotal: 10, streakLit: 0, streakSize: 5, bonusCount: 0,
+    liveRangeFrac: null, activeLeg: null,
   });
   const [poseLost, setPoseLost] = useState(false);
+
+  // Fun layer / Joint Focus is present only once per mount, per the kill
+  // switch — read once, not re-checked every render.
+  const [funEnabled] = useState(() => isFunLayerEnabled());
+  const [actState, setActState] = useState<ActBannerState>({ actIndex: 0, showBanner: false });
+  const [streakState, setStreakState] = useState<StreakMeterState>({ progress: 0, collections: 0 });
+  const [swayMessage, setSwayMessage] = useState<string | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [bodyMapState, setBodyMapState] = useState<BodyMapState>(BODY_MAP_IDLE);
+  const [endScreenExtra, setEndScreenExtra] = useState<{ shelf: TrophyShelfRecord; pinEarned: boolean } | null>(null);
+
+  const mutedRef = useRef(muted);
+  useEffect(() => { mutedRef.current = muted; }, [muted]);
+
+  // Read fresh each frame by the fun-layer's own rAF loop below — kept out
+  // of React state so per-frame updates never trigger a re-render.
+  const hudRef = useRef(hud);
+  useEffect(() => { hudRef.current = hud; }, [hud]);
+  const lastLandmarksRef = useRef<NormalizedLandmark[] | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -66,6 +108,124 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     let frameCount = 0;
 
     const engines: { calib?: CalibrationEngine; activity?: ActivityEngine } = {};
+
+    // ── Phase 3 fun layer + Joint Focus wiring ──────────────────────────
+    // Always created; the kill switch controls only whether the game's own
+    // engines are given the bus below and whether the fun-layer rAF loop
+    // runs — never whether the engines themselves emit.
+    const bus = new GameEventBus();
+    const streakMeter = new StreakMeter({
+      windowSize: BHANGRA_KICKBACK_THEME.streakWindow,
+      maxCollections: BHANGRA_KICKBACK_THEME.maxCollectibles,
+    });
+    const acts = new ActBannerTracker({
+      actStartBoundariesMs: BHANGRA_KICKBACK_THEME.acts.map((a) => a.startMs),
+    });
+    const particles = new ParticlePool(48);
+    const spotlight = new SpotlightRenderer();
+    // Only genuinely NEW voice lines go through this manager — every sound
+    // Section 5 asks for that already has a direct call in activity.ts
+    // (mark-appear, scored, incomplete, beat-collected, Baisakhi start,
+    // complete chime) keeps firing from there unchanged, so wiring the same
+    // sound here too would double-play it. No assetUrl anywhere yet (Q5) —
+    // every key falls back to the existing speak()/tone helpers.
+    const audioManager = new AudioManager({
+      assets: {
+        [BHANGRA_KICKBACK_THEME.voiceLineKeys.actChange]: {
+          kind: 'voice',
+          synthFallback: () => { if (!mutedRef.current) speak('A new part of the practice begins.', 'normal'); },
+        },
+        [BHANGRA_KICKBACK_THEME.voiceLineKeys.swayReminder]: {
+          kind: 'voice',
+          synthFallback: () => { if (!mutedRef.current) speak('Hold your chair for balance.', 'normal'); },
+        },
+        collect: {
+          kind: 'sfx',
+          synthFallback: () => {}, // sfxBeatCollected() already fires directly from activity.ts
+        },
+      },
+    });
+
+    if (funEnabled) {
+      bus.on('phaseChanged', (p) => {
+        const next = acts.update(p.phaseIndex * 10000);
+        setActState(next);
+        if (next.showBanner) audioManager.play(BHANGRA_KICKBACK_THEME.voiceLineKeys.actChange);
+      });
+      bus.on('repScored', () => {
+        streakMeter.onClean();
+        particles.spawn({ x: 0.5, y: 0.5, vx: 0, vy: -40, lifeMs: 600, kind: 'burst' });
+      });
+      bus.on('repMissed', () => { streakMeter.onMiss(); });
+      streakMeter.onEvent((e) => {
+        setStreakState(streakMeter.state);
+        if (e.type === 'filled') audioManager.play('collect'); // no-op fallback; sfxBeatCollected already played
+      });
+      bus.on('sideCalled', (p) => {
+        setBodyMapState(bodyMapStateFor(
+          BHANGRA_KICKBACK_THEME.jointMap[p.side].bodyRegions,
+          BHANGRA_KICKBACK_THEME.jointMap[p.side].bodyLabel,
+        ));
+      });
+      bus.on('specialEnd', () => { setBodyMapState(BODY_MAP_IDLE); });
+      bus.on('swayWarning', () => {
+        audioManager.play(BHANGRA_KICKBACK_THEME.voiceLineKeys.swayReminder);
+        setSwayMessage('Hold your chair for balance');
+        setTimeout(() => { if (alive) setSwayMessage(null); }, 3000);
+      });
+      bus.on('gameEnd', () => {
+        // Recorded here (display-only) rather than in _getRawData/scoring —
+        // never read back into any score.
+      });
+    }
+
+    function funRenderLoop(): void {
+      if (!alive || !funEnabled) return;
+      const canvas = funCanvasRef.current;
+      const lm = lastLandmarksRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          const activeLeg = hudRef.current.activeLeg;
+          if (lm && activeLeg) {
+            const hipIdx = activeLeg === 'RIGHT' ? 24 : 23;
+            const kneeIdx = activeLeg === 'RIGHT' ? 26 : 25;
+            const jointIds = BHANGRA_KICKBACK_THEME.jointMap[activeLeg].spotlightJointIds;
+            const samples = [
+              { jointId: jointIds[0], x: lm[hipIdx]?.x ?? 0, y: lm[hipIdx]?.y ?? 0, visibility: lm[hipIdx]?.visibility ?? 0 },
+              { jointId: jointIds[1], x: lm[kneeIdx]?.x ?? 0, y: lm[kneeIdx]?.y ?? 0, visibility: lm[kneeIdx]?.visibility ?? 0 },
+            ];
+            const rendered = spotlight.update(performance.now(), jointIds, samples);
+            for (const r of rendered) {
+              const cx = r.x * canvas.width;
+              const cy = r.y * canvas.height;
+              ctx.save();
+              ctx.globalAlpha = r.alpha;
+              ctx.beginPath();
+              ctx.arc(cx, cy, Math.max(10, canvas.width * 0.02), 0, Math.PI * 2);
+              ctx.strokeStyle = '#00E5CC';
+              ctx.lineWidth = 3;
+              ctx.shadowColor = '#00E5CC';
+              ctx.shadowBlur = 12;
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+          particles.update(16);
+          particles.forEachActive((p) => {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+            ctx.fillStyle = '#E8B04B';
+            ctx.beginPath();
+            ctx.arc(p.x * canvas.width, p.y * canvas.height, 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          });
+        }
+      }
+      animFrameId = requestAnimationFrame(funRenderLoop);
+    }
 
     function detectFrame() {
       if (!detecting) return;
@@ -104,6 +264,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         const result = poseLandmarker.detectForVideo(video, now);
         let fresh = false;
         if (result?.landmarks?.length > 0) { lastLandmarks = result.landmarks[0]; fresh = true; }
+        lastLandmarksRef.current = fresh ? lastLandmarks : null; // read-only, for the fun-layer rAF loop only
         frameCallback?.(fresh ? lastLandmarks : null, ctx, canvas.width, canvas.height);
       } catch {
         frameCallback?.(null, ctx, canvas.width, canvas.height);
@@ -130,9 +291,21 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       // Real Ten Worlds pipeline is computed in ReportView via computeBhangraKickbackScore.
       // Ceiling is 120 (base) + 60 (BONUS_CEILING, scoring.ts) = 180 — kept in
       // sync with BAISAKHI_KICK_COUNT's reduction from 8 to 5 (see activity.ts).
+      // KNOWN STALE (Phase 0/1 finding, Phase 4 fix approved): the true
+      // reachable ceiling is 170, not 180 — see scoring.test.ts's
+      // known-failing test. Left as-is here; Phase 4 derives this properly.
       const totalPoints = rawData.baseScore + rawData.bonusScore;
       const rawScore = Math.round(Math.min(100, Math.max(0, (totalPoints / 180) * 100)));
       setPhase('done');
+      if (funEnabled) {
+        const pinEarned = rawData.dholBeatsCollected >= BHANGRA_KICKBACK_THEME.turbanPinThreshold;
+        try {
+          const shelf = recordRun(TROPHY_SHELF_GAME_ID, { score: rawScore, pinsEarnedThisRun: pinEarned ? 1 : 0 });
+          setEndScreenExtra({ shelf, pinEarned });
+        } catch {
+          setEndScreenExtra({ shelf: getTrophyShelf(TROPHY_SHELF_GAME_ID), pinEarned });
+        }
+      }
       onCompleteRef.current({
         rawScore,
         duration: 30,
@@ -145,15 +318,18 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       stopDetectionLoop: stopDetLoop,
       onMessageUpdate: msg => { if (alive) setCalibUI(p => ({ ...p, message: msg })); },
       onChecklistUpdate: items => { if (alive) setCalibUI(p => ({ ...p, checklist: items })); },
+      onJointChecklistUpdate: (items: JointCheckItem[]) => { if (alive) setCalibUI(p => ({ ...p, jointChecklist: items })); },
       onProgressUpdate: frac => { if (alive) setCalibUI(p => ({ ...p, progress: frac })); },
       onTimerUpdate: text => { if (alive) setCalibUI(p => ({ ...p, timerText: text })); },
       onTimeout: () => { if (alive) setCalibUI(p => ({ ...p, showTimeout: true })); },
       onComplete: (calData) => {
         if (!alive) return;
         setPhase('playing');
+        if (funEnabled) speak('Let\'s dance!', 'normal');
         engines.activity!.startGame(calData);
+        if (funEnabled) { animFrameId = requestAnimationFrame(funRenderLoop); }
       },
-    });
+    }, bus);
 
     engines.activity = createActivityEngine({
       startDetectionLoop: startDetLoop,
@@ -161,7 +337,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       onHUDUpdate: hudState => { if (alive) setHud(hudState); },
       onPoseLost: lost => { if (alive) setPoseLost(lost); },
       onComplete: rawData => { if (alive) finishGame(rawData); },
-    });
+    }, bus);
 
     async function init() {
       setPhase('loading');
@@ -184,6 +360,8 @@ export function GameLayer({ onComplete }: GameLayerProps) {
 
         const canvas = canvasRef.current;
         if (canvas) { canvas.width = video.videoWidth; canvas.height = video.videoHeight; }
+        const funCanvas = funCanvasRef.current;
+        if (funCanvas) { funCanvas.width = video.videoWidth; funCanvas.height = video.videoHeight; }
         if (!alive) return;
 
         setCalibUI(p => ({ ...p, message: 'Loading pose model…' }));
@@ -211,6 +389,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         setCalibUI({
           message: 'Turn side-on to the camera, facing the left edge of your screen, with support like a wall or chair nearby — hips, knees and ankles in frame',
           checklist: [],
+          jointChecklist: [],
           progress: 0,
           timerText: '',
           showTimeout: false,
@@ -227,12 +406,15 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       alive = false;
       engines.activity?.stop();
       stopDetLoop();
+      if (animFrameId !== null) { cancelAnimationFrame(animFrameId); animFrameId = null; }
+      bus.removeAllListeners();
       if (stream) stream.getTracks().forEach(t => t.stop());
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [funEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const showCalibOverlay = phase === 'init' || phase === 'loading' || phase === 'calib';
   const showHUD = phase === 'playing';
+  const currentAct = BHANGRA_KICKBACK_THEME.acts[actState.actIndex];
 
   return (
     <div className="relative w-full bg-black overflow-hidden" style={{ height: '100dvh' }}>
@@ -254,16 +436,43 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       <canvas ref={canvasRef}
         className="absolute inset-0 w-full h-full pointer-events-none"
         style={{ transform: 'scaleX(-1)' }} />
+      {funEnabled && (
+        <canvas ref={funCanvasRef}
+          className="absolute inset-0 w-full h-full pointer-events-none"
+          style={{ transform: 'scaleX(-1)' }} />
+      )}
 
       {showCalibOverlay && !cameraError && (
-        <CalibrationOverlay
-          gameName={GAME_NAME}
-          message={calibUI.message}
-          checklist={calibUI.checklist}
-          progress={calibUI.progress}
-          showTimeout={calibUI.showTimeout}
-          onRetry={() => { if (typeof window !== 'undefined') window.location.reload(); }}
-        />
+        <>
+          <CalibrationOverlay
+            gameName={GAME_NAME}
+            message={calibUI.message}
+            checklist={calibUI.checklist}
+            progress={calibUI.progress}
+            showTimeout={calibUI.showTimeout}
+            onRetry={() => { if (typeof window !== 'undefined') window.location.reload(); }}
+          />
+          {funEnabled && phase === 'calib' && calibUI.jointChecklist.length > 0 && (
+            <div
+              className="absolute left-1/2 -translate-x-1/2 z-40 flex flex-wrap justify-center gap-2 px-4"
+              style={{ bottom: 'calc(96px + env(safe-area-inset-bottom, 0px))' }}
+            >
+              {calibUI.jointChecklist.map((item: JointCheckItem) => (
+                <span
+                  key={item.jointLabel}
+                  className="rounded-full px-3 py-1 text-[13px] font-semibold"
+                  style={{
+                    background: item.pass ? 'rgba(34,197,94,0.25)' : 'rgba(232,176,75,0.25)',
+                    color: item.pass ? '#22C55E' : '#E8B04B',
+                    border: `1px solid ${item.pass ? '#22C55E' : '#E8B04B'}`,
+                  }}
+                >
+                  {item.jointLabel}
+                </span>
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       {showHUD && (
@@ -288,7 +497,108 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               Baisakhi Beat
             </p>
           )}
+
+          {funEnabled && (
+            <>
+              {/* Section 5.1 — LEFT/RIGHT indicator, from the person's own POV
+                  (the video/canvas are CSS-mirrored, so "their left" is drawn
+                  on their left — no extra flip needed here). */}
+              {hud.activeLeg && (
+                <div
+                  className="absolute z-20 flex items-center gap-2 pointer-events-none"
+                  style={{
+                    top: `calc(${HUD_BELOW_MESSAGE_PX + 70}px + env(safe-area-inset-top, 0px))`,
+                    [hud.activeLeg === 'LEFT' ? 'left' : 'right']: '16px',
+                  }}
+                >
+                  <span className="text-[18px] font-black text-white bg-black/50 rounded-lg px-3 py-1.5">
+                    {hud.activeLeg === 'LEFT' ? '← LEFT' : 'RIGHT →'}
+                  </span>
+                </div>
+              )}
+
+              {/* Section 5.2 — act banner (visual only; timings are the
+                  frozen 0/10000/20000 boundaries, Q2). */}
+              {actState.showBanner && currentAct && (
+                <p
+                  className="absolute inset-x-0 top-1/3 z-20 text-center text-[20px] font-black uppercase tracking-widest text-white pointer-events-none"
+                  style={{ textShadow: '0 2px 12px rgba(0,0,0,0.8)' }}
+                >
+                  {currentAct.label}
+                </p>
+              )}
+
+              {/* Section 6 — mini body map, always visible even in poor framing. */}
+              <div
+                className="absolute z-20 rounded-lg bg-black/50 px-3 py-2 pointer-events-none"
+                style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', left: '16px' }}
+              >
+                <p className="text-[13px] font-semibold text-white">{bodyMapState.label}</p>
+              </div>
+
+              {/* Section 6 — range gauge readout (numeric; the ring itself is
+                  drawn on funCanvasRef, same coordinate transform as the game). */}
+              {hud.liveRangeFrac !== null && (
+                <div
+                  className="absolute z-20 rounded-lg bg-black/50 px-3 py-1 pointer-events-none"
+                  style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', right: '16px' }}
+                >
+                  <p className="text-[13px] font-semibold text-white">
+                    {Math.round(rangeGaugePercent(hud.liveRangeFrac, 1) ?? 0)}%
+                  </p>
+                </div>
+              )}
+
+              {/* Section 5.3 — streak meter dots. */}
+              <div
+                className="absolute z-20 flex items-center gap-1.5 pointer-events-none"
+                style={{ top: `calc(${HUD_ROW2_TOP_CSS} + 40px)`, left: '16px' }}
+              >
+                {Array.from({ length: BHANGRA_KICKBACK_THEME.streakWindow }, (_, i) => (
+                  <span
+                    key={i}
+                    className="block rounded-full"
+                    style={{
+                      width: 8, height: 8,
+                      background: i < streakState.progress ? '#22C55E' : 'rgba(255,255,255,0.25)',
+                    }}
+                  />
+                ))}
+              </div>
+
+              {/* Section 5.8 — sway reminder: display only, throttled by the
+                  engine's own 8s emit gate, never a score input. */}
+              {swayMessage && (
+                <p
+                  className="absolute inset-x-0 bottom-24 z-20 text-center text-[15px] font-semibold text-white bg-black/60 mx-auto max-w-xs rounded-lg py-2 px-3 pointer-events-none"
+                >
+                  {swayMessage}
+                </p>
+              )}
+
+              {/* Mute toggle, always visible (Section 5.7). */}
+              <button
+                type="button"
+                onClick={() => setMuted((m) => !m)}
+                className="absolute z-30 rounded-full bg-black/50 px-3 py-1.5 text-[13px] font-semibold text-white"
+                style={{ top: 'calc(12px + env(safe-area-inset-top, 0px))', right: '12px' }}
+              >
+                {muted ? 'Unmute' : 'Mute'}
+              </button>
+            </>
+          )}
         </>
+      )}
+
+      {phase === 'done' && funEnabled && endScreenExtra && (
+        <div className="absolute inset-x-0 bottom-28 z-30 flex flex-col items-center gap-1 pointer-events-none">
+          {endScreenExtra.pinEarned && (
+            <p className="text-[15px] font-black text-[color:var(--gold)]">The Bhangra Turban Pin earned!</p>
+          )}
+          <p className="text-[13px] text-white/80">
+            Best so far: {endScreenExtra.shelf.bestScore} · Pins collected: {endScreenExtra.shelf.pinsCollected}
+          </p>
+        </div>
       )}
 
       {poseLost && (
