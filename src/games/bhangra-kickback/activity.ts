@@ -466,7 +466,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       if (dholBeatsCollected < GAME.MAX_BEATS) {
         dholBeatsCollected++;
         sfxBeatCollected();
-        eventBus?.emit('collectibleEarned', { collectibleId: 'dhol-beat', count: dholBeatsCollected, max: GAME.MAX_BEATS });
+        eventBus?.emit('collectibleEarned', { collectibleId: 'dhol-beat', count: dholBeatsCollected, max: REACHABLE_DHOL_BEATS });
       }
       segmentCount = 0;
       windowMissRun = 0;

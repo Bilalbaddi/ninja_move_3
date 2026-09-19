@@ -10,13 +10,14 @@ sees you from the side. Lie on your back with your knees bent and your feet
 planted. A mat or carpet is recommended. Nothing in this game asks you to
 stand or balance.
 
-Numbers this run should produce: **20 base tucks** (a cue about every second,
-quickening in three phases), an **8-tuck Final Raid** at 0:20, **4 raid points**
-available (five clean tucks in a row, four times), ceilings
-**120 base / 84 bonus / 204 total**. The on-screen tally counts BOTH parts
-together (a flawless run reads 28/28); the Final Raid also shows its own
-"Final Raid · n/8". A tuck has 1.6 s to come back down from the top (1.1 s in
-the Final Raid).
+Numbers this run should produce: **10 base tucks** (a cue every 2.4 s,
+then every 2.0 s, then every 1.7 s), a **6-tuck Final Raid** at 0:20,
+**3 raid points** available (three clean tucks in a row, three times), 12
+points per base tuck, ceilings **120 base / 63 bonus / 183 total**. The
+on-screen tally counts BOTH parts together (a flawless run reads 16/16); the
+Final Raid also shows its own "Final Raid · n/6". A tuck has 1.6 s to come back
+down from the top (1.1 s in the Final Raid). The marker sits 0.35 thigh-lengths
+above the resting knee (it was 0.45).
 
 - [ ] Lie with your knees resting well up (a natural reverse-crunch rest) and
       do the whole round without ever fully flattening your legs: tucks still
@@ -111,7 +112,7 @@ the Final Raid).
 ## Final Raid (the 8-second special at 0:20)
 
 - [ ] It fires at exactly 0:20 **even if you have done nothing at all** so far.
-- [ ] Five rapid tucks are offered, and a good performer can land all five.
+- [ ] Six rapid tucks are offered, and a good performer can land all six.
 - [ ] The "Defenders slipped" counter is display-only and never changes the
       score.
 - [ ] A base rep still lowering when 0:20 hits is credited, not thrown away.
@@ -157,7 +158,9 @@ are lower bounds and a real device will be slower):
 
 ## Scoring sanity
 
-- [ ] A flawless run reports 28/28 tucks (20 base + 8 Final Raid), 4 raid points, 8/8 Final Raid tucks, 204 points.
+- [ ] A flawless run reports 16/16 tucks (10 base + 6 Final Raid), 3 raid points, 6/6 Final Raid tucks, 183 points (120 base + 63 bonus).
+- [ ] A comfortable, controlled pace lands most of the 10 base tucks: note how
+      many you complete at your own pace (the rebalance aims for most of them).
 - [ ] Doing nothing for 30s still completes the round and produces a report,
       with copy that points at framing rather than a training cue.
 - [ ] Run the same session twice with `?fun=0` and with the fun layer on — the

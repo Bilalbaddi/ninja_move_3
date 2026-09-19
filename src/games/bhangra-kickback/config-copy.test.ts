@@ -111,6 +111,23 @@ describe('bhangra-kickback config copy matches the exported constants', () => {
     expect(adapter).toContain('REACHABLE_DHOL_BEATS');
   });
 
+  it('docs/qa/bhangra-QA-checklist.md states every count, cadence figure and ceiling from the constants', () => {
+    const qa = fs.readFileSync(path.resolve(__dirname, '../../../docs/qa/bhangra-QA-checklist.md'), 'utf-8').replace(/\r\n/g, '\n').replace(/\n\s*/g, ' ');
+    const opp = REP_OPPORTUNITIES_TOTAL;
+    const expected = [
+      `**${GAME.BASE_KICK_COUNT} kickbacks**`,
+      `**${GAME.BAISAKHI_KICK_COUNT} rapid kicks**`,
+      `**${REACHABLE_DHOL_BEATS} dhol beats**`,
+      `${GAME.PTS_BASE} points per base kick`,
+      `**${BASE_CEILING} base / ${BONUS_CEILING} bonus / ${TOTAL_CEILING} total**`,
+      `reads ${opp}/${opp}`,
+      `n/${GAME.BAISAKHI_KICK_COUNT}`,
+      `every ${GAME.CADENCE_MS.map((ms) => `${(ms / 1000).toFixed(1)} s`).join(", then every ")}`,
+    ];
+    for (const e of expected) expect([e, qa.includes(e)]).toEqual([e, true]);
+    for (const stale of ['204', '28/28', 'n/8', '84 bonus']) expect([stale, qa.includes(stale)]).toEqual([stale, false]);
+  });
+
   it('patient-visible copy says activity, not game', () => {
     const copy = [cfg.description, cfg.basicInfo.tagline, cfg.detailedInstructions.safetyNotice, allCopy()].join('\n');
     expect(copy).not.toMatch(/\b(games?|play(?:ing)?)\b/i);
