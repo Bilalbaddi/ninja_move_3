@@ -35,3 +35,11 @@ describe('R3: a collectible that is earnable (Kabaddi)', () => {
     expect(REP_OPPORTUNITIES_TOTAL).toBe(16);
   });
 });
+
+describe('R5: the noise-adaptive confirm (Kabaddi)', () => {
+  it('is gone: the flat 60 ms sustained crossing holds every cheat at 0 with 10 cues', () => {
+    expect(GAME.RISE_CONFIRM_MS).toBe(60);
+    expect('RISE_CONFIRM_NOISY_MS' in GAME).toBe(false);
+    expect('NOISY_SIGMA_FRAC' in GAME).toBe(false);
+  });
+});

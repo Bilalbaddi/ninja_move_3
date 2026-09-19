@@ -38,7 +38,6 @@ import {
 import { emaAlpha } from '@/lib/game/smoothing';
 import { RestGate } from '@/lib/game/rest-gate';
 import { buildWalkedCues } from '@/lib/game/cue-cadence';
-import { SignalNoise, adaptiveConfirmMs } from '@/lib/game/signal-noise';
 import type { GameEventBus } from '@/lib/fun/event-bus';
 
 export const GAME = {
@@ -97,13 +96,11 @@ export const GAME = {
   // frame-skip degrades to — enough to reject a one-frame tracking spike,
   // never enough to demand a hold the patient has to think about.
   RISE_CONFIRM_MS: 60,
-  // While the pose stream is very jittery (the tuck signal's frame-to-frame spread
-  // above NOISY_SIGMA_FRAC of the marker's reach — far beyond what a real camera in
-  // decent light gives), the noise itself can stay past the marker for a few frames
-  // and credit a tuck nobody performed. Only then is the crossing asked to hold this
-  // much longer; clean, light and medium streams are judged exactly as before.
-  RISE_CONFIRM_NOISY_MS: 140,
-  NOISY_SIGMA_FRAC: 0.3,
+  // Prompt D added a noise-adaptive longer confirm (60 -> 140 ms above a jitter
+  // threshold) for the 20-cue round. With 10 cues the noise exposure is halved and the flat
+  // 60 ms holds every cheat / no-movement profile at 0 at every noise level up to heavy
+  // (400 seeds each), so the adaptive part was removed: it cost genuine reps at heavy
+  // jitter for nothing. See docs/rebalance/README.md.
   // Rolling re-baseline of the resting knee/shoulder height. Slow enough that
   // a tuck cannot drag it, fast enough to absorb postural drift over 30s.
   REST_BASELINE_EMA: 0.02,
@@ -321,11 +318,6 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   // is open, and judges the return against the patient's own resting level — see
   // lib/game/rest-gate.ts.
   let restGate = new RestGate({ target: 1, absTol: 0 });
-  // How jittery the raw tuck signal is right now — see GAME.RISE_CONFIRM_NOISY_MS.
-  const fracNoise = new SignalNoise();
-  function _confirmMs(): number {
-    return adaptiveConfirmMs(GAME.RISE_CONFIRM_MS, GAME.RISE_CONFIRM_NOISY_MS, fracNoise.sigma(), GAME.NOISY_SIGMA_FRAC);
-  }
 
   // Read-only per-rep diagnostics (see types.ts's RepLogEntry) — appended to
   // on every resolution below, never read by any scoring/detection decision.
@@ -375,7 +367,6 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     isPoseLost = false;
     trailing = null;
     restGate = new RestGate({ target: 1, absTol: _lowerTolFrac() });
-    fracNoise.reset();
     repLog = [];
     lastPhaseIndex = -1;
   }
@@ -602,7 +593,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     if (a.phase === 'RISE') {
       if (frac >= 1 && restGate.armed) {
         if (a.reachedSinceMs === null) a.reachedSinceMs = now;
-        if (now - a.reachedSinceMs >= _confirmMs()) {
+        if (now - a.reachedSinceMs >= GAME.RISE_CONFIRM_MS) {
           restGate.consume();
           a.phase = 'LOWER';
           a.phaseStartMs = now;
@@ -833,8 +824,6 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     const aspect = w / h;
     let hipPos: Vec2 | null = null;
     let kneePos: Vec2 | null = null;
-    let rawHipPos: Vec2 | null = null;
-    let rawKneePos: Vec2 | null = null;
     let shoulderY: number | null = null;
     let shoulderX = cal.shoulderMid.x;
 
@@ -867,8 +856,6 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
           limbEma.shoulderX = a * rawShoulderX + (1 - a) * limbEma.shoulderX;
           limbEma.shoulderY = a * rawShoulderY + (1 - a) * limbEma.shoulderY;
         }
-        rawHipPos = { x: rawHipX, y: rawHipY };
-        rawKneePos = { x: rawKneeX, y: rawKneeY };
         hipPos = { x: limbEma.hipX, y: limbEma.hipY };
         kneePos = { x: limbEma.kneeX, y: limbEma.kneeY };
         shoulderY = limbEma.shoulderY;
@@ -891,7 +878,6 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     }
 
     // The stream's own jitter, read from the UNSMOOTHED landmarks.
-    if (rawHipPos !== null && rawKneePos !== null && restPrimed) fracNoise.push(_riseFrac(rawHipPos, rawKneePos, aspect), now);
 
     // THE tuck signal for this frame — computed once, read by the RISE gate,
     // the LOWER gate, the per-rep log's peak and the Joint Focus range gauge.
