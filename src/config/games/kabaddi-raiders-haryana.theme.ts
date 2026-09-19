@@ -10,6 +10,7 @@
  */
 import { GAME, REACHABLE_RAID_POINTS } from '@/games/kabaddi-raiders-haryana/activity';
 import type { BodyRegion } from '@/lib/joint-focus/body-map';
+import { KABADDI_SCENE } from './kabaddi-raiders-haryana.scene';
 
 export interface KabaddiActDef {
   index: number;
@@ -71,6 +72,11 @@ export const KABADDI_RAIDERS_HARYANA_THEME = {
 
   /** The Raider's Kambal — earned in any run with at least 1 raid point. */
   raidersKambalThreshold: 1,
+  /** The keepsake the end screen presents when the run earned it. */
+  earnedItem: { name: 'The Raider’s Kambal', spriteId: 'kambal' },
+
+  /** The painted world: floodlit mud pitch, the defender line, the crowd, the Final Raid. */
+  scene: KABADDI_SCENE,
 
   /** Voice lines, few and non-overlapping. No assetUrl for any of these yet
    *  (no pre-recorded audio exists in this repo) — the asset map built in

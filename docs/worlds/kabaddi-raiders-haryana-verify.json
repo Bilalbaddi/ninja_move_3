@@ -1,0 +1,46 @@
+{
+  "slug": "kabaddi-raiders-haryana",
+  "when": "2026-09-19T15:27:46.172Z",
+  "pixelAudit": {
+    "checked": 6957927,
+    "violations": []
+  },
+  "flash500": {
+    "maxReversalsPerSecond": 0,
+    "samples": 362
+  },
+  "flash250": {
+    "maxReversalsPerSecond": 0,
+    "samples": 232
+  },
+  "perf": {
+    "cpu1x": {
+      "before": {
+        "frames": 481,
+        "avgMs": 0.04233887763752015,
+        "p95Ms": 0.05500000715255737,
+        "maxMs": 0.1550000011920929
+      },
+      "after": {
+        "frames": 481,
+        "avgMs": 0.2764241168132195,
+        "p95Ms": 0.4099999964237213,
+        "maxMs": 0.8199999928474426
+      }
+    },
+    "cpu4x": {
+      "before": {
+        "frames": 482,
+        "avgMs": 0.13772821608791708,
+        "p95Ms": 0.20999999344348907,
+        "maxMs": 0.6099999994039536
+      },
+      "after": {
+        "frames": 134,
+        "avgMs": 0.993470149364934,
+        "p95Ms": 1.625,
+        "maxMs": 3.780000001192093
+      }
+    }
+  }
+}

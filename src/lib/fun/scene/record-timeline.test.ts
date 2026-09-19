@@ -131,6 +131,29 @@ adapters.push({
   },
 });
 
+adapters.push({
+  slug: 'kabaddi-raiders-haryana',
+  async run({ clock, bus, begin, frame }) {
+    const h = await import('@/games/kabaddi-raiders-haryana/test-helpers');
+    const harness = h.makeActivityHarness(bus);
+    const poseAt = h.scriptedBasePerformer(new Set([3, 8]));
+    begin();
+    harness.engine.startGame(h.fixtureCalibrationData());
+    for (let t = 0; t <= 35000; t += 20) {
+      if (harness.onComplete.mock.calls.length > 0) break;
+      clock.advance(20);
+      const lm = poseAt(t);
+      harness.feed(lm);
+      const calls = harness.onHUDUpdate.mock.calls;
+      frame(lm, (calls.length ? calls[calls.length - 1][0] : {}) as unknown as Record<string, unknown>);
+    }
+  },
+  joint(lm) {
+    const a = lm[25]; const b = lm[26];
+    return a && b ? [(a.x + b.x) / 2, (a.y + b.y) / 2] : null;
+  },
+});
+
 const writing = process.env.RECORD_TIMELINES === '1';
 
 describe.skipIf(!writing)('record real-engine event timelines', () => {

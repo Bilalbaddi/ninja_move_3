@@ -141,6 +141,7 @@ export class SceneRenderer {
   private readonly poseYou: Pose = makePose();
   private readonly poseFoe: Pose = makePose();
   private glint = 0; // goal-line highlight, 0..1, decays
+  private roar = 0; // crowd roar on a clean rep, 0..1, decays
   private slipAt = -1e9;
   private lungeAt = -1e9;
   private surprise = 0;
@@ -191,6 +192,7 @@ export class SceneRenderer {
     this.v = clamp01(this.v + g.stepClean);
     this.poseYou.pulse = 1; this.poseFoe.strike = 1; this.poseYou.bob = 1;
     if (glint) this.glint = 1;
+    this.roar = 1;
     this.slipAt = nowMs;
   }
 
@@ -462,6 +464,7 @@ export class SceneRenderer {
     p.pulse -= p.pulse * decay; p.sway -= p.sway * decay; p.bob -= p.bob * decay;
     q.strike -= q.strike * Math.min(1, dt * 5); q.lunge -= q.lunge * Math.min(1, dt * 1.6);
     this.glint -= this.glint * Math.min(1, dt * 2.5);
+    this.roar -= this.roar * Math.min(1, dt * 2.2);
     this.surprise -= this.surprise * Math.min(1, dt * 1.8);
   }
 
@@ -519,7 +522,7 @@ export class SceneRenderer {
     const g = this.geo[i].crowd; if (!g) return;
     ctx.fillStyle = col(pal, layer.color);
     ctx.globalAlpha = Math.min(layer.alpha, BACKDROP_MAX_ALPHA) * wgt;
-    const amp = f.reduced || f.quality < 2 ? 0 : this.h * 0.004 * (0.4 + 1.6 * f.intensity);
+    const amp = f.reduced || f.quality < 2 ? 0 : this.h * 0.004 * (0.4 + 1.6 * f.intensity + 2 * this.roar);
     for (let r = 0; r < g.rows.length; r++) {
       const bob = amp * Math.sin(seconds * (3.2 + r * 0.7) + r);
       ctx.save();
@@ -605,7 +608,9 @@ export class SceneRenderer {
       const sinceSlip = nowMs - this.slipAt;
       const sinceLunge = nowMs - this.lungeAt;
       for (let i = 0; i < n; i++) {
-        const x = w * (0.16 + (0.68 * (i + 0.5)) / n);
+        // In the finale the line closes in toward the middle.
+        const spread = 0.68 * (1 - 0.3 * this.ambientLevel);
+        const x = w * (0.5 - spread / 2 + (spread * (i + 0.5)) / n);
         const slipped = i < cursor;
         const active = i === cursor;
         const pose = this.poseFoe;
@@ -619,7 +624,8 @@ export class SceneRenderer {
         pose.lunge = saved;
       }
       if (you) {
-        const rx = w * (0.16 + (0.68 * (cursor + 0.5)) / n);
+        const spreadY = 0.68 * (1 - 0.3 * this.ambientLevel);
+        const rx = w * (0.5 - spreadY / 2 + (spreadY * (cursor + 0.5)) / n);
         const duck = f.reduced ? 0 : Math.max(0, 1 - sinceSlip / 500) * sz * 0.12;
         drawSprite(ctx, you, rx + (sinceSlip < 400 ? sz * 0.25 : 0), y + sz * 0.55 + duck, sz * 0.8, pal, 0.95 * wgt, this.poseYou);
       }

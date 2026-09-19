@@ -16,6 +16,7 @@ import { installFakePath2D, makeFakeCtx } from '@/lib/fun/scene/test-utils';
 import type { SceneDescription } from '@/lib/fun/scene/types';
 import { BHANGRA_KICKBACK_THEME } from './bhangra-kickback.theme';
 import { ZANSKAR_ICE_CROSSING_THEME } from './zanskar-ice-crossing.theme';
+import { KABADDI_RAIDERS_HARYANA_THEME } from './kabaddi-raiders-haryana.theme';
 
 interface WorldEntry {
   slug: string;
@@ -33,6 +34,10 @@ const WORLDS: WorldEntry[] = [
   {
     slug: 'zanskar-ice-crossing', scene: ZANSKAR_ICE_CROSSING_THEME.scene, cosmeticsPool: ZANSKAR_ICE_CROSSING_THEME.cosmeticsPool,
     layerFile: 'zanskar-ice-crossing', spotlightWasHardCoded: true,
+  },
+  {
+    slug: 'kabaddi-raiders-haryana', scene: KABADDI_RAIDERS_HARYANA_THEME.scene, cosmeticsPool: KABADDI_RAIDERS_HARYANA_THEME.cosmeticsPool,
+    layerFile: 'kabaddi-raiders-haryana', spotlightWasHardCoded: true,
   },
 ];
 

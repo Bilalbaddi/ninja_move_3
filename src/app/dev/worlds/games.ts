@@ -6,6 +6,7 @@ import type { SceneDescription } from '@/lib/fun/scene/types';
 import { BODY_MAP_IDLE, bodyMapStateFor, type BodyMapState } from '@/lib/joint-focus/body-map';
 import { BHANGRA_KICKBACK_THEME } from '@/config/games/bhangra-kickback.theme';
 import { ZANSKAR_ICE_CROSSING_THEME } from '@/config/games/zanskar-ice-crossing.theme';
+import { KABADDI_RAIDERS_HARYANA_THEME } from '@/config/games/kabaddi-raiders-haryana.theme';
 
 export interface HarnessGame {
   slug: string;
@@ -50,5 +51,18 @@ export const HARNESS_GAMES: Record<string, HarnessGame> = {
       return null;
     },
     actLabels: ZANSKAR_ICE_CROSSING_THEME.acts.map((a) => a.label),
+  },
+  'kabaddi-raiders-haryana': {
+    slug: 'kabaddi-raiders-haryana', name: 'The Kabaddi Raiders of Haryana', scene: KABADDI_RAIDERS_HARYANA_THEME.scene,
+    streakWindow: KABADDI_RAIDERS_HARYANA_THEME.streakWindow, streakLabel: 'Breath', maxCollectibles: KABADDI_RAIDERS_HARYANA_THEME.maxCollectibles,
+    tallyLabel: 'tucks', earned: KABADDI_RAIDERS_HARYANA_THEME.earnedItem,
+    bodyMapFor: (name, p) => {
+      const j = KABADDI_RAIDERS_HARYANA_THEME.jointMap;
+      if (name === 'cue') return bodyMapStateFor([...j.RISE.bodyRegions], j.RISE.bodyLabel);
+      if (name === 'repStage' && p.stage === 'lower') return bodyMapStateFor([...j.LOWER.bodyRegions], j.LOWER.bodyLabel);
+      if (name === 'specialEnd') return BODY_MAP_IDLE;
+      return null;
+    },
+    actLabels: KABADDI_RAIDERS_HARYANA_THEME.acts.map((a) => a.label),
   },
 };

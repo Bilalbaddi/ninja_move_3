@@ -32,7 +32,6 @@ import { BONUS_CEILING } from '@/games/kabaddi-raiders-haryana/scoring';
 import { TEN_WORLDS_BASE_CEILING } from '@/lib/scoring/ten-worlds-spine';
 import { cancelAllSpeech, speak, setMuted as setAudioMuted } from '@/games/kabaddi-raiders-haryana/audio';
 import { acquireWakeLock, releaseWakeLock } from '@/lib/game/wake-lock';
-import { BodyMapFigure, RangeBar } from './body-map-figure';
 import type {
   RawGameData, FrameCallback, CalibrationUIState, HUDState, JointCheckItem, NormalizedLandmark,
 } from '@/games/kabaddi-raiders-haryana/types';
@@ -53,7 +52,12 @@ import { AudioManager } from '@/lib/fun/audio-manager';
 import { recordRun, getTrophyShelf, type TrophyShelfRecord } from '@/lib/fun/trophy-shelf';
 import { pickCosmetics, type CosmeticPick, type SafeWindow } from '@/lib/fun/cosmetic-scheduler';
 import { SpotlightRenderer } from '@/lib/joint-focus/spotlight';
-import { rangeGaugePercent } from '@/lib/joint-focus/range-gauge';
+import { arcFillFrom, drawRangeArc } from '@/lib/joint-focus/range-arc';
+import { createWorldRuntime, type WorldRuntime } from '@/lib/fun/scene/world-runtime';
+import { isSceneEnabled } from '@/lib/fun/scene/scene-flag';
+import { WorldOverlay } from '@/components/games/shared/world/world-overlay';
+import { WorldEndScreen } from '@/components/games/shared/world/end-screen';
+import { useWorldUi } from '@/components/games/shared/world/use-world-ui';
 import { bodyMapStateFor, BODY_MAP_IDLE, type BodyMapState } from '@/lib/joint-focus/body-map';
 
 type Phase = 'init' | 'loading' | 'calib' | 'playing' | 'done';
@@ -139,8 +143,12 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   const [muted, setMuted] = useState(false);
   const [bodyMapState, setBodyMapState] = useState<BodyMapState>(BODY_MAP_IDLE);
   const [endScreenExtra, setEndScreenExtra] = useState<{
-    shelf: TrophyShelfRecord; kambalEarned: boolean; raidPoints: number; cleanTucks: number;
+    shelf: TrophyShelfRecord; kambalEarned: boolean; raidPoints: number; cleanTucks: number; score: number; isNewBest: boolean;
   } | null>(null);
+  const worldUi = useWorldUi();
+  const [sceneEnabled] = useState(() => isSceneEnabled());
+  const pendingResultRef = useRef<GameResult | null>(null);
+  const deliveredRef = useRef(false);
 
   // ?debug=1 — the diagnostics overlay and window.__KRIYA_DIAG(). Read once.
   const [debugEnabled] = useState(() => {
@@ -274,6 +282,21 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       actStartBoundariesMs: KABADDI_RAIDERS_HARYANA_THEME.acts.map((a) => a.startMs),
     });
     const particles = new ParticlePool(48);
+    // The painted world: reacts to the same bus events, draws behind the spotlight/orbs/particles.
+    let world: WorldRuntime | null = null;
+    if (funEnabled) {
+      world = createWorldRuntime({
+        bus, scene: KABADDI_RAIDERS_HARYANA_THEME.scene, particles,
+        reducedMotion: () => reducedMotionRef.current, sceneEnabled,
+        getJoint: () => {
+          const lm = lastLandmarksRef.current;
+          if (!lm) return null;
+          return { x: ((lm[25]?.x ?? 0) + (lm[26]?.x ?? 0)) / 2, y: ((lm[25]?.y ?? 0) + (lm[26]?.y ?? 0)) / 2 };
+        },
+        onCaption: worldUi.onCaption, onCollectArrive: worldUi.onCollectArrive,
+        cosmeticSeed,
+      });
+    }
     const spotlight = new SpotlightRenderer();
     // Green tuck orb / return orb / red shoulder zone — built at calibration (it needs the
     // patient's scale), only when the fun layer is on. A picture of engine events, never a source.
@@ -372,6 +395,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.clearRect(0, 0, canvas.width, canvas.height);
+          world?.frame(ctx, canvas.width, canvas.height, performance.now());
           const activePhase = hudRef.current.activePhase;
           if (lm && activePhase) {
             // Side-on the two knees (and the two hips) overlap, so ONE merged
@@ -402,28 +426,25 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               ctx.globalAlpha = r.alpha * (activePhase === 'LOWER' ? 0.6 : 1);
               ctx.beginPath();
               ctx.arc(cx, cy, Math.max(10, canvas.width * 0.025), 0, Math.PI * 2);
-              ctx.strokeStyle = '#C9A46A';
+              ctx.strokeStyle = KABADDI_RAIDERS_HARYANA_THEME.scene.spotlightColor;
               ctx.lineWidth = 3;
-              ctx.shadowColor = '#C9A46A';
-              ctx.shadowBlur = reducedMotionRef.current ? 0 : 12; // glow gated on prefers-reduced-motion
+              ctx.shadowColor = KABADDI_RAIDERS_HARYANA_THEME.scene.spotlightColor;
+              if (!reducedMotionRef.current) ctx.shadowBlur = 12; // glow gated on prefers-reduced-motion
               ctx.stroke();
               ctx.restore();
+            }
+            // The arc beside the working knees — the engine's own live range fraction, unchanged.
+            const fill = arcFillFrom(hudRef.current.liveRangeFrac);
+            const ring = rendered[rendered.length - 1];
+            if (fill !== null && ring) {
+              drawRangeArc(ctx, ring.x * canvas.width, ring.y * canvas.height, canvas.width * 0.045, fill,
+                KABADDI_RAIDERS_HARYANA_THEME.scene.spotlightColor, ring.alpha, reducedMotionRef.current);
             }
           }
           if (orbRuntime) {
             const sample = lm ? { lm, atMs: lastLandmarksAtRef.current } : null;
             orbRuntime.frame(ctx, canvas.width, canvas.height, performance.now(), sample);
           }
-          if (!reducedMotionRef.current) particles.update(16);
-          particles.forEachActive((p) => {
-            ctx.save();
-            ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-            ctx.fillStyle = '#FFB547';
-            ctx.beginPath();
-            ctx.arc(p.x * canvas.width, p.y * canvas.height, 3, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-          });
         }
       }
       animFrameId = requestAnimationFrame(funRenderLoop);
@@ -516,25 +537,29 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       const totalPoints = rawData.baseScore + rawData.bonusScore;
       const rawScore = Math.round(Math.min(100, Math.max(0, (totalPoints / TOTAL_CEILING) * 100)));
       setPhase('done');
-      if (funEnabled) {
-        const kambalEarned = rawData.raidPointsCollected >= KABADDI_RAIDERS_HARYANA_THEME.raidersKambalThreshold;
-        const extra = {
-          kambalEarned,
-          raidPoints: rawData.raidPointsCollected,
-          cleanTucks: creditedRepsTotal(rawData),
-        };
-        try {
-          const shelf = recordRun(TROPHY_SHELF_GAME_ID, { score: rawScore, pinsEarnedThisRun: kambalEarned ? 1 : 0 });
-          setEndScreenExtra({ shelf, ...extra });
-        } catch {
-          setEndScreenExtra({ shelf: getTrophyShelf(TROPHY_SHELF_GAME_ID), ...extra });
-        }
-      }
-      onCompleteRef.current({
+      const result: GameResult = {
         rawScore,
         duration: 30,
         rawData: rawData as unknown as Record<string, unknown>,
-      });
+      };
+      if (funEnabled) {
+        const kambalEarned = rawData.raidPointsCollected >= KABADDI_RAIDERS_HARYANA_THEME.raidersKambalThreshold;
+        const prevBest = getTrophyShelf(TROPHY_SHELF_GAME_ID).bestScore;
+        let shelf: TrophyShelfRecord;
+        try {
+          shelf = recordRun(TROPHY_SHELF_GAME_ID, { score: rawScore, pinsEarnedThisRun: kambalEarned ? 1 : 0 });
+        } catch {
+          shelf = getTrophyShelf(TROPHY_SHELF_GAME_ID);
+        }
+        setEndScreenExtra({
+          shelf, kambalEarned, raidPoints: rawData.raidPointsCollected, cleanTucks: creditedRepsTotal(rawData),
+          score: rawScore, isNewBest: rawScore > prevBest,
+        });
+        // The end screen is shown first; the results card follows when it hands over.
+        pendingResultRef.current = result;
+        return;
+      }
+      onCompleteRef.current(result);
     }
 
     engines.calib = createCalibrationEngine({
@@ -580,7 +605,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         }
         recorderRef.current?.begin(calData, { base: _buildBaseSchedule(), finalRaid: _buildFinalRaidSchedule() });
         engines.activity!.startGame(calData);
-        if (funEnabled) { animFrameId = requestAnimationFrame(funRenderLoop); }
+        if (funEnabled) { world?.start(performance.now()); animFrameId = requestAnimationFrame(funRenderLoop); }
       },
     }, bus);
 
@@ -685,6 +710,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       setAudioMuted(false);
       setOrbTonesMuted(false);
       orbRuntime?.dispose();
+      world?.dispose();
       activityRef.current = null;
       engines.activity?.stop();
       stopDetLoop();
@@ -693,6 +719,21 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       if (stream) stream.getTracks().forEach(t => t.stop());
     };
   }, [funEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Hands the finished round to the parent (the results card) — once, after the end screen. */
+  function deliverResult(): void {
+    if (deliveredRef.current) return;
+    const r = pendingResultRef.current;
+    if (!r) return;
+    deliveredRef.current = true;
+    onCompleteRef.current(r);
+  }
+
+  const bodyMapShown: BodyMapState = hud.activePhase === 'LOWER'
+    ? bodyMapStateFor([...KABADDI_RAIDERS_HARYANA_THEME.jointMap.LOWER.bodyRegions], KABADDI_RAIDERS_HARYANA_THEME.jointMap.LOWER.bodyLabel)
+    : hud.activePhase === 'RISE'
+      ? bodyMapStateFor([...KABADDI_RAIDERS_HARYANA_THEME.jointMap.RISE.bodyRegions], KABADDI_RAIDERS_HARYANA_THEME.jointMap.RISE.bodyLabel)
+      : bodyMapState;
 
   const showCalibOverlay = phase === 'init' || phase === 'loading' || phase === 'calib';
   const showHUD          = phase === 'playing';
@@ -819,58 +860,18 @@ export function GameLayer({ onComplete }: GameLayerProps) {
                 </p>
               )}
 
-              {/* Mini body map — always visible, even when the arms hide the
-                  knees and the spotlight ring has faded out. */}
-              <div
-                className="absolute z-20 rounded-lg bg-black/50 px-3 py-2 pointer-events-none"
-                style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', left: '16px' }}
-              >
-                <BodyMapFigure
-                  regions={hud.activePhase === 'LOWER'
-                    ? KABADDI_RAIDERS_HARYANA_THEME.jointMap.LOWER.bodyRegions
-                    : hud.activePhase === 'RISE'
-                      ? KABADDI_RAIDERS_HARYANA_THEME.jointMap.RISE.bodyRegions
-                      : bodyMapState.regions}
-                />
-                <p className="text-[18px] font-semibold text-white">
-                  {hud.activePhase === 'LOWER'
-                    ? KABADDI_RAIDERS_HARYANA_THEME.jointMap.LOWER.bodyLabel
-                    : hud.activePhase === 'RISE'
-                      ? KABADDI_RAIDERS_HARYANA_THEME.jointMap.RISE.bodyLabel
-                      : bodyMapState.label}
-                </p>
-              </div>
-
-              {/* Range gauge readout — how far the knees have travelled toward
-                  the marker, the SAME signal detection reads. The ring itself
-                  is drawn on funCanvasRef with the same transform. */}
-              {hud.liveRangeFrac !== null && (
-                <div
-                  className="absolute z-20 rounded-lg bg-black/50 px-3 py-1 pointer-events-none"
-                  style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', right: '16px' }}
-                >
-                  <RangeBar percent={rangeGaugePercent(hud.liveRangeFrac, 1) ?? 0} />
-                </div>
-              )}
-
-              {/* Breath meter — the "kabaddi-kabaddi" chant charging toward the
-                  next raid point. Shape AND fill, never colour alone. */}
-              <div
-                className="absolute z-20 flex items-center gap-1.5 pointer-events-none"
-                style={{ top: `calc(${HUD_ROW2_TOP_CSS} + 40px)`, left: '16px' }}
-              >
-                {Array.from({ length: KABADDI_RAIDERS_HARYANA_THEME.streakWindow }, (_, i) => (
-                  <span
-                    key={i}
-                    className="block rounded-full"
-                    style={{
-                      width: 8, height: 8,
-                      background: i < streakState.progress ? '#C9A46A' : 'rgba(255,255,255,0.25)',
-                      border: i < streakState.progress ? '1px solid #FFFFFF' : '1px solid rgba(255,255,255,0.35)',
-                    }}
-                  />
-                ))}
-              </div>
+              {/* The world's DOM pieces: body map (front + back), the breath meter charging
+                  toward the next raid point, the raid-point tally that pops, and the caption.
+                  The range arc is drawn on the fun canvas beside the working knees. */}
+              <WorldOverlay
+                scene={KABADDI_RAIDERS_HARYANA_THEME.scene}
+                bodyMap={bodyMapShown}
+                streak={{ progress: streakState.progress, window: KABADDI_RAIDERS_HARYANA_THEME.streakWindow }}
+                streakLabel="Breath"
+                collect={{ count: worldUi.collectCount, max: REACHABLE_RAID_POINTS, popKey: worldUi.popKey }}
+                caption={worldUi.caption}
+                reducedMotion={reducedMotion}
+              />
 
               {/* Defenders slipped — display only, never a score. */}
               {hud.finalRaidActive && (
@@ -917,19 +918,16 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       )}
 
       {phase === 'done' && funEnabled && endScreenExtra && (
-        <div className="absolute inset-x-0 bottom-28 z-30 flex flex-col items-center gap-1 px-6 text-center pointer-events-none">
-          {endScreenExtra.kambalEarned && (
-            <p className="text-[18px] font-black text-[color:var(--gold)]">The Raider&apos;s Kambal earned!</p>
-          )}
-          <p className="text-[18px] text-white">
-            {endScreenExtra.raidPoints} raid {endScreenExtra.raidPoints === 1 ? 'point' : 'points'} ·{' '}
-            {endScreenExtra.cleanTucks} {endScreenExtra.cleanTucks === 1 ? 'tuck' : 'tucks'} reached the marker fully
-          </p>
-          <p className="text-[18px] text-white/80">
-            Your best so far: {endScreenExtra.shelf.bestScore} · Kambals collected: {endScreenExtra.shelf.pinsCollected}
-          </p>
-          <p className="text-[18px] text-white/80">Perform again whenever you are ready to build on it.</p>
-        </div>
+        <WorldEndScreen
+          scene={KABADDI_RAIDERS_HARYANA_THEME.scene}
+          gameName={GAME_NAME}
+          haul={{ count: endScreenExtra.raidPoints, max: REACHABLE_RAID_POINTS }}
+          earned={endScreenExtra.kambalEarned ? KABADDI_RAIDERS_HARYANA_THEME.earnedItem : null}
+          best={{ bestScore: endScreenExtra.shelf.bestScore, thisScore: endScreenExtra.score, isNewBest: endScreenExtra.isNewBest }}
+          reducedMotion={reducedMotion}
+          onPerformAgain={() => { if (typeof window !== 'undefined') window.location.reload(); }}
+          onContinue={deliverResult}
+        />
       )}
 
       {/* ?debug=1 — diagnostics overlay. Read-only; window.__KRIYA_DIAG()

@@ -189,3 +189,16 @@ Needs a real device and camera. Play a round with the fun layer on (default).
       shoulder indicator show exactly as before?
 - [ ] With reduced motion on, do the orbs stop pulsing and the burst just fades?
 - [ ] Do the reported numbers match between `?fun=0` and the default?
+
+## World (Prompt E)
+
+Contact sheet: `docs/worlds/kabaddi-raiders-haryana-contact-sheet/`. Real-browser gates: `docs/worlds/kabaddi-raiders-haryana-verify.json`.
+
+- [ ] Does the world react to every rep? (burst at the knees; the next defender lunges and grabs air, your raider ducks past; the crowd roars a little)
+- [ ] Can you tell the three acts apart without reading the banner? (orange dusk, floodlights on in blue night, deeper match-point dusk)
+- [ ] Does the Final Raid feel bigger? (floodlights at full, defenders close in toward the middle, sparks from the stands, the on-screen clock)
+- [ ] Can you complete the whole activity with your eyes closed (lying on your back)? Every cue, clean tuck, raid point, act change, Final Raid start/end must be audible and distinct.
+- [ ] Does a raid point fly to the top-right tally, and does the tally pop once?
+- [ ] "Almost — again!" is the only reaction to a miss (no red, no cross, no buzzer).
+- [ ] `?scene=0` removes the backdrop only; `?fun=0` removes everything; reduced motion keeps a visible fade per rep.
+- [ ] Body map shows front + back; range arc beside the knees; end screen shows the haul, the Kambal when earned, best so far, one large "Perform again".
