@@ -130,3 +130,31 @@ beats** available (five clean kicks in a row, twice), ceilings **120 base /
 - [ ] The report's buttons read "Perform again ..." and "More activities".
 - [ ] The Bhangra Turban Pin is presented when at least one dhol beat is
       earned, and "Your best so far" survives a page reload.
+
+## Orb feedback (green kick orb, red hip band)
+
+The orb is a picture of what the game already decided. It never scores.
+
+- [ ] The green orb sits **behind the hip of the leg that was called**, at about
+      the height of the resting knee, and its label names the patient's own
+      side ("Right leg back" for the patient's right). Left and right are not
+      swapped on the mirrored preview.
+- [ ] The orb stays exactly where it appeared for the whole rep (it does not
+      slide or follow the leg or hip). A new orb appears for the next kick.
+- [ ] Kick the called leg back to the orb and lower it: the orb **bursts with a
+      tick and "Good kick"** at the same moment the kick count goes up. Do a
+      half kick or miss: **no burst**, count does not move.
+- [ ] Push the hips forward on purpose (lean instead of kicking): the **hatched
+      red band in front of the hips lights** with "Hips steady", and the green
+      orb dims while it is lit. Stand tall again: it clears.
+- [ ] Kick with the leg that was **not** called: the red band lights briefly
+      with "Use the leg shown".
+- [ ] Red never lights on a clean kick, and never flashes faster than about
+      three times a second.
+- [ ] Readable at arm's length on a phone: orb, tick, band and words are legible
+      without leaning in. Green and red are also told apart by **shape and word**
+      (round orb + tick vs. hatched band + "!"), not colour alone.
+- [ ] Turn on "reduce motion": the orb does not pulse and the burst is a simple
+      fade. Tap Mute: the red nudge tone is silent too.
+- [ ] `?fun=0`: no orb and no red band; the original kick marker is shown and
+      the round scores exactly the same.
