@@ -100,16 +100,16 @@ export class PairIdentity {
     this.frame++;
     this.noiseX.push(left.x, this.frame);
     this.noiseY.push(left.y, this.frame);
-    const jitter = Math.max(this.noiseX.sigma(), this.noiseY.sigma());
     const sep = Math.hypot(left.x - right.x, left.y - right.y);
     this.sepEma = this.frame === 1 ? sep : 0.8 * this.sepEma + 0.2 * sep;
     let proposed: 'LEFT' | 'RIGHT' = 'LEFT'; // LEFT = the labels fit; RIGHT = they look swapped
     // (No proposal until the jitter estimate has enough frames to say anything.)
-    if (this.frame > PairIdentity.WARMUP_FRAMES && pl && pr
-      && this.sepEma >= Math.max(this.minSeparation, this.noiseFactor * jitter)) {
+    if (this.frame > PairIdentity.WARMUP_FRAMES && pl && pr && this.sepEma >= this.minSeparation) {
       const keep = Math.hypot(left.x - pl.x, left.y - pl.y) + Math.hypot(right.x - pr.x, right.y - pr.y);
       const swap = Math.hypot(right.x - pl.x, right.y - pl.y) + Math.hypot(left.x - pr.x, left.y - pr.y);
-      if (swap < this.swapRatio * keep) proposed = 'RIGHT';
+      // The (dearer) jitter test only runs for the rare frame that looks like a swap.
+      if (swap < this.swapRatio * keep
+        && this.sepEma >= this.noiseFactor * Math.max(this.noiseX.sigma(), this.noiseY.sigma())) proposed = 'RIGHT';
     }
     const stable = this.stab.update(proposed);
 
