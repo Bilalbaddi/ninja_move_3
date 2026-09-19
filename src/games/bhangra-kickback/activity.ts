@@ -69,6 +69,7 @@ import {
   FramingProbe, PausableClock, registerPausableActivity, unregisterPausableActivity,
   type FramingState, type PausableActivity,
 } from '@/lib/game/pause-contract';
+import { emaAlpha } from '@/lib/game/smoothing';
 import type { GameEventBus } from '@/lib/fun/event-bus';
 
 export const GAME = {
@@ -233,6 +234,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   const framingProbe = new FramingProbe();
   let cal: CalibrationData | null = null;
 
+  // When the limb EMA was last updated (the clock's nowMs) — see emaAlpha.
+  let lastEmaMs = 0;
   const limbEma = {
     lHipX: 0, lHipY: 0, rHipX: 0, rHipY: 0,
     lKneeX: 0, lKneeY: 0, rKneeX: 0, rKneeY: 0,
@@ -292,6 +295,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     limbEma.lHipX = limbEma.lHipY = limbEma.rHipX = limbEma.rHipY = 0;
     limbEma.lKneeX = limbEma.lKneeY = limbEma.rKneeX = limbEma.rKneeY = 0;
     limbEma.primed = false;
+    lastEmaMs = 0;
 
     baseSchedule = _buildBaseSchedule();
     baisakhiSchedule = _buildBaisakhiSchedule();
@@ -607,8 +611,12 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
           limbEma.lKneeX = rawRoles.leftKnee.x; limbEma.lKneeY = rawRoles.leftKnee.y;
           limbEma.rKneeX = rawRoles.rightKnee.x; limbEma.rKneeY = rawRoles.rightKnee.y;
           limbEma.primed = true;
+          lastEmaMs = now;
         } else {
-          const a = GAME.EMA_LIMB;
+          // Rate-aware weight (lib/game/smoothing.ts): unchanged at >= 30 fps,
+          // less lag below it, so a slow device does not smear a quick rep.
+          const a = emaAlpha(GAME.EMA_LIMB, now - lastEmaMs);
+          lastEmaMs = now;
           limbEma.lHipX = a * rawRoles.leftHip.x + (1 - a) * limbEma.lHipX;
           limbEma.lHipY = a * rawRoles.leftHip.y + (1 - a) * limbEma.lHipY;
           limbEma.rHipX = a * rawRoles.rightHip.x + (1 - a) * limbEma.rHipX;
