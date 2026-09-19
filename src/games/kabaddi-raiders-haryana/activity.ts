@@ -409,7 +409,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   /**
    * How far the thigh must SWING toward the chest, in radians, for a clean
    * tuck — derived from the calibration the game already captured, not a new
-   * number: the original gate asked the knee to rise TUCK_REACH_K (0.45)
+   * number: the gate asks the knee to rise TUCK_REACH_K (0.35)
    * thigh-lengths, and asin() turns exactly that fraction into the angle a
    * thigh of that length has to sweep to cover it.
    */

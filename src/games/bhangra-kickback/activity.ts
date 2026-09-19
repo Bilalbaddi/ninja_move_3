@@ -128,6 +128,10 @@ export const GAME = {
   // hip to count as a full kickback. Units changed from "fraction of frame
   // height" (vertical version) to "fraction of thigh length" (horizontal,
   // hip-relative version) — see _extension.
+  // Prompt D-bis R2 tried 0.25 and REVERTED it: at 0.25 noise alone (jitter 17% of a thigh,
+  // no movement at all) or the hip-forward lean credited a rep on ~1 seed in 400, and the only
+  // detection fix that closed it (a 200 ms sustained crossing while noisy) cost genuine reps at
+  // medium jitter. See docs/rebalance/README.md.
   EXTENSION_TARGET_K: 0.35,
   // Carried over unchanged from calibration.ts's old LOWER_TOL_K — same unit
   // change as EXTENSION_TARGET_K above.

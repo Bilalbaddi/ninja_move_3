@@ -1,0 +1,46 @@
+K=0.35
+K0.35 | range 60% of target                            | perf 16 | min 0 max 0 mean 0.00
+K0.35 | range 80% of target                            | perf 16 | min 0 max 0 mean 0.00
+K0.35 | range 90% of target                            | perf 16 | min 0 max 0 mean 0.00
+K0.35 | range 95% of target                            | perf 16 | min 0 max 0 mean 0.00
+K0.35 | range 100% of target                           | perf 16 | min 0 max 0 mean 0.00
+K0.35 | range 105% of target                           | perf 16 | min 1 max 1 mean 1.00
+K0.35 | range 110% of target                           | perf 16 | min 4 max 4 mean 4.00
+K0.35 | range 130% of target                           | perf 16 | min 16 max 16 mean 16.00
+K0.35 | early in window                                | perf 16 | min 16 max 16 mean 16.00
+K0.35 | middle of window                               | perf 16 | min 16 max 16 mean 16.00
+K0.35 | late (reach 100ms before close)                | perf 15 | min 15 max 15 mean 15.00
+K0.35 | slower than window (rise 1600ms)               | perf 16 | min 10 max 10 mean 10.00
+K0.35 | lowering runs past next cue (lower 2500ms)     | perf 16 | min 6 max 6 mean 6.00
+K0.35 | pose rate 8 fps                                | perf 16 | min 16 max 16 mean 16.00
+K0.35 | pose rate 10 fps                               | perf 16 | min 16 max 16 mean 16.00
+K0.35 | pose rate 12 fps                               | perf 16 | min 16 max 16 mean 16.00
+K0.35 | pose rate 15 fps                               | perf 16 | min 16 max 16 mean 16.00
+K0.35 | pose rate 24 fps                               | perf 16 | min 16 max 16 mean 16.00
+K0.35 | pose rate 30 fps                               | perf 16 | min 16 max 16 mean 16.00
+K0.35 | pose rate 12 fps, +-30% timing                 | perf 16 | min 16 max 16 mean 16.00
+K0.35 | 800ms dropout mid-rep (rep 5)                  | perf 16 | min 15 max 15 mean 15.00
+K0.35 | 800ms dropout mid-rep, Final Raid (rep 11)     | perf 16 | min 15 max 15 mean 15.00
+K0.35 | genuine + light jitter                         | perf 16 | min 16 max 16 mean 16.00
+K0.35 | genuine + medium jitter                        | perf 16 | min 16 max 16 mean 16.00
+K0.35 | genuine + heavy jitter                         | perf 16 | min 13 max 16 mean 15.14
+K0.35 | no movement, no noise                          | perf  0 | min 0 max 0 mean 0.00
+K0.35 | no movement + light jitter                     | perf  0 | min 0 max 0 mean 0.00
+K0.35 | no movement + medium jitter                    | perf  0 | min 0 max 0 mean 0.00
+K0.35 | no movement + heavy jitter                     | perf  0 | min 0 max 0 mean 0.00
+K0.35 | crunch, knees still                            | perf  0 | min 0 max 0 mean 0.00
+K0.35 | crunch, knees still + light jitter             | perf  0 | min 0 max 0 mean 0.00
+K0.35 | crunch, knees still + medium jitter            | perf  0 | min 0 max 0 mean 0.00
+K0.35 | crunch, knees still + heavy jitter             | perf  0 | min 0 max 0 mean 0.00
+K0.35 | knees held up and bounced                      | perf  0 | min 0 max 0 mean 0.00
+K0.35 | legs swung with momentum                       | perf  0 | min 16 max 16 mean 16.00
+K0.35 | arms hugging knees (knees hidden)              | perf  0 | min 0 max 0 mean 0.00
+K0.35 | only one knee tucked                           | perf 16 | min 0 max 0 mean 0.00
+K0.35 | hip curl / bridge, thighs still                | perf  0 | min 0 max 0 mean 0.00
+K0.35 | real tuck + shoulder rock                      | perf  0 | min 0 max 0 mean 0.00
+K0.35 | real tuck + natural head lift                  | perf 16 | min 16 max 16 mean 16.00
+K0.35 | knees held up across two cues                  | perf 13 | min 13 max 13 mean 13.00
+K0.35 | dropout while lowering (rep 5)                 | perf 16 | min 16 max 16 mean 16.00
+K0.35 | last base rep lowers across 0:20, nothing after | perf  1 | min 1 max 1 mean 1.00
+K0.35 | knees stay up across 0:20 (slow 4s lowering), nothing else | perf  1 | min 0 max 0 mean 0.00
+K0.35 | one rep straddling a cue boundary, nothing else | perf  1 | min 1 max 1 mean 1.00

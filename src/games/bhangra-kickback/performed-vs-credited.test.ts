@@ -104,8 +104,8 @@ describe('performed vs credited — acceptance (Bhangra)', () => {
     rows.find((x) => x.restOffsetThigh === off && x.rpm === r.rpm && x.range === r.range && x.lowerMs === r.lowerMs)!;
   const offsets = Array.from(new Set(rows.map((r) => r.restOffsetThigh))).sort((a, b) => a - b);
 
-  it('D1: a leg parked 0.18 or 0.30 thigh-lengths behind the hip loses no rep relative to one that rests at 0', () => {
-    for (const off of offsets.filter((o) => o >= 0.17)) {
+  it('D1: a leg parked at 51% or 86% of the marker behind the hip (0.18 / 0.30 thigh-lengths at the old 0.35 target) loses no rep relative to one that rests at 0', () => {
+    for (const off of offsets.filter((o) => o >= 0.5 * GAME.EXTENSION_TARGET_K)) {
       for (const r of rows.filter((x) => x.restOffsetThigh === off)) {
         expect([off, r.rpm, r.range, r.lowerMs, r.credited]).toEqual([off, r.rpm, r.range, r.lowerMs, Math.max(r.credited, at(0, r).credited)]);
       }
@@ -116,8 +116,8 @@ describe('performed vs credited — acceptance (Bhangra)', () => {
     for (const r of rows.filter((x) => x.lowerMs <= 1100)) expect([r.restOffsetThigh, r.rpm, r.lowerMs, r.lowerTimeoutsBase]).toEqual([r.restOffsetThigh, r.rpm, r.lowerMs, 0]);
   }, 120_000);
 
-  it('D4: at 1600 ms a base rep times out only for a leg resting within 0.05 thigh-lengths of the marker (the special moment’s own 1100 ms window is shorter by spec)', () => {
-    for (const r of rows.filter((x) => x.lowerMs === 1600 && x.restOffsetThigh < 0.29)) {
+  it('D4: at 1600 ms a base rep times out only for a leg resting within ~17% of the marker (0.05 thigh-lengths at the old 0.35 target) (the special moment’s own 1100 ms window is shorter by spec)', () => {
+    for (const r of rows.filter((x) => x.lowerMs === 1600 && x.restOffsetThigh < 0.83 * GAME.EXTENSION_TARGET_K)) {
       expect([r.restOffsetThigh, r.rpm, r.range, r.lowerTimeoutsBase]).toEqual([r.restOffsetThigh, r.rpm, r.range, 0]);
     }
   }, 120_000);

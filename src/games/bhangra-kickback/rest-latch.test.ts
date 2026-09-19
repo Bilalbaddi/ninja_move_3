@@ -38,7 +38,10 @@ function run(restExt: number, shapeFor: (k: number) => ReturnType<typeof normalS
 }
 
 describe('rest latch (Bhangra)', () => {
-  it.each([0.08, 0.18, 0.3])('a leg parked %s thigh-lengths behind the hip between kicks scores every base rep', (restExt) => {
+  // The resting offsets are the same 23% / 51% / 86% of the marker they were at the old
+  // 0.35 target (0.08 / 0.18 / 0.30 thigh-lengths); the absolute values move with the target.
+  it.each([0.23, 0.51, 0.86])('a leg parked at %s of the marker behind the hip between kicks scores every base rep', (restFrac) => {
+    const restExt = restFrac * GAME.EXTENSION_TARGET_K;
     const { raw } = run(restExt, (k) => normalShape(k, 1.3));
     expect(raw!.repLog).toHaveLength(TOTAL_CUES);
     // The base round: nothing is locked out. (The special moment's own lower window is D4's.)

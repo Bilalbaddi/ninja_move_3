@@ -236,7 +236,7 @@ describe('kabaddi-raiders-haryana compensation gap: faking the tuck', () => {
   it('a patient who calibrates with DEEPLY bent knees can still reach the marker on every rep', () => {
     // A perpendicular-height gate would lock this patient out for good: from a
     // 45-degree resting thigh there is only 1 - sin(45) = 0.29 thigh-lengths of
-    // vertical headroom left, and the marker asks for 0.45. The swept-angle
+    // vertical headroom left, and the marker asks for TUCK_REACH_K. The swept-angle
     // gate asks for a rotation instead, which is always available.
     clock = installFakeClock(0);
     const h = makeActivityHarness();

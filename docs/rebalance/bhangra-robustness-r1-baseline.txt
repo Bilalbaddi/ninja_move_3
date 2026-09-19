@@ -1,0 +1,91 @@
+
+ RUN  v4.1.11 C:/Users/BILAL BUDDI/OneDrive/Documents/Kriya_ninja_move_2/Kriya_ninja_move
+
+stdout | src/games/bhangra-kickback/robustness.test.ts > bhangra-kickback detection robustness report (Section 8.2 — reports current code, does not gate it) > produces the full profile x noise matrix without crashing, and flags any double-count/skip
+
+[8.2] Detection robustness matrix (base round, /10; Baisakhi /6):
+perfect                    | none           | clean 10/10 | miss  0 | dhol 2 | baisakhi 6/6 | wrong-side n/a
+perfect                    | light-jitter   | clean 10/10 | miss  0 | dhol 2 | baisakhi 6/6 | wrong-side n/a
+perfect                    | medium-jitter  | clean  9/10 | miss  1 | dhol 1 | baisakhi 3/6 | wrong-side n/a
+perfect                    | heavy-jitter   | clean  2/10 | miss  8 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+perfect                    | dropout-200ms  | clean 10/10 | miss  0 | dhol 2 | baisakhi 6/6 | wrong-side n/a
+perfect                    | dropout-800ms  | clean 10/10 | miss  0 | dhol 2 | baisakhi 6/6 | wrong-side n/a
+perfect                    | dropout-2000ms | clean 10/10 | miss  0 | dhol 2 | baisakhi 6/6 | wrong-side n/a
+half-range                 | none           | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+half-range                 | light-jitter   | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+half-range                 | medium-jitter  | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+half-range                 | heavy-jitter   | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+half-range                 | dropout-200ms  | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+half-range                 | dropout-800ms  | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+half-range                 | dropout-2000ms | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+sideways-lift/march        | none           | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+sideways-lift/march        | light-jitter   | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+sideways-lift/march        | medium-jitter  | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+sideways-lift/march        | heavy-jitter   | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+sideways-lift/march        | dropout-200ms  | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+sideways-lift/march        | dropout-800ms  | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+sideways-lift/march        | dropout-2000ms | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+torso-lean (compensation)  | none           | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+torso-lean (compensation)  | light-jitter   | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+torso-lean (compensation)  | medium-jitter  | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+torso-lean (compensation)  | heavy-jitter   | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+torso-lean (compensation)  | dropout-200ms  | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+torso-lean (compensation)  | dropout-800ms  | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+torso-lean (compensation)  | dropout-2000ms | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+does-nothing               | none           | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+does-nothing               | light-jitter   | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+does-nothing               | medium-jitter  | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+does-nothing               | heavy-jitter   | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+does-nothing               | dropout-200ms  | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+does-nothing               | dropout-800ms  | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+does-nothing               | dropout-2000ms | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+always-left-leg-only       | none           | clean  5/10 | miss  5 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+always-left-leg-only       | light-jitter   | clean  5/10 | miss  5 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+always-left-leg-only       | medium-jitter  | clean  4/10 | miss  6 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+always-left-leg-only       | heavy-jitter   | clean  1/10 | miss  9 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+always-left-leg-only       | dropout-200ms  | clean  5/10 | miss  5 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+always-left-leg-only       | dropout-800ms  | clean  5/10 | miss  5 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+always-left-leg-only       | dropout-2000ms | clean  5/10 | miss  5 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+stops-at-15s               | none           | clean  7/10 | miss  3 | dhol 1 | baisakhi 0/6 | wrong-side n/a
+stops-at-15s               | light-jitter   | clean  7/10 | miss  3 | dhol 1 | baisakhi 0/6 | wrong-side n/a
+stops-at-15s               | medium-jitter  | clean  7/10 | miss  3 | dhol 1 | baisakhi 0/6 | wrong-side n/a
+stops-at-15s               | heavy-jitter   | clean  2/10 | miss  8 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+stops-at-15s               | dropout-200ms  | clean  7/10 | miss  3 | dhol 1 | baisakhi 0/6 | wrong-side n/a
+stops-at-15s               | dropout-800ms  | clean  7/10 | miss  3 | dhol 1 | baisakhi 0/6 | wrong-side n/a
+stops-at-15s               | dropout-2000ms | clean  7/10 | miss  3 | dhol 1 | baisakhi 0/6 | wrong-side n/a
+opposite-leg-every-time    | none           | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side 0
+opposite-leg-every-time    | light-jitter   | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side 0
+opposite-leg-every-time    | medium-jitter  | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side 0
+opposite-leg-every-time    | heavy-jitter   | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side 0
+opposite-leg-every-time    | dropout-200ms  | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side 0
+opposite-leg-every-time    | dropout-800ms  | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side 0
+opposite-leg-every-time    | dropout-2000ms | clean  0/10 | miss 10 | dhol 0 | baisakhi 0/6 | wrong-side 0
+slow-kicker                | none           | clean 10/10 | miss  0 | dhol 2 | baisakhi 0/6 | wrong-side n/a
+slow-kicker                | light-jitter   | clean 10/10 | miss  0 | dhol 2 | baisakhi 0/6 | wrong-side n/a
+slow-kicker                | medium-jitter  | clean 10/10 | miss  0 | dhol 2 | baisakhi 0/6 | wrong-side n/a
+slow-kicker                | heavy-jitter   | clean  7/10 | miss  3 | dhol 1 | baisakhi 0/6 | wrong-side n/a
+slow-kicker                | dropout-200ms  | clean 10/10 | miss  0 | dhol 2 | baisakhi 0/6 | wrong-side n/a
+slow-kicker                | dropout-800ms  | clean  9/10 | miss  1 | dhol 1 | baisakhi 0/6 | wrong-side n/a
+slow-kicker                | dropout-2000ms | clean  9/10 | miss  1 | dhol 1 | baisakhi 0/6 | wrong-side n/a
+realistic-special-moment   | none           | clean 10/10 | miss  0 | dhol 2 | baisakhi 6/6 | wrong-side n/a
+realistic-special-moment   | light-jitter   | clean 10/10 | miss  0 | dhol 2 | baisakhi 6/6 | wrong-side n/a
+realistic-special-moment   | medium-jitter  | clean  9/10 | miss  1 | dhol 1 | baisakhi 4/6 | wrong-side n/a
+realistic-special-moment   | heavy-jitter   | clean  2/10 | miss  8 | dhol 0 | baisakhi 3/6 | wrong-side n/a
+realistic-special-moment   | dropout-200ms  | clean 10/10 | miss  0 | dhol 2 | baisakhi 6/6 | wrong-side n/a
+realistic-special-moment   | dropout-800ms  | clean 10/10 | miss  0 | dhol 2 | baisakhi 6/6 | wrong-side n/a
+realistic-special-moment   | dropout-2000ms | clean 10/10 | miss  0 | dhol 2 | baisakhi 6/6 | wrong-side n/a
+natural-small-compensation | none           | clean 10/10 | miss  0 | dhol 2 | baisakhi 6/6 | wrong-side n/a
+natural-small-compensation | light-jitter   | clean 10/10 | miss  0 | dhol 2 | baisakhi 6/6 | wrong-side n/a
+natural-small-compensation | medium-jitter  | clean  9/10 | miss  1 | dhol 1 | baisakhi 3/6 | wrong-side n/a
+natural-small-compensation | heavy-jitter   | clean  2/10 | miss  8 | dhol 0 | baisakhi 0/6 | wrong-side n/a
+natural-small-compensation | dropout-200ms  | clean 10/10 | miss  0 | dhol 2 | baisakhi 6/6 | wrong-side n/a
+natural-small-compensation | dropout-800ms  | clean 10/10 | miss  0 | dhol 2 | baisakhi 6/6 | wrong-side n/a
+natural-small-compensation | dropout-2000ms | clean 10/10 | miss  0 | dhol 2 | baisakhi 6/6 | wrong-side n/a
+
+ ✓ src/games/bhangra-kickback/robustness.test.ts > bhangra-kickback detection robustness report (Section 8.2 — reports current code, does not gate it) > produces the full profile x noise matrix without crashing, and flags any double-count/skip 1326ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  18:36:32
+   Duration  3.02s (transform 214ms, setup 46ms, import 232ms, tests 1.33s, environment 649ms)
+

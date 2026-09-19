@@ -13,6 +13,7 @@ import {
   fixtureCalibrationData, restSupinePose, supinePose, TEST_REST_THIGH_DEG, TEST_FULL_TUCK_DEG,
   kneesHeldUpBouncingFrame, momentumSwingFrame,
 } from './test-helpers';
+import { TUCK_REACH_K } from './calibration';
 import type { RawGameData } from './types';
 
 export const CUE_TIMES: number[] = [
@@ -24,9 +25,9 @@ export const TOTAL_CUES = CUE_TIMES.length;
 const isSpecial = (k: number) => k >= BASE_N;
 
 /** tuckFrac (0..1 of rest->full-tuck) that lands exactly on the marker: the
- *  gate asks the thigh to sweep asin(0.45) above its resting angle. */
+ *  gate asks the thigh to sweep asin(TUCK_REACH_K) above its resting angle. */
 export const TARGET_TUCK_FRAC =
-  (Math.asin(0.45) * 180 / Math.PI) / (TEST_FULL_TUCK_DEG - TEST_REST_THIGH_DEG);
+  (Math.asin(TUCK_REACH_K) * 180 / Math.PI) / (TEST_FULL_TUCK_DEG - TEST_REST_THIGH_DEG);
 
 export function normalShape(k: number, amp = 1.5): RepShape {
   if (isSpecial(k)) return { offsetMs: 100, riseMs: 300, holdMs: 100, lowerMs: 300, amp };

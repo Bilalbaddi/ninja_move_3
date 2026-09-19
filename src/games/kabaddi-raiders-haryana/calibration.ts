@@ -17,11 +17,25 @@ import { HoldTracker, PointAverager, PointSmoother, type Pt } from '@/lib/game/c
 const GAME = {
   VIS_MIN: 0.4,
   LYING_FLAT_TOL_K: 0.14,   // |shoulderMidY - hipMidY| must stay within this fraction of torsoLen
-  TUCK_REACH_K: 0.45,       // targetKneeY reach, as a fraction of thighLen
-  LOWER_TOL_K: 0.15,        // lowerToleranceY, as a fraction of thighLen
+  TUCK_REACH_K: 0.35,       // targetKneeY reach, as a fraction of thighLen (Prompt D-bis R2: was 0.45)
+  // lowerToleranceY, as a fraction of thighLen. Scaled with TUCK_REACH_K: asin(0.115) / asin(0.35)
+  // is the same 0.32 share of the target that asin(0.15) / asin(0.45) was.
+  LOWER_TOL_K: 0.115,
+  // The bent-knee daylight the setup gate asks for. A calibration acceptance number, not a
+  // rep-return tolerance: it stays where it was when LOWER_TOL_K moved with the target.
+  KNEES_BENT_MIN_K: 0.15,
+  // Floor on the marker's reach (frame fractions) for a very small body in frame. Scaled with
+  // TUCK_REACH_K (0.04 x 0.35 / 0.45) so it binds for the same thigh lengths as before.
+  MIN_TUCK_REACH: 0.03,
   SHOULDER_LIFT_TOL_K: 0.12, // shoulderLiftTol, as a fraction of torsoLen
   MARK_RADIUS_K: 0.5,
 };
+
+/** The calibrated marker reach and return tolerance, as fractions of thigh length. Exported so
+ *  the test fixtures follow the constants instead of retyping them. */
+export const TUCK_REACH_K = GAME.TUCK_REACH_K;
+export const LOWER_TOL_K = GAME.LOWER_TOL_K;
+export const MIN_TUCK_REACH = GAME.MIN_TUCK_REACH;
 
 /**
  * The setup asks the patient to lie on their back with their KNEES BENT, and
@@ -31,12 +45,12 @@ const GAME = {
  * along the mat and the shins fold up behind, which reads identically to
  * supine on a shoulder/hip line alone.
  *
- * Derived, not invented: asin(LOWER_TOL_K) is the very angle the round itself
- * calls "back at rest", so requiring at least that much bend asks for nothing
- * more than one tolerance's worth of daylight under the knees. About 8.6
+ * Derived, not invented: asin(0.15) was the very angle the round itself called
+ * "back at rest" when this gate was written, so requiring at least that much bend asks
+ * for nothing more than one tolerance's worth of daylight under the knees. About 8.6
  * degrees — a token bend, not a position to hold.
  */
-const KNEES_BENT_MIN_RAD = Math.asin(GAME.LOWER_TOL_K);
+const KNEES_BENT_MIN_RAD = Math.asin(GAME.KNEES_BENT_MIN_K);
 
 const CONFIRM_DURATION = 700;
 const TIMEOUT_DURATION = 30000;
@@ -341,7 +355,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks, eventBu
 
     const restKneeY     = kneeMid.y;
     const restShoulderY = shoulderMid.y;
-    const tuckReach      = Math.max(0.04, thighLen * GAME.TUCK_REACH_K);
+    const tuckReach      = Math.max(GAME.MIN_TUCK_REACH, thighLen * GAME.TUCK_REACH_K);
 
     // ── The floor reference (see CalibrationData.floorUp) ────────────────
     // The shoulder-to-hip line IS the floor when the patient is lying flat on

@@ -1,0 +1,78 @@
+
+ RUN  v4.1.11 C:/Users/BILAL BUDDI/OneDrive/Documents/Kriya_ninja_move_2/Kriya_ninja_move
+
+stdout | src/games/kabaddi-raiders-haryana/robustness.test.ts > kabaddi-raiders-haryana detection robustness matrix (reports current code, does not gate it) > produces the full profile x noise matrix without crashing, and flags false/missed reps
+
+[robustness] Kabaddi detection matrix (base /10; Final Raid /6):
+perfect                    | none           | clean 10/10 | faults  0 | raid pts 2 | final 6/6 | false n/a | missed 0
+perfect                    | light-jitter   | clean 10/10 | faults  0 | raid pts 2 | final 6/6 | false n/a | missed 0
+perfect                    | medium-jitter  | clean 10/10 | faults  0 | raid pts 2 | final 6/6 | false n/a | missed 0
+perfect                    | heavy-jitter   | clean 10/10 | faults  0 | raid pts 2 | final 6/6 | false n/a | missed 0
+perfect                    | dropout-800ms  | clean  9/10 | faults  1 | raid pts 1 | final 6/6 | false n/a | missed 1
+half-range tucks           | none           | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+half-range tucks           | light-jitter   | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+half-range tucks           | medium-jitter  | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+half-range tucks           | heavy-jitter   | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+half-range tucks           | dropout-800ms  | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+slow tucks (late finish)   | none           | clean 10/10 | faults  0 | raid pts 2 | final 0/6 | false n/a | missed 0
+slow tucks (late finish)   | light-jitter   | clean 10/10 | faults  0 | raid pts 2 | final 0/6 | false n/a | missed 0
+slow tucks (late finish)   | medium-jitter  | clean 10/10 | faults  0 | raid pts 2 | final 0/6 | false n/a | missed 0
+slow tucks (late finish)   | heavy-jitter   | clean 10/10 | faults  0 | raid pts 2 | final 0/6 | false n/a | missed 0
+slow tucks (late finish)   | dropout-800ms  | clean 10/10 | faults  0 | raid pts 2 | final 0/6 | false n/a | missed 0
+tuck + natural head lift   | none           | clean 10/10 | faults  0 | raid pts 2 | final 0/6 | false n/a | missed 0
+tuck + natural head lift   | light-jitter   | clean 10/10 | faults  0 | raid pts 2 | final 0/6 | false n/a | missed 0
+tuck + natural head lift   | medium-jitter  | clean 10/10 | faults  0 | raid pts 2 | final 0/6 | false n/a | missed 0
+tuck + natural head lift   | heavy-jitter   | clean  8/10 | faults  2 | raid pts 1 | final 0/6 | false n/a | missed 2
+tuck + natural head lift   | dropout-800ms  | clean  9/10 | faults  1 | raid pts 1 | final 0/6 | false n/a | missed 1
+final raid slow (genuine)  | none           | clean 10/10 | faults  0 | raid pts 2 | final 6/6 | false n/a | missed 0
+final raid slow (genuine)  | light-jitter   | clean 10/10 | faults  0 | raid pts 2 | final 6/6 | false n/a | missed 0
+final raid slow (genuine)  | medium-jitter  | clean 10/10 | faults  0 | raid pts 2 | final 6/6 | false n/a | missed 0
+final raid slow (genuine)  | heavy-jitter   | clean 10/10 | faults  0 | raid pts 2 | final 6/6 | false n/a | missed 0
+final raid slow (genuine)  | dropout-800ms  | clean  9/10 | faults  1 | raid pts 1 | final 6/6 | false n/a | missed 1
+knees held up, bouncing    | none           | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false n/a | missed n/a
+knees held up, bouncing    | light-jitter   | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false n/a | missed n/a
+knees held up, bouncing    | medium-jitter  | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false n/a | missed n/a
+knees held up, bouncing    | heavy-jitter   | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false n/a | missed n/a
+knees held up, bouncing    | dropout-800ms  | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false n/a | missed n/a
+swinging with momentum     | none           | clean 10/10 | faults  0 | raid pts 2 | final 6/6 | false n/a | missed n/a
+swinging with momentum     | light-jitter   | clean 10/10 | faults  0 | raid pts 2 | final 6/6 | false n/a | missed n/a
+swinging with momentum     | medium-jitter  | clean 10/10 | faults  0 | raid pts 2 | final 6/6 | false n/a | missed n/a
+swinging with momentum     | heavy-jitter   | clean 10/10 | faults  0 | raid pts 2 | final 6/6 | false n/a | missed n/a
+swinging with momentum     | dropout-800ms  | clean 10/10 | faults  0 | raid pts 2 | final 6/6 | false n/a | missed n/a
+arms hugging knees         | none           | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+arms hugging knees         | light-jitter   | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+arms hugging knees         | medium-jitter  | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+arms hugging knees         | heavy-jitter   | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+arms hugging knees         | dropout-800ms  | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+crunch only (trick A)      | none           | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+crunch only (trick A)      | light-jitter   | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+crunch only (trick A)      | medium-jitter  | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+crunch only (trick A)      | heavy-jitter   | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+crunch only (trick A)      | dropout-800ms  | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+hip curl only (trick B)    | none           | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+hip curl only (trick B)    | light-jitter   | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+hip curl only (trick B)    | medium-jitter  | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+hip curl only (trick B)    | heavy-jitter   | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+hip curl only (trick B)    | dropout-800ms  | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+does nothing               | none           | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+does nothing               | light-jitter   | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+does nothing               | medium-jitter  | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+does nothing               | heavy-jitter   | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+does nothing               | dropout-800ms  | clean  0/10 | faults 10 | raid pts 0 | final 0/6 | false 0 | missed n/a
+stops at 15s               | none           | clean  7/10 | faults  3 | raid pts 1 | final 0/6 | false n/a | missed n/a
+stops at 15s               | light-jitter   | clean  7/10 | faults  3 | raid pts 1 | final 0/6 | false n/a | missed n/a
+stops at 15s               | medium-jitter  | clean  7/10 | faults  3 | raid pts 1 | final 0/6 | false n/a | missed n/a
+stops at 15s               | heavy-jitter   | clean  7/10 | faults  3 | raid pts 1 | final 0/6 | false n/a | missed n/a
+stops at 15s               | dropout-800ms  | clean  6/10 | faults  4 | raid pts 0 | final 0/6 | false n/a | missed n/a
+
+stdout | src/games/kabaddi-raiders-haryana/robustness.test.ts > kabaddi-raiders-haryana detection robustness matrix (reports current code, does not gate it) > reports this game engine's own per-frame cost (a computational proxy, not a real-device number)
+[perf] kabaddi activity engine frame handler: 1500 frames, 7ms total, ~0.005ms/frame (no-op canvas, no pose inference — a lower bound)
+
+ ✓ src/games/kabaddi-raiders-haryana/robustness.test.ts > kabaddi-raiders-haryana detection robustness matrix (reports current code, does not gate it) > produces the full profile x noise matrix without crashing, and flags false/missed reps 1512ms
+ ✓ src/games/kabaddi-raiders-haryana/robustness.test.ts > kabaddi-raiders-haryana detection robustness matrix (reports current code, does not gate it) > reports this game engine's own per-frame cost (a computational proxy, not a real-device number) 10ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  18:36:37
+   Duration  2.70s (transform 199ms, setup 47ms, import 215ms, tests 1.52s, environment 633ms)
+

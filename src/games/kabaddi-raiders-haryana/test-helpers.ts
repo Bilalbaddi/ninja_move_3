@@ -21,6 +21,7 @@ import {
   createActivityEngine, GAME, _buildBaseSchedule, _buildFinalRaidSchedule,
   type ActivityCallbacks, type ActivityEngine,
 } from './activity';
+import { TUCK_REACH_K, LOWER_TOL_K, MIN_TUCK_REACH } from './calibration';
 import type { CalibrationData, HUDState, RawGameData } from './types';
 import type { GameEventBus } from '@/lib/fun/event-bus';
 
@@ -37,7 +38,7 @@ export const TEST_TORSO_LEN = 0.20;
 export const TEST_THIGH_LEN = 0.15;
 /** Resting thigh angle above the floor line, in degrees — knees bent, legs
  *  relaxed. Chosen so a full tuck can actually clear the marker: the marker
- *  sits TUCK_REACH_K (0.45) thigh-lengths above the resting knee, and a
+ *  sits TUCK_REACH_K thigh-lengths above the resting knee, and a
  *  thigh of unit length can only lift (1 - sin(rest)) of its own length. */
 export const TEST_REST_THIGH_DEG = 20;
 /** Thigh angle at a full, committed tuck — knees pulled in over the chest. */
@@ -125,7 +126,7 @@ export function calibrationDataFor(
   const ankleMid = { x: rest[27].x, y: rest[27].y };
   const torsoLen = Math.max(0.05, Math.hypot(shoulderMid.x - hipMid.x, shoulderMid.y - hipMid.y));
   const thighLen = Math.max(0.05, Math.hypot(hipMid.x - kneeMid.x, hipMid.y - kneeMid.y));
-  const tuckReach = Math.max(0.04, thighLen * 0.45);
+  const tuckReach = Math.max(MIN_TUCK_REACH, thighLen * TUCK_REACH_K);
   // The floor reference, computed exactly as calibration.ts's _calibSuccess
   // does at aspect 1 (see TEST_CANVAS): normal to the shoulder-to-hip line,
   // pointing up out of the mat.
@@ -152,7 +153,7 @@ export function calibrationDataFor(
     restKneeY: kneeMid.y,
     restShoulderY: shoulderMid.y,
     targetKneeY: kneeMid.y - tuckReach,
-    lowerToleranceY: Math.max(0.02, thighLen * 0.15),
+    lowerToleranceY: Math.max(0.02, thighLen * LOWER_TOL_K),
     shoulderLiftTol: Math.max(0.02, torsoLen * 0.12),
     markRadius: Math.max(0.03, thighLen * 0.5),
     timestamp: 0,

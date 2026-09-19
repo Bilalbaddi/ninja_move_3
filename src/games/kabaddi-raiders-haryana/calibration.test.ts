@@ -15,7 +15,7 @@ vi.mock('./audio', () => ({
   speak: vi.fn(), cancelAllSpeech: vi.fn(), playCalibrationBeep: vi.fn(), playRisingTone: vi.fn(),
 }));
 
-import { createCalibrationEngine, type CalibrationCallbacks, type CalibrationEngine } from './calibration';
+import { createCalibrationEngine, TUCK_REACH_K, type CalibrationCallbacks, type CalibrationEngine } from './calibration';
 import { createFakeCanvasContext } from '@/lib/testing/fake-canvas';
 import { installFakeClock, type FakeClock } from '@/lib/testing/fake-clock';
 import { applyJitter, seededRandom } from '@/lib/testing/noise';
@@ -98,7 +98,7 @@ describe('kabaddi-raiders-haryana calibration', () => {
     expect(data.restShoulderY).toBeCloseTo(TEST_FLOOR_Y, 5);
     expect(data.restKneeY).toBeCloseTo(restSupinePose()[25].y, 5);
     expect(data.targetKneeY).toBeLessThan(data.restKneeY);
-    expect(data.restKneeY - data.targetKneeY).toBeCloseTo(TEST_THIGH_LEN * 0.45, 5);
+    expect(data.restKneeY - data.targetKneeY).toBeCloseTo(TEST_THIGH_LEN * TUCK_REACH_K, 5);
     expect(data.thighLen).toBeCloseTo(TEST_THIGH_LEN, 5);
     expect(data.torsoLen).toBeCloseTo(TEST_TORSO_LEN, 5);
     expect(data.lowerToleranceY).toBeGreaterThan(0);
@@ -222,7 +222,7 @@ describe('kabaddi-raiders-haryana calibration', () => {
     expect(data.torsoLen).toBeCloseTo(TEST_TORSO_LEN, 3);
     expect(data.restShoulderY).toBeCloseTo(TEST_FLOOR_Y, 3);
     expect(data.restKneeY).toBeCloseTo(restSupinePose()[25].y, 3);
-    expect(data.restKneeY - data.targetKneeY).toBeCloseTo(TEST_THIGH_LEN * 0.45, 3);
+    expect(data.restKneeY - data.targetKneeY).toBeCloseTo(TEST_THIGH_LEN * TUCK_REACH_K, 3);
   });
 
   it('C7: pose lost before the hold completes resets the hold timer', () => {
