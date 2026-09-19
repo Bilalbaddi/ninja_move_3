@@ -27,6 +27,9 @@ import { REFLEX_LENS_COPY, resolveLens } from '@/lib/report/v6-copy';
 import { dummyTrend } from '@/lib/report/v6-dummy';
 import type { GameReportV6Props, V6PerfStat } from '@/components/reports/v6/GameReportV6';
 
+/** Round length in whole seconds — derived, never a literal. */
+const DURATION_S = GAME.DURATION_MS / 1000;
+
 const PHASES_SENTENCES = {
   'warmed-up': 'You answered faster and cleaner once the Chingari Toofan hit — pressure sharpened you.',
   held: 'You held your reaction speed through the Chingari Toofan without dropping off.',
@@ -83,11 +86,11 @@ export function buildReportProps(
   const primaryCta =
     delta.delta < -3 || delta.delta > 3
       ? { label: 'Run it again', href: '/app/games/nagada-duel' }
-      : { label: 'Play again and lock it in', href: '/app/games/nagada-duel' };
+      : { label: 'Perform again and lock it in', href: '/app/games/nagada-duel' };
 
   return {
     testLabel: 'Reflex · The Nagada Duel',
-    testSubLabel: 'Just now · 30-second duel',
+    testSubLabel: `Just now · ${DURATION_S}-second duel`,
     heroEyebrow: 'Your reflexes today',
     musculage,
     userAge: age,
@@ -95,7 +98,7 @@ export function buildReportProps(
     delta,
     trajectory,
     performance: {
-      eyebrow: 'How you performed · 30-second duel',
+      eyebrow: `How you performed · ${DURATION_S}-second duel`,
       sentence: read.sentence,
       variant: 'phases',
       curve,
@@ -108,6 +111,6 @@ export function buildReportProps(
     celebrate,
     focus,
     primaryCta,
-    secondaryCta: { label: 'More games', href: '/' },
+    secondaryCta: { label: 'More activities', href: '/' },
   };
 }

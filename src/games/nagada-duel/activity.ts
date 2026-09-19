@@ -553,6 +553,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   const engine: ActivityEngine = {
     startGame(calData: CalibrationData) {
       void calData;
+      // Idempotent: a double-tap on Start must not reset the clock/state.
+      if (running) return;
       running = true;
       clock.start();
       framingProbe.reset();
@@ -561,7 +563,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       _resetState();
 
       callbacks.onHUDUpdate({
-        timerText: '30s',
+        timerText: `${GAME.DURATION_MS / 1000}s`,
         embersText: `0/${GAME.MAX_EMBERS}`,
         streakText: `0/${GAME.STREAK_TARGET}`,
         stormActive: false,

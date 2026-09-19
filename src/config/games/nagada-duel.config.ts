@@ -71,7 +71,7 @@ export const nagadaDuelConfig: GameConfig = {
       'Five clean answers in a row throws a spark — collect embers for the Ranga Tilak.',
       'Stay ready for the Chingari Toofan — a 7-second storm of rapid-fire beats partway through.',
     ],
-    safetyNotice: 'Avoid if you have active pain. Consult a physician first. This is a floor-based game — feet flat or knees supported, back neutral.',
+    safetyNotice: 'Avoid if you have active pain. Consult a physician first. This is a floor-based activity — feet flat or knees supported, back neutral.',
     imageSteps: [
       { image: '/games/nagada-duel/step-1.png', caption: 'Start on straight arms — HANDS', stepTag: 'Step 1' },
       { image: '/games/nagada-duel/step-2.png', caption: 'Low beat — drop to FOREARMS', stepTag: 'Step 2' },

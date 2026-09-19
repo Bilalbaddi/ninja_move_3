@@ -25,6 +25,7 @@ import { recordRun } from '@/lib/fun/trophy-shelf';
 import {
   makeActivityHarness, driveRound, cleanPerformerFrame, staticPlankPose, halfPushUpPerformer,
   scriptedAnswersWronglyPerformer, scriptedMovesOnEveryDecoyPerformer, scriptedStopsAt,
+  scriptedHipsSaggingPerformer, scriptedKneesDownPerformer,
   STREAK_TARGET, MAX_EMBERS,
 } from './test-helpers';
 import type { RawGameData } from './types';
@@ -36,6 +37,8 @@ const PROFILES: { name: string; poseAt: (t: number) => RawLandmark[] | null }[] 
   { name: 'answers wrongly', poseAt: scriptedAnswersWronglyPerformer() },
   { name: 'moves on every decoy', poseAt: scriptedMovesOnEveryDecoyPerformer() },
   { name: 'stops at 15s', poseAt: scriptedStopsAt(15000) },
+  { name: 'hips sagging', poseAt: scriptedHipsSaggingPerformer() },
+  { name: 'knees down', poseAt: scriptedKneesDownPerformer() },
 ];
 
 function wireRealFunLayer(bus: GameEventBus): void {

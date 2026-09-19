@@ -227,6 +227,15 @@ const RAMP_MS = 120;
  *  RAMP_MS (comfortably inside even the storm's 300ms floor window), and
  *  holds still through every decoy. */
 export function cleanPerformerFrame(elapsedMs: number): RawLandmark[] {
+  return rampedPerformerFrame(elapsedMs, () => RAMP_MS);
+}
+
+/** Same trace as cleanPerformerFrame but the transition time is chosen per
+ *  cue — lets a fixture model a slower or storm-specific performer. */
+export function rampedPerformerFrame(
+  elapsedMs: number,
+  rampFor: (cue: { isStorm: boolean; type: 'low' | 'high' | 'decoy' }) => number,
+): RawLandmark[] {
   const schedule = mirroredSchedule();
   const positionAfter = _positionTimeline(schedule);
   const idx = _cueIndexAt(schedule, elapsedMs);
@@ -234,9 +243,37 @@ export function cleanPerformerFrame(elapsedMs: number): RawLandmark[] {
   const before = idx === 0 ? 'hands' : positionAfter[idx - 1];
   const after = positionAfter[idx];
   const relMs = elapsedMs - schedule[idx].timeMs;
-  const frac = Math.min(1, Math.max(0, relMs / RAMP_MS));
+  const frac = Math.min(1, Math.max(0, relMs / rampFor(schedule[idx])));
   const a = _offsetsFor(before), b = _offsetsFor(after);
   return plankPose({ elbowOffset: _lerpPt(a.elbow, b.elbow, frac), wristOffset: _lerpPt(a.wrist, b.wrist, frac) });
+}
+
+/** A slower, older performer: takes ~350ms to travel between positions on
+ *  every non-storm cue (well inside the 500ms floor window), and the
+ *  fastest the storm's 440ms window comfortably allows (~250ms) during the
+ *  storm. Genuine movement — must lose ZERO reps. */
+export function scriptedSlowPerformer() {
+  return (elapsedMs: number): RawLandmark[] =>
+    rampedPerformerFrame(elapsedMs, (c) => (c.isStorm ? 250 : 350));
+}
+
+/** A realistic storm (special-moment) performer: clean and quick through the
+ *  normal round, then ~220ms transitions on the rapid-fire storm cues. */
+export function scriptedRealisticStormPerformer() {
+  return (elapsedMs: number): RawLandmark[] =>
+    rampedPerformerFrame(elapsedMs, (c) => (c.isStorm ? 220 : 120));
+}
+
+/** Natural small compensation: a slow, small body sway (~0.008 of frame
+ *  height, well under any gate margin) on every landmark, all round, on top
+ *  of an otherwise clean trace. Genuine movement AND holds still on decoys
+ *  in the sense a person does — must lose zero reps and never trip a decoy. */
+export function scriptedSmallCompensationPerformer(amp = 0.008) {
+  return (elapsedMs: number): RawLandmark[] => {
+    const dy = amp * Math.sin(elapsedMs / 420);
+    const dx = amp * Math.sin(elapsedMs / 610 + 1);
+    return cleanPerformerFrame(elapsedMs).map((l) => ({ ...l, x: l.x + dx, y: l.y + dy }));
+  };
 }
 
 /** Never moves — held exactly in the transition band the whole round.

@@ -33,6 +33,7 @@ import {
   makeActivityHarness, driveRound, cleanPerformerFrame, staticPlankPose, halfPushUpPerformer,
   scriptedAnswersWronglyPerformer, scriptedMovesOnEveryDecoyPerformer, scriptedHipsSaggingPerformer,
   scriptedKneesDownPerformer, scriptedStopsAt,
+  scriptedSlowPerformer, scriptedRealisticStormPerformer, scriptedSmallCompensationPerformer,
   LIVE_CUES, STORM_CUES, DECOYS,
 } from './test-helpers';
 import type { RawGameData } from './types';
@@ -48,6 +49,9 @@ const PROFILES: Profile[] = [
   { name: 'hips sagging, correct arms (report)', poseAt: scriptedHipsSaggingPerformer() },
   { name: 'knees-down plank (report)', poseAt: scriptedKneesDownPerformer() },
   { name: 'stops at 15s', poseAt: scriptedStopsAt(15000) },
+  { name: 'slow performer (genuine)', poseAt: scriptedSlowPerformer() },
+  { name: 'realistic storm performer (genuine)', poseAt: scriptedRealisticStormPerformer() },
+  { name: 'natural small compensation (genuine)', poseAt: scriptedSmallCompensationPerformer() },
 ];
 
 type NoiseSpec = { name: string; wrap: (poseAt: (t: number) => RawLandmark[] | null) => (t: number) => RawLandmark[] | null };
@@ -92,14 +96,45 @@ interface Row {
 }
 
 const TRICK_PROFILES = new Set(['half push-up only (trick)', 'does nothing (held in-between)']);
-const GENUINE_PROFILES = new Set(['perfect', 'hips sagging, correct arms (report)', 'knees-down plank (report)']);
+const GENUINE_PROFILES = new Set([
+  'perfect', 'hips sagging, correct arms (report)', 'knees-down plank (report)',
+  'slow performer (genuine)', 'realistic storm performer (genuine)', 'natural small compensation (genuine)',
+]);
 // Profiles that are SUPPOSED to hold still through every decoy — the 3.1
 // decoy-jitter fix (GAME.DECOY_CONFIRM_MS sustained hold) must keep
 // decoysBad at 0 for these at every noise level up to heavy.
 const HOLDS_STILL_ON_DECOY = new Set([
   'perfect', 'half push-up only (trick)', 'does nothing (held in-between)',
   'hips sagging, correct arms (report)', 'knees-down plank (report)',
+  'slow performer (genuine)', 'realistic storm performer (genuine)', 'natural small compensation (genuine)',
 ]);
+
+/**
+ * BEFORE / AFTER the 3.1 detection fixes (half-push-up elbow-height gate and
+ * the sustained decoy hold). BEFORE = the untouched `pre-fun-nagada` tag's
+ * activity.ts, run in a one-off local harness (copied next to this file,
+ * driven by the same fixtures and jitter seed 1234, then deleted); AFTER =
+ * the asserted numbers below. Live/storm = cues credited.
+ *
+ *   profile        noise    BEFORE live/storm  AFTER live/storm (asserted)
+ *   half push-up   none        19 / 10              0 / 0
+ *   half push-up   light       20 / 11              0 / 0
+ *   half push-up   medium      17 /  8              0 / 0
+ *   half push-up   heavy       17 /  9              0 / 0
+ *   does nothing   any          0 /  0              0 / 0
+ *   perfect        none        28 / 14 *           30 / 14
+ *
+ * Decoy jitter (decoyBad, perfect performer, jitter light/medium/heavy,
+ * seeds 1..10): BEFORE 0 in every run, AFTER 0 — the one-off run could NOT
+ * reproduce a pre-fix false decoy trigger with these fixtures, so that fix
+ * is guarded by the AFTER assertion only, not demonstrated as a regression.
+ *
+ * * The pre-fix schedule drew cue types with Math.random; the harness forced
+ *   the draw to match the current deterministic schedule, and the pre-fix
+ *   engine still under-credits the perfect trace by 0-2 live cues, so the
+ *   `perfect` BEFORE column is indicative only.
+ */
+const AFTER_TRICK_EXPECTED = { live: 0, storm: 0, decoysBad: 0 };
 
 describe('nagada-duel detection robustness matrix (reports current code, does not gate it)', () => {
   let clock: FakeClock;
@@ -145,6 +180,11 @@ describe('nagada-duel detection robustness matrix (reports current code, does no
     for (const name of Array.from(TRICK_PROFILES)) {
       const bad = rows.filter((r) => r.profile === name && (r.live > 0 || r.storm > 0));
       expect(bad).toEqual([]);
+    }
+
+    // Pinned AFTER numbers for the half push-up trick, at every noise level.
+    for (const r of rows.filter((x) => x.profile === 'half push-up only (trick)')) {
+      expect({ live: r.live, storm: r.storm, decoysBad: r.decoysBad }).toEqual(AFTER_TRICK_EXPECTED);
     }
 
     // Every genuine-movement profile loses ZERO live reps vs the noise-free

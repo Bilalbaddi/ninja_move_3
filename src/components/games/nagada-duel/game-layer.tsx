@@ -21,11 +21,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createCalibrationEngine, type CalibrationEngine } from '@/games/nagada-duel/calibration';
 import {
-  createActivityEngine, GAME, REACHABLE_EMBERS, _buildSchedule, type ActivityEngine,
+  createActivityEngine, GAME, LIVE_CUES, REACHABLE_EMBERS, _buildSchedule, type ActivityEngine,
 } from '@/games/nagada-duel/activity';
 import { BONUS_CEILING } from '@/games/nagada-duel/scoring';
 import { TEN_WORLDS_BASE_CEILING } from '@/lib/scoring/ten-worlds-spine';
-import { cancelAllSpeech, speak } from '@/games/nagada-duel/audio';
+import { cancelAllSpeech, speak, setMuted as setAudioMuted } from '@/games/nagada-duel/audio';
+import { acquireWakeLock, releaseWakeLock } from '@/lib/game/wake-lock';
 import type {
   RawGameData, FrameCallback, CalibrationUIState, HUDState, JointCheckItem, NormalizedLandmark,
   WorldLandmark,
@@ -120,7 +121,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     showTimeout: false,
   });
   const [hud, setHud] = useState<HUDState>({
-    timerText: '30s', embersText: `0/${GAME.MAX_EMBERS}`, streakText: `0/${GAME.STREAK_TARGET}`,
+    timerText: `${GAME.DURATION_MS / 1000}s`, embersText: `0/${GAME.MAX_EMBERS}`, streakText: `0/${GAME.STREAK_TARGET}`,
     stormActive: false,
     remainingMs: GAME.DURATION_MS, countValue: 0, countTotal: GAME.MAX_EMBERS,
     streakLit: 0, streakSize: GAME.STREAK_TARGET, bonusCount: 0,
@@ -168,7 +169,12 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   ));
 
   const mutedRef = useRef(muted);
-  useEffect(() => { mutedRef.current = muted; }, [muted]);
+  useEffect(() => {
+    mutedRef.current = muted;
+    setAudioMuted(muted); // silences the engine's own sfx/speech too
+  }, [muted]);
+  // Never leak the module-level mute flag into the next mount.
+  useEffect(() => () => setAudioMuted(false), []);
 
   // Read fresh each frame by the fun-layer's own rAF loop below — kept out of
   // React state so per-frame updates never trigger a re-render.
@@ -181,6 +187,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   // Read-only diagnostics state — written on completion / during calibration,
   // never read back by any scoring or detection decision.
   const lastRawDataRef = useRef<RawGameData | null>(null);
+  const liveRepLogRef = useRef<(() => RawGameData['repLog']) | null>(null);
   const calibLogRef = useRef<{ atMs: number; message: string }[]>([]);
 
   // window.__KRIYA_DIAG() — per-rep log, calibration log and the run's seed.
@@ -195,11 +202,11 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       phase,
       ceilings: { base: TEN_WORLDS_BASE_CEILING, bonus: BONUS_CEILING, total: TOTAL_CEILING },
       reachableEmbers: REACHABLE_EMBERS,
-      liveCueCount: GAME.MAX_EMBERS * GAME.STREAK_TARGET, // 30, derived same as activity.ts's LIVE_CUES
+      liveCueCount: LIVE_CUES,
       stormCueCount: GAME.STORM_CUES,
       cosmetics,
       calibrationLog: calibLogRef.current,
-      repLog: lastRawDataRef.current?.repLog ?? [],
+      repLog: lastRawDataRef.current?.repLog ?? liveRepLogRef.current?.() ?? [],
       rawData: lastRawDataRef.current,
     });
     return () => { delete w.__KRIYA_DIAG; };
@@ -221,6 +228,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     let adaptiveSkip               = 1;
     let frameCount                 = 0;
 
+    let activityStarted = false;
     const engines: { calib?: CalibrationEngine; activity?: ActivityEngine } = {};
 
     // ── Fun layer + Joint Focus wiring ──────────────────────────────────
@@ -351,8 +359,10 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               ctx.arc(cx, cy, Math.max(10, canvas.width * 0.025), 0, Math.PI * 2);
               ctx.strokeStyle = cueType === 'low' ? '#FF7A45' : '#7DE3FF';
               ctx.lineWidth = 3;
-              ctx.shadowColor = ctx.strokeStyle;
-              ctx.shadowBlur = 12;
+              if (!reducedMotionRef.current) {
+                ctx.shadowColor = ctx.strokeStyle;
+                ctx.shadowBlur = 12;
+              }
               ctx.stroke();
               ctx.restore();
             }
@@ -435,9 +445,30 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       if (animFrameId !== null) { cancelAnimationFrame(animFrameId); animFrameId = null; }
     }
 
+    // Camera lost mid-session: the video track 'ended' (unplugged, revoked,
+    // taken by another app). Pause the engine and offer a gentle Retry.
+    let trackEndedCleanup: (() => void) | null = null;
+    function detachTrackListener() {
+      if (trackEndedCleanup) { trackEndedCleanup(); trackEndedCleanup = null; }
+    }
+    function attachTrackListener(s: MediaStream) {
+      detachTrackListener();
+      const track = s.getVideoTracks?.()[0];
+      if (!track) return;
+      const onEnded = () => {
+        if (!alive) return;
+        engines.activity?.pause();
+        setCameraError('The camera stopped — check it and tap Retry.');
+      };
+      track.addEventListener('ended', onEnded);
+      trackEndedCleanup = () => track.removeEventListener('ended', onEnded);
+    }
+
     function finishGame(rawData: RawGameData) {
       if (!alive) return;
       stopDetLoop();
+      void releaseWakeLock();
+      detachTrackListener();
       if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
       cancelAllSpeech();
       lastRawDataRef.current = rawData; // read-only, for window.__KRIYA_DIAG()
@@ -464,7 +495,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       }
       onCompleteRef.current({
         rawScore,
-        duration: 30,
+        duration: GAME.DURATION_MS / 1000,
         rawData: rawData as unknown as Record<string, unknown>,
       });
     }
@@ -489,7 +520,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       onTimerUpdate:     text  => { if (alive) setCalibUI(p => ({ ...p, timerText: text })); },
       onTimeout:         ()    => { if (alive) setCalibUI(p => ({ ...p, showTimeout: true })); },
       onComplete: (calData) => {
-        if (!alive) return;
+        if (!alive || activityStarted) return;
         setPhase('playing');
         // The intro line, once per session: short, skippable (the Mute button
         // is already on screen), and never repeated on a replay.
@@ -501,6 +532,10 @@ export function GameLayer({ onComplete }: GameLayerProps) {
             try { window.sessionStorage.setItem(INTRO_SEEN_KEY, '1'); } catch { /* private mode */ }
           }
         }
+        // Double-tap guard: a second completion must not restart the round.
+        if (activityStarted) return;
+        activityStarted = true;
+        void acquireWakeLock();
         engines.activity!.startGame(calData);
         if (funEnabled) { animFrameId = requestAnimationFrame(funRenderLoop); }
       },
@@ -513,6 +548,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       onPoseLost:  lost     => { if (alive) setPoseLost(lost); },
       onComplete:  rawData  => { if (alive) finishGame(rawData); },
     }, bus);
+    liveRepLogRef.current = () => engines.activity?.getRawData().repLog ?? [];
 
     // Tab-hidden auto-pause — THIS game's own layer only (never the shared
     // shell). Wires straight to the activity engine's existing pause()/
@@ -542,6 +578,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         const video = videoRef.current;
         if (!video) return;
         video.srcObject = stream;
+        attachTrackListener(stream);
         await new Promise<void>(r => { video.onloadedmetadata = () => { video.play(); r(); }; });
 
         const canvas = canvasRef.current;
@@ -591,6 +628,9 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     return () => {
       alive = false;
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      detachTrackListener();
+      void releaseWakeLock();
+      liveRepLogRef.current = null;
       engines.activity?.stop();
       stopDetLoop();
       if (animFrameId !== null) { cancelAnimationFrame(animFrameId); animFrameId = null; }
@@ -616,10 +656,12 @@ export function GameLayer({ onComplete }: GameLayerProps) {
 
       {cameraError && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0A0E17] z-50 gap-5 px-6">
-          <p className="text-red-400 text-[14px] text-center max-w-xs leading-relaxed">{cameraError}</p>
+          <p className="text-[#E8B04B] text-[18px] font-semibold text-center max-w-xs leading-relaxed">
+            <span aria-hidden="true">⚠ </span>{cameraError}
+          </p>
           <button type="button"
             onClick={() => { if (typeof window !== 'undefined') window.location.reload(); }}
-            className="px-6 py-2.5 rounded-lg bg-accent-teal text-[#0A0E17] font-bold text-[14px]">
+            className="px-6 py-2.5 rounded-lg bg-accent-teal text-[#0A0E17] font-bold text-[18px]">
             Retry
           </button>
         </div>
@@ -656,7 +698,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               {calibUI.jointChecklist.map((item: JointCheckItem) => (
                 <span
                   key={item.jointLabel}
-                  className="rounded-full px-3 py-1 text-[13px] font-semibold"
+                  className="rounded-full px-3 py-1 text-[18px] font-semibold"
                   style={{
                     background: item.pass ? 'rgba(34,197,94,0.25)' : 'rgba(232,176,75,0.25)',
                     color: item.pass ? '#22C55E' : '#E8B04B',
@@ -687,7 +729,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
           />
           {hud.stormActive && (
             <p
-              className="absolute left-1/2 -translate-x-1/2 z-20 text-[13px] font-black uppercase tracking-widest pointer-events-none"
+              className="absolute left-1/2 -translate-x-1/2 z-20 text-[18px] font-black uppercase tracking-widest pointer-events-none"
               style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 44}px + env(safe-area-inset-top, 0px))`, color: 'var(--gold)' }}
             >
               Chingari Toofan
@@ -800,8 +842,8 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               {/* Mute toggle, always visible — silences everything. */}
               <button
                 type="button"
-                onClick={() => { setMuted((m) => !m); cancelAllSpeech(); }}
-                className="absolute z-30 rounded-full bg-black/50 px-3 py-1.5 text-[13px] font-semibold text-white"
+                onClick={() => { const next = !muted; setMuted(next); setAudioMuted(next); cancelAllSpeech(); }}
+                className="absolute z-30 rounded-full bg-black/50 px-3 py-1.5 text-[18px] font-semibold text-white"
                 style={{ top: 'calc(12px + env(safe-area-inset-top, 0px))', right: '12px' }}
               >
                 {muted ? 'Unmute' : 'Mute'}
@@ -812,7 +854,10 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       )}
 
       {phase === 'done' && funEnabled && endScreenExtra && (
-        <div className="absolute inset-x-0 bottom-28 z-30 flex flex-col items-center gap-1 px-6 text-center pointer-events-none">
+        <div
+          className="absolute inset-x-4 bottom-28 z-30 flex flex-col items-center gap-1 rounded-xl bg-black/70 px-4 py-3 text-center pointer-events-none"
+          data-testid="nagada-end-screen"
+        >
           {endScreenExtra.rangaTilakEarned && (
             <p className="text-[18px] font-black text-[color:var(--gold)]">The Ranga Tilak earned!</p>
           )}
@@ -820,9 +865,14 @@ export function GameLayer({ onComplete }: GameLayerProps) {
             {endScreenExtra.embers} {endScreenExtra.embers === 1 ? 'ember' : 'embers'} ·{' '}
             {endScreenExtra.liveAnswered} clean {endScreenExtra.liveAnswered === 1 ? 'answer' : 'answers'}
           </p>
-          <p className="text-[18px] text-white/80">
-            Your best so far: {endScreenExtra.shelf.bestScore} · Tilaks earned: {endScreenExtra.shelf.pinsCollected}
+          <p className="text-[18px] text-white/90" aria-label={`Trophy shelf: ${endScreenExtra.shelf.pinsCollected} Tilaks earned, best score ${endScreenExtra.shelf.bestScore}`}>
+            <span aria-hidden="true" className="mr-1 text-[color:var(--gold)]">
+              {'●'.repeat(Math.min(endScreenExtra.shelf.pinsCollected, 10))}
+              {endScreenExtra.shelf.pinsCollected > 10 ? ` +${endScreenExtra.shelf.pinsCollected - 10}` : ''}
+            </span>
+            Tilaks earned: {endScreenExtra.shelf.pinsCollected} · Your best so far: {endScreenExtra.shelf.bestScore}
           </p>
+          <p className="text-[18px] text-white/80">Perform again to beat your best.</p>
         </div>
       )}
 

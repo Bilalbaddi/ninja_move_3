@@ -155,7 +155,10 @@ export function drawStormOverlay(
   now: number,
 ): void {
   ctx.save();
-  const pulse = 0.10 + 0.05 * Math.sin(now / 180);
+  // prefers-reduced-motion: a steady tint, no pulsing.
+  let reduced = false;
+  try { reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { reduced = false; }
+  const pulse = reduced ? 0.10 : 0.10 + 0.05 * Math.sin(now / 180);
   const grd = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.2, w / 2, h / 2, Math.max(w, h) * 0.75);
   grd.addColorStop(0, 'rgba(255,107,53,0)');
   grd.addColorStop(1, `rgba(255,107,53,${pulse})`);
