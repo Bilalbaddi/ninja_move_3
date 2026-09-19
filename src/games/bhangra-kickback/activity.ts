@@ -238,6 +238,9 @@ export interface ActivityCallbacks {
   onHUDUpdate: (hud: HUDState) => void;
   onPoseLost: (lost: boolean) => void;
   onComplete: (rawData: RawGameData) => void;
+  /** Display-only: the Joint Focus orb replaces the engine's own kick marker,
+   *  so the marker is not drawn a second time. Never read by any decision. */
+  orbsActive?: boolean;
 }
 
 export interface ActivityEngine extends PausableActivity {
@@ -311,6 +314,14 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   // detection decision anywhere in this file.
   let lastSwayEmitMs = -Infinity;
   let lastPhaseIndex = -1;
+  // Display-only: last emitted state of each compensation signal, so the bus
+  // only hears EDGES. Written and read only by _signal below.
+  const signalState: Record<string, boolean> = {};
+  function _signal(kind: string, active: boolean) {
+    if ((signalState[kind] ?? false) === active) return;
+    signalState[kind] = active;
+    eventBus?.emit('compensation', { kind, active });
+  }
 
   function _logRep(
     modeVal: 'base' | 'baisakhi', a: ActiveKick, now: number,
@@ -554,6 +565,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     const r = _step(a, roles, aspect, now, GAME.LOWER_WINDOW_MS);
     if (r?.kind === 'clean') _resolveBaseClean(a, now);
     else if (r?.kind === 'fault') _resolveBaseFault(a, now, r.reason);
+    else if (r?.kind === 'reached') eventBus?.emit('repStage', { cueId: `base-${a.idx}`, stage: 'lower' });
   }
 
   function _activateBaisakhi(idx: number, now: number) {
@@ -595,6 +607,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       const r = _step(a, roles, aspect, now, GAME.BAISAKHI_LOWER_WINDOW_MS);
       if (r?.kind === 'clean') _resolveBaisakhiClean(a, now);
       else if (r?.kind === 'fault') _resolveBaisakhiFault(a, now, r.reason);
+      else if (r?.kind === 'reached') eventBus?.emit('repStage', { cueId: `baisakhi-${a.idx}`, stage: 'lower' });
     }
     if (baisakhiIdx >= baisakhiSchedule.length && (!activeBaisakhi || activeBaisakhi.resolved)) {
       mode = 'idle';
@@ -775,6 +788,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     // just also surfaced to the React overlay. Never fed back into scoring.
     let liveRangeFrac: number | null = null;
     let activeLegForHud: 'LEFT' | 'RIGHT' | null = null;
+    let leanSignalNow = false;
+    let wrongLegSignalNow = false;
 
     if (activeKick && !activeKick.resolved && cal && roles) {
       const deadline = activeKick.phase === 'KICK' ? activeKick.deadlineMs : activeKick.lowerDeadlineMs;
@@ -782,16 +797,26 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       const flashAlpha = now - lastResolveMs < 250 ? Math.max(0, 1 - (now - lastResolveMs) / 250) : 0;
       const { hip, knee } = _legLandmarks(roles, activeKick.leg);
       const mark = _markPos(hip, activeKick.leg, aspect);
-      drawKickMark(ctx, w, h, mark.x, mark.y, cal.markRadius, activeKick.phase, windowFrac, flashAlpha);
+      if (!callbacks.orbsActive) drawKickMark(ctx, w, h, mark.x, mark.y, cal.markRadius, activeKick.phase, windowFrac, flashAlpha);
 
       const extension = _extension(hip, knee, aspect);
       const leaningNow = activeKick.phase === 'KICK' && _leaning(roles, activeKick.leg, aspect, now);
+      leanSignalNow = leaningNow;
+      // Wrong-leg: the leg that was NOT called is the one that got to the marker
+      // while the called leg did not. Display only (red word "Use your X leg").
+      if (activeKick.phase === 'KICK') {
+        const other = _legLandmarks(roles, activeKick.leg === 'LEFT' ? 'RIGHT' : 'LEFT');
+        wrongLegSignalNow = extension < GAME.EXTENSION_TARGET_K && _extension(other.hip, other.knee, aspect) >= GAME.EXTENSION_TARGET_K;
+      }
       const kickFrac = leaningNow ? 0 : Math.max(0, Math.min(1, extension / GAME.EXTENSION_TARGET_K));
       const reached = !leaningNow && extension >= GAME.EXTENSION_TARGET_K;
       drawKickIndicator(ctx, w, h, hip.x, hip.y, kickFrac, reached);
       liveRangeFrac = kickFrac;
       activeLegForHud = activeKick.leg;
     }
+
+    _signal('lean', leanSignalNow);
+    _signal('wrong-leg', wrongLegSignalNow);
 
     const baisakhiFade = baisakhiFlashStartMs > 0 ? Math.max(0, 1 - (now - baisakhiFlashStartMs) / GAME.BAISAKHI_FLASH_MS) : 0;
     if (baisakhiFade > 0) drawBaisakhiBeatFlash(ctx, w, h, baisakhiFade);

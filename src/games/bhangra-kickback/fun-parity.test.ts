@@ -25,11 +25,13 @@ import { ActBannerTracker } from '@/lib/fun/act-banner';
 import { ParticlePool } from '@/lib/fun/particles';
 import { AudioManager, type AudioPlayerHandle } from '@/lib/fun/audio-manager';
 import { recordRun } from '@/lib/fun/trophy-shelf';
+import { OrbController, wireOrbs } from '@/lib/joint-focus/orbs';
+import { createBhangraOrbRules, bhangraOrbScale } from '@/config/games/bhangra-kickback.orbs';
 import {
   driveRound, cleanPerformerFrame, scriptedSlowKickerPerformer, scriptedRealisticSpecialMomentPerformer,
   scriptedSmallCompensationPerformer, halfRangePose, sidewaysLiftPose,
   staticPose, scriptedTorsoLeanPerformer, scriptedOppositeLegPerformer, makeActivityHarness,
-  BAISAKHI_BEAT_START_MS,
+  BAISAKHI_BEAT_START_MS, fixtureCalibrationData,
 } from './test-helpers';
 import type { RawGameData } from './types';
 
@@ -75,6 +77,10 @@ function wireRealFunLayer(bus: GameEventBus): void {
     },
     createPlayer: () => fakePlayer,
   });
+
+  // The green-orb / red-band layer, wired through the same wireOrbs the game layer uses.
+  const orbCal = fixtureCalibrationData();
+  wireOrbs(bus, new OrbController({ rules: createBhangraOrbRules(orbCal), scale: bhangraOrbScale(orbCal) }));
 
   bus.on('cue', () => { acts.update(0); }); // exercised; result never fed back anywhere
   bus.on('repScored', () => {

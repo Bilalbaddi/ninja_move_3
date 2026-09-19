@@ -46,6 +46,9 @@ import { recordRun, getTrophyShelf, type TrophyShelfRecord } from '@/lib/fun/tro
 import { SpotlightRenderer } from '@/lib/joint-focus/spotlight';
 import { rangeGaugePercent } from '@/lib/joint-focus/range-gauge';
 import { bodyMapStateFor, BODY_MAP_IDLE, type BodyMapState } from '@/lib/joint-focus/body-map';
+import { createOrbRuntime, type OrbRuntime } from '@/lib/joint-focus/orb-runtime';
+import { setOrbTonesMuted } from '@/lib/joint-focus/orb-tones';
+import { createBhangraOrbRules, bhangraOrbScale } from '@/config/games/bhangra-kickback.orbs';
 
 type Phase = 'init' | 'loading' | 'calib' | 'playing' | 'done';
 
@@ -118,9 +121,10 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   useEffect(() => {
     mutedRef.current = muted;
     setAudioMuted(muted); // silences the engine's own sfx/speech too
+    setOrbTonesMuted(muted); // and the orb tones
   }, [muted]);
   // Never leak the module-level mute flag into the next mount.
-  useEffect(() => () => setAudioMuted(false), []);
+  useEffect(() => () => { setAudioMuted(false); setOrbTonesMuted(false); }, []);
   const reducedMotionRef = useRef(reducedMotion);
   useEffect(() => {
     reducedMotionRef.current = reducedMotion;
@@ -143,6 +147,8 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   const hudRef = useRef(hud);
   useEffect(() => { hudRef.current = hud; }, [hud]);
   const lastLandmarksRef = useRef<NormalizedLandmark[] | null>(null);
+  // When the newest pose sample was taken — the orb layer refuses to draw from a sample > 500 ms old.
+  const lastLandmarksAtRef = useRef(0);
 
   // window.__KRIYA_DIAG() — per-rep log, calibration log, seed and ceilings.
   useEffect(() => {
@@ -200,6 +206,9 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     });
     const particles = new ParticlePool(48);
     const spotlight = new SpotlightRenderer();
+    // Green orb / red band — built at calibration (it needs the patient's scale),
+    // and only when the fun layer is on. A picture of engine events, never a source of them.
+    let orbRuntime: OrbRuntime | null = null;
     // Only genuinely NEW voice lines go through this manager — every sound
     // Section 5 asks for that already has a direct call in activity.ts
     // (mark-appear, scored, incomplete, beat-collected, Baisakhi start,
@@ -230,8 +239,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         if (next.showBanner) audioManager.play(BHANGRA_KICKBACK_THEME.voiceLineKeys.actChange);
       });
       bus.on('repScored', () => {
-        streakMeter.onClean();
-        if (!reducedMotionRef.current) particles.spawn({ x: 0.5, y: 0.5, vx: 0, vy: -40, lifeMs: 600, kind: 'burst' });
+        streakMeter.onClean(); // the burst itself now bursts from the orb (orb-runtime.ts)
       });
       bus.on('repMissed', () => { streakMeter.onMiss(); });
       streakMeter.onEvent((e) => {
@@ -291,6 +299,10 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               ctx.restore();
             }
           }
+          if (orbRuntime) {
+            const sample = lm ? { lm, atMs: lastLandmarksAtRef.current } : null;
+            orbRuntime.frame(ctx, canvas.width, canvas.height, performance.now(), sample);
+          }
           if (!reducedMotionRef.current) particles.update(16);
           if (!reducedMotionRef.current) particles.forEachActive((p) => {
             ctx.save();
@@ -344,6 +356,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         let fresh = false;
         if (result?.landmarks?.length > 0) { lastLandmarks = result.landmarks[0]; fresh = true; }
         lastLandmarksRef.current = fresh ? lastLandmarks : null; // read-only, for the fun-layer rAF loop only
+        if (fresh) lastLandmarksAtRef.current = now;
         deliver(fresh ? lastLandmarks : null, ctx, canvas.width, canvas.height);
       } catch {
         deliver(null, ctx, canvas.width, canvas.height);
@@ -451,6 +464,12 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         setPhase('playing');
         if (funEnabled) speak('Let\'s dance!', 'normal');
         recorderRef.current?.begin(calData, { base: _buildBaseSchedule(), baisakhi: _buildBaisakhiSchedule() });
+        if (funEnabled) {
+          orbRuntime = createOrbRuntime({
+            bus, rules: createBhangraOrbRules(calData), scale: bhangraOrbScale(calData),
+            reducedMotion: () => reducedMotionRef.current, isMuted: () => mutedRef.current, particles,
+          });
+        }
         void acquireWakeLock();
         engines.activity!.startGame(calData);
         if (funEnabled) { animFrameId = requestAnimationFrame(funRenderLoop); }
@@ -463,6 +482,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       onHUDUpdate: hudState => { if (alive) setHud(hudState); },
       onPoseLost: lost => { if (alive) setPoseLost(lost); },
       onComplete: rawData => { if (alive) finishGame(rawData); },
+      orbsActive: funEnabled, // the orb replaces the engine's own kick marker
     }, bus);
     liveRepLogRef.current = () => engines.activity?.getRawData().repLog ?? [];
 
@@ -548,6 +568,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       engines.activity?.stop();
       stopDetLoop();
       if (animFrameId !== null) { cancelAnimationFrame(animFrameId); animFrameId = null; }
+      orbRuntime?.dispose();
       bus.removeAllListeners();
       if (stream) stream.getTracks().forEach(t => t.stop());
     };
