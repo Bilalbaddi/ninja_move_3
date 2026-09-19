@@ -202,7 +202,7 @@ export function scriptedSlowKickerPerformer() {
     const rel = elapsedMs - schedule[idx].timeMs;
     const kickWindow = schedule[idx].windowMs;
     const rampUpMs = kickWindow * 0.8;
-    const lowerMs = LOWER_WINDOW_MS * 0.8;
+    const lowerMs = 720; // a quick lowering — the cue-locked trace jumps to rest at the next cue anyway
     let back: number;
     if (rel < rampUpMs) back = target * (rel / rampUpMs);
     else if (rel < rampUpMs + lowerMs) back = target * (1 - (rel - rampUpMs) / lowerMs);

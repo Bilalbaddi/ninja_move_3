@@ -31,8 +31,7 @@ describe('rest latch (Kabaddi)', () => {
     const { raw } = run(restFrac, (k) => normalShape(k, 1.3));
     expect(raw!.repLog).toHaveLength(TOTAL_CUES);
     // The base round: nothing is locked out. (The special moment's own lower window is D4's.)
-    // (The last base rep lowers across 0:20 on the old lower window; D4 gives it room.)
-    expect(raw!.repLog.filter((r) => r.mode === 'base' && r.result === 'clean').length).toBeGreaterThanOrEqual(BASE_N - 1);
+    expect(raw!.repLog.filter((r) => r.mode === 'base' && r.result === 'clean')).toHaveLength(BASE_N);
   });
 
   it('a rep that cannot start because the knees never came down logs not-returned-to-rest, never a silent rise-timeout', () => {

@@ -17,9 +17,11 @@
  *    `returnFraction` of the excursion (peak - baseline) — capped safely under
  *    the target, so re-arming can never happen while still at the top.
  *
- * Hysteresis: it ARMS at that threshold and DISARMS only once the signal has
- * crossed the target and stayed there for `confirmMs` (the engine's own
- * sustained-crossing time). Between the two it does not chatter.
+ * Hysteresis: it ARMS at that threshold and DISARMS only when the engine
+ * consumes a crossing of the target (`consume()`, called when a rep is credited its
+ * reach). Between the two it does not chatter. A movement already under way when its
+ * cue lands is therefore still that cue's rep — but it can be credited only once,
+ * because the crossing that credits it disarms the gate until the body is back at rest.
  *
  * For a patient whose resting level is inside the absolute tolerance — which is
  * every patient the earlier gate worked for — the threshold IS the absolute
@@ -43,8 +45,6 @@ export interface RestGateConfig {
   maxThresholdFrac?: number;
   /** How far back the resting level is read from. */
   baselineWindowMs?: number;
-  /** A run at/above target must last this long to disarm the gate. */
-  confirmMs: number;
 }
 
 export const REST_GATE_DEFAULTS = {
@@ -64,10 +64,8 @@ export class RestGate {
   private readonly minExcursion: number;
   private readonly maxThreshold: number;
   private readonly windowMs: number;
-  private confirmMs: number;
 
   private armedNow = true;
-  private confirmedThisFrame = false;
   // Monotonic deque (increasing v): front is the minimum over the window.
   private window: Sample[] = [];
   private restLevel: number | null = null;
@@ -83,12 +81,10 @@ export class RestGate {
     this.minExcursion = (cfg.minExcursionFrac ?? REST_GATE_DEFAULTS.minExcursionFrac) * cfg.target;
     this.maxThreshold = (cfg.maxThresholdFrac ?? REST_GATE_DEFAULTS.maxThresholdFrac) * cfg.target;
     this.windowMs = cfg.baselineWindowMs ?? REST_GATE_DEFAULTS.baselineWindowMs;
-    this.confirmMs = cfg.confirmMs;
   }
 
   reset(): void {
     this.armedNow = true;
-    this.confirmedThisFrame = false;
     this.window = [];
     this.restLevel = null;
     this.runStartMs = null;
@@ -96,22 +92,25 @@ export class RestGate {
     this.peak = 0;
   }
 
-  /** The sustained-crossing time may change frame to frame (the engine lengthens
-   *  it while the pose stream is very noisy); the gate must use the same one. */
-  setConfirmMs(ms: number): void { this.confirmMs = ms; }
-
   /** True while the body is at rest and ready for a fresh rep. */
   get armed(): boolean { return this.armedNow; }
 
-  /** True when a crossing may be credited on THIS frame: armed, or the frame on
-   *  which a crossing that began while armed was just confirmed (the engine's
-   *  own sustained-crossing check runs after this gate on the same frame). */
-  get reachable(): boolean { return this.armedNow || this.confirmedThisFrame; }
+  /** The engine credited a rep's reach from this crossing: the body is no longer at
+   *  rest until it comes back down. */
+  consume(): void {
+    if (!this.armedNow) return;
+    this.armedNow = false;
+    if (this.runStartMs === null) {
+      // A reach with no run in view (cannot happen with the engine's own sustained
+      // crossing, which is at least as strict): take the excursion from here.
+      this.baseline = this.restLevel ?? this.peak;
+    }
+    this.runStartMs = null;
+  }
 
   /** No usable landmarks this frame: not evidence the crossing is still held. */
   blind(): void {
     this.runStartMs = null;
-    this.confirmedThisFrame = false;
   }
 
   /** The level below which the body counts as back at rest for the current
@@ -129,8 +128,6 @@ export class RestGate {
   }
 
   update(signal: number, now: number): void {
-    this.confirmedThisFrame = false;
-
     // Rolling minimum of the signal: the level the patient rests at.
     while (this.window.length > 0 && this.window[this.window.length - 1].v >= signal) this.window.pop();
     this.window.push({ t: now, v: signal });
@@ -144,10 +141,6 @@ export class RestGate {
           this.peak = signal;
         }
         if (signal > this.peak) this.peak = signal;
-        if (now - this.runStartMs >= this.confirmMs) {
-          this.armedNow = false;
-          this.confirmedThisFrame = true;
-        }
       } else {
         this.runStartMs = null;
         this.restLevel = this.window[0].v;

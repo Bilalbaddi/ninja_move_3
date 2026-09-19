@@ -69,7 +69,7 @@ describe('cue boundaries: a rep spanning one is judged on its merits, and one mo
   it('knees that stay up across 0:20 (slower than the lower window) are NOT credited on the spot', () => {
     // Was credited 1 (unverified, at the boundary) — and the Final Raid's first
     // rep could then read the same raised knees as its own rise.
-    const r = runCase(byName('knees stay up across 0:20 (slow 2.2s lowering), nothing else')).row;
+    const r = runCase(byName('knees stay up across 0:20 (slow 4s lowering), nothing else')).row;
     expect(r.credited).toBe(0);
     expect(r.outcomes).not.toContain('.');
   });

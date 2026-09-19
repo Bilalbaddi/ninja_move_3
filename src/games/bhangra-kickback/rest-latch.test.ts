@@ -42,8 +42,7 @@ describe('rest latch (Bhangra)', () => {
     const { raw } = run(restExt, (k) => normalShape(k, 1.3));
     expect(raw!.repLog).toHaveLength(TOTAL_CUES);
     // The base round: nothing is locked out. (The special moment's own lower window is D4's.)
-    // (The last base rep lowers across 0:20 on the old lower window; D4 gives it room.)
-    expect(raw!.repLog.filter((r) => r.mode === 'base' && r.result === 'clean').length).toBeGreaterThanOrEqual(BASE_N - 1);
+    expect(raw!.repLog.filter((r) => r.mode === 'base' && r.result === 'clean')).toHaveLength(BASE_N);
     // Neither leg ends up locked out: both legs score in the base round.
     expect(new Set(raw!.repLog.filter((r) => r.result === 'clean' && r.mode === 'base').map((r) => r.leg))).toEqual(new Set(['LEFT', 'RIGHT']));
   });

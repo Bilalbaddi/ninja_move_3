@@ -67,15 +67,24 @@ export const GAME = {
   // as the relative gap of each phase (20 cues cannot sit that far apart before
   // 0:20 — see lib/game/cue-cadence.ts).
   CADENCE_MS: [2100, 1700, 1300] as const,
-  LOWER_WINDOW_MS: 900,
-  // Grace before the LOWER clock's countdown effectively starts, so a
-  // natural pause at the top of the tuck (a reverse crunch holds briefly at
-  // full curl) doesn't eat into the 900ms lowering window. Modest — this is
-  // a tempo test, not a hold test.
-  HOLD_GRACE_MS: 400,
+  // How long a rep that reached the marker has to come back to rest — from the
+  // moment it reached, so it already includes the natural pause at the top of a
+  // reverse crunch (the old separate HOLD_GRACE_MS is folded into it). Sized for a
+  // 40-70 year old lowering "with control": 900 ms was a tempo test they failed
+  // while doing the rep right.
+  LOWER_WINDOW_MS: 1600,
+  // The lower window runs from the moment the DESCENT begins (the signal has fallen
+  // DESCENT_DROP_FRAC of the marker's reach below the peak), not from the instant the
+  // marker was first crossed — otherwise the rest of the rise and any pause at the top
+  // are charged to the lowering. Until the descent begins the rep may hold at the top for
+  // at most TOP_HOLD_MAX_MS.
+  DESCENT_DROP_FRAC: 0.15,
+  TOP_HOLD_MAX_MS: 2000,
   FINAL_RAID_RISE_WINDOW_FIRST: 1000,
   FINAL_RAID_RISE_WINDOW_LAST: 750,
-  FINAL_RAID_LOWER_WINDOW_MS: 500,
+  // The Final Raid's lower window: still quick, but a controlled lowering, not the
+  // 500 ms nobody can meet with control.
+  FINAL_RAID_LOWER_WINDOW_MS: 1100,
   FINAL_RAID_FLASH_MS: 900,
   EMA_LIMB: 0.5,
   // SUSTAINED CROSSING: the tuck signal must sit at or past the marker for
@@ -139,6 +148,10 @@ interface ActiveTuck {
   phase: 'RISE' | 'LOWER';
   phaseStartMs: number;
   lowerDeadlineMs: number;
+  // The lower window this rep was given, and when its descent began (null while it is
+  // still rising or holding at the top).
+  lowerWindowMs: number;
+  descentStartMs: number | null;
   resolved: boolean;
   shoulderFaulted: boolean;
   // Last frame this tuck was processed (sighted or blind). Used to extend
@@ -303,7 +316,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   // cues. It is fed on EVERY sighted frame (see _onFrame), not only while a rep
   // is open, and judges the return against the patient's own resting level — see
   // lib/game/rest-gate.ts.
-  let restGate = new RestGate({ target: 1, absTol: 0, confirmMs: GAME.RISE_CONFIRM_MS });
+  let restGate = new RestGate({ target: 1, absTol: 0 });
   // How jittery the raw tuck signal is right now — see GAME.RISE_CONFIRM_NOISY_MS.
   const fracNoise = new SignalNoise();
   function _confirmMs(): number {
@@ -357,7 +370,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     lastResolveMs = -9999;
     isPoseLost = false;
     trailing = null;
-    restGate = new RestGate({ target: 1, absTol: _lowerTolFrac(), confirmMs: GAME.RISE_CONFIRM_MS });
+    restGate = new RestGate({ target: 1, absTol: _lowerTolFrac() });
     fracNoise.reset();
     repLog = [];
     lastPhaseIndex = -1;
@@ -503,7 +516,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   function _activateBase(idx: number, now: number) {
     activeBase = {
       idx, startMs: now, deadlineMs: now + baseSchedule[idx].windowMs,
-      phase: 'RISE', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false, shoulderFaulted: false,
+      phase: 'RISE', phaseStartMs: now, lowerDeadlineMs: 0, lowerWindowMs: 0, descentStartMs: null, resolved: false, shoulderFaulted: false,
       lastSeenMs: now,
       cueElapsedMs: now - startTime, peakSignal: 0, reachedSinceMs: null, shoulderOverSinceMs: null,
       restSeen: restGate.armed,
@@ -583,12 +596,16 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     if (restGate.armed) a.restSeen = true;
 
     if (a.phase === 'RISE') {
-      if (frac >= 1 && restGate.reachable) {
+      if (frac >= 1 && restGate.armed) {
         if (a.reachedSinceMs === null) a.reachedSinceMs = now;
         if (now - a.reachedSinceMs >= _confirmMs()) {
+          restGate.consume();
           a.phase = 'LOWER';
           a.phaseStartMs = now;
-          a.lowerDeadlineMs = now + lowerWindowMs;
+          a.lowerWindowMs = lowerWindowMs;
+          a.descentStartMs = null;
+          // Until the descent begins the rep may hold at the top for a while.
+          a.lowerDeadlineMs = now + GAME.TOP_HOLD_MAX_MS;
           a.reachedAtMs = now - startTime;
           return { kind: 'reached' };
         }
@@ -602,6 +619,12 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       return null;
     }
 
+    if (a.descentStartMs === null && frac <= a.peakSignal - GAME.DESCENT_DROP_FRAC) {
+      // The descent has begun: from here the rep has its full lower window.
+      a.descentStartMs = now;
+      a.phaseStartMs = now;
+      a.lowerDeadlineMs = now + a.lowerWindowMs;
+    }
     if (restGate.armed) return { kind: 'lowered' };
     if (now >= a.lowerDeadlineMs) return { kind: 'fault', reason: 'lower-timeout' };
     return null;
@@ -616,7 +639,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     }
     const a = activeBase;
     if (!a || a.resolved) return;
-    const r = _step(a, frac, shoulderY, now, GAME.HOLD_GRACE_MS + GAME.LOWER_WINDOW_MS);
+    const r = _step(a, frac, shoulderY, now, GAME.LOWER_WINDOW_MS);
     if (r?.kind === 'lowered') _resolveBaseClean(a, now);
     else if (r?.kind === 'fault') _resolveBaseFault(a, now, r.reason);
     else if (r?.kind === 'reached') { _settleTrailingOnReach(now); eventBus?.emit('repStage', { cueId: `base-${a.idx}`, stage: 'lower' }); }
@@ -625,7 +648,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   function _activateFinalRaid(idx: number, now: number) {
     activeFinalRaid = {
       idx, startMs: now, deadlineMs: now + finalRaidSchedule[idx].windowMs,
-      phase: 'RISE', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false, shoulderFaulted: false,
+      phase: 'RISE', phaseStartMs: now, lowerDeadlineMs: 0, lowerWindowMs: 0, descentStartMs: null, resolved: false, shoulderFaulted: false,
       lastSeenMs: now,
       cueElapsedMs: now - startTime, peakSignal: 0, reachedSinceMs: null, shoulderOverSinceMs: null,
       restSeen: restGate.armed,
@@ -873,10 +896,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
 
     // The rest gate reads every sighted frame, rep open or not — so a patient
     // who comes back to rest BETWEEN cues is seen doing it.
-    if (frac !== null) {
-      restGate.setConfirmMs(_confirmMs());
-      restGate.update(frac, now);
-    } else restGate.blind();
+    if (frac !== null) restGate.update(frac, now); else restGate.blind();
 
     // Final Raid trigger — unconditional, evaluated exactly once at 0:20.
     if (!finalRaidChecked && elapsed >= GAME.FINAL_RAID_START_MS) {
