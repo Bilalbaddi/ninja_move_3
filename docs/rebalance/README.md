@@ -41,8 +41,8 @@ other rep of a 400 ms rise / 100 ms hold / 1100 ms lower finishes before the nex
   |---|---|---|---|
   | adaptive 60→140 ms (as shipped) | 8 / 200 seeds credit a rep | 12 / 200 | none at medium |
   | flat 60 ms | 52 / 200 | 111 / 200 | none |
-  | noisy trigger scaled to the target (0.114) + 200 ms | 1 / 500 | 2 / 500 | medium: slow kicker 9.91 → 8.24 of 10, genuine 16 → 15.7 |
-  | + a 1.5 s noisy latch, 200 ms | 0 / 400 | 0 / 400 | medium: same cost |
+  | noisy trigger scaled to the target (0.114) + 200 ms | 1 / 500 | 2 / 500 | medium: slow kicker 9.91 → 9.50 of 10, genuine 16 → 15.84 |
+  | + a 1.5 s noisy latch, 200 ms | 0 / 400 | 0 / 400 | medium: slow kicker 9.91 → 8.24, genuine 16 → 15.69 |
 
   Tightening the lean allowance (0.15 → 0.08) changed nothing: the leak is the no-movement noise floor
   (no-movement leaks as often as lean), not the lean gate. The only variant that closed it made genuine
