@@ -45,6 +45,9 @@ import { GameEventBus } from '@/lib/fun/event-bus';
 import { StreakMeter, type StreakMeterState } from '@/lib/fun/streak-meter';
 import { ActBannerTracker, type ActBannerState } from '@/lib/fun/act-banner';
 import { ParticlePool } from '@/lib/fun/particles';
+import { createOrbRuntime, type OrbRuntime } from '@/lib/joint-focus/orb-runtime';
+import { setOrbTonesMuted } from '@/lib/joint-focus/orb-tones';
+import { createKabaddiOrbRules, kabaddiOrbScale } from '@/config/games/kabaddi-raiders-haryana.orbs';
 import { AudioManager } from '@/lib/fun/audio-manager';
 import { recordRun, getTrophyShelf, type TrophyShelfRecord } from '@/lib/fun/trophy-shelf';
 import { pickCosmetics, type CosmeticPick, type SafeWindow } from '@/lib/fun/cosmetic-scheduler';
@@ -165,7 +168,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   // Mute silences EVERYTHING: the module-level flag in audio.ts guards every
   // tone and utterance, including the ones activity.ts/calibration.ts fire
   // directly, and cancels any speech already in flight.
-  useEffect(() => { mutedRef.current = muted; setAudioMuted(muted); }, [muted]);
+  useEffect(() => { mutedRef.current = muted; setAudioMuted(muted); setOrbTonesMuted(muted); }, [muted]);
   // The live activity engine, for READ-ONLY diagnostics (getRawData()).
   const activityRef = useRef<ActivityEngine | null>(null);
 
@@ -174,6 +177,8 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   const hudRef = useRef(hud);
   useEffect(() => { hudRef.current = hud; }, [hud]);
   const lastLandmarksRef = useRef<NormalizedLandmark[] | null>(null);
+  // When the newest pose sample was taken — the orb layer refuses to draw from one > 500 ms old.
+  const lastLandmarksAtRef = useRef(0);
   const reducedMotionRef = useRef(reducedMotion);
   useEffect(() => { reducedMotionRef.current = reducedMotion; }, [reducedMotion]);
 
@@ -265,6 +270,9 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     });
     const particles = new ParticlePool(48);
     const spotlight = new SpotlightRenderer();
+    // Green tuck orb / return orb / red shoulder zone — built at calibration (it needs the
+    // patient's scale), only when the fun layer is on. A picture of engine events, never a source.
+    let orbRuntime: OrbRuntime | null = null;
     // Every sound this game already fires directly from audio.ts (marker
     // appear, tuck scored, momentum fault, raid point, Final Raid start,
     // complete chime) keeps firing from there unchanged — wiring the same
@@ -317,9 +325,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         setDefendersSlipped((n) => n + 1);
         // prefers-reduced-motion: the whiff burst is the only moving cosmetic
         // here, so it is simply not spawned rather than animated slower.
-        if (!reducedMotionRef.current) {
-          particles.spawn({ x: 0.5, y: 0.5, vx: 0, vy: -35, lifeMs: 600, kind: 'burst' });
-        }
+        // (the burst itself now bursts from the orb — orb-runtime.ts)
       });
       bus.on('repMissed', (p) => {
         streakMeter.onMiss();
@@ -399,6 +405,10 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               ctx.restore();
             }
           }
+          if (orbRuntime) {
+            const sample = lm ? { lm, atMs: lastLandmarksAtRef.current } : null;
+            orbRuntime.frame(ctx, canvas.width, canvas.height, performance.now(), sample);
+          }
           if (!reducedMotionRef.current) particles.update(16);
           particles.forEachActive((p) => {
             ctx.save();
@@ -452,6 +462,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         let fresh = false;
         if (result?.landmarks?.length > 0) { lastLandmarks = result.landmarks[0]; fresh = true; }
         lastLandmarksRef.current = fresh ? lastLandmarks : null; // read-only, for the fun-layer rAF loop only
+        if (fresh) lastLandmarksAtRef.current = now;
         deliver(fresh ? lastLandmarks : null, ctx, canvas.width, canvas.height);
       } catch {
         deliver(null, ctx, canvas.width, canvas.height);
@@ -544,6 +555,12 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         if (!alive || roundStarted) return;
         roundStarted = true;
         setPhase('playing');
+        if (funEnabled) {
+          orbRuntime = createOrbRuntime({
+            bus, rules: createKabaddiOrbRules(calData), scale: kabaddiOrbScale(calData),
+            reducedMotion: () => reducedMotionRef.current, isMuted: () => mutedRef.current, particles,
+          });
+        }
         wakeLockWanted = true;
         void acquireWakeLock();
         // The intro line, once per session: short, skippable (the Mute button
@@ -567,6 +584,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       stopDetectionLoop:  stopDetLoop,
       onHUDUpdate: hudState => { if (alive) setHud(hudState); },
       isReducedMotion: () => reducedMotionRef.current,
+      orbsActive: funEnabled, // the orb replaces the engine's own knee marker + shoulder indicator
       onPoseLost:  lost     => { if (alive) setPoseLost(lost); },
       onComplete:  rawData  => { if (alive) finishGame(rawData); },
     }, bus);
@@ -660,6 +678,8 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       wakeLockWanted = false;
       void releaseWakeLock();
       setAudioMuted(false);
+      setOrbTonesMuted(false);
+      orbRuntime?.dispose();
       activityRef.current = null;
       engines.activity?.stop();
       stopDetLoop();

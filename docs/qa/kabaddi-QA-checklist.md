@@ -155,3 +155,25 @@ are lower bounds and a real device will be slower):
       reported numbers must be identical.
 - [ ] The Raider's Kambal is presented when at least one raid point is earned,
       and "Your best so far" survives a page reload.
+
+## Orb feedback (green tuck orb, return orb, red shoulder zone)
+
+Needs a real device and camera. Play a round with the fun layer on (default).
+
+- [ ] Does the green orb sit where the knees should go (above the resting
+      knees, at the tuck marker)?
+- [ ] Does it burst (checkmark and "Good tuck") only on a good rep, and never
+      on a rep that scored nothing?
+- [ ] Does the red zone light over the head and shoulders when you cheat the
+      movement on purpose (lift the shoulders off the mat while tucking)?
+      Does it stay dark on a clean tuck with only a natural small head lift?
+- [ ] Is the orb, its word and the red zone readable at arm's length on a phone?
+- [ ] Once your knees reach the marker, does a dimmer "Lower back down" orb
+      appear at your resting knee position, so you know the rep is not done?
+- [ ] Does the orb stay put (no sliding) for the whole rep, even if you shuffle
+      slightly?
+- [ ] Does the orb fade if your hips leave the frame, rather than drifting?
+- [ ] With `?fun=0`, are there no orbs and does the old knee marker and
+      shoulder indicator show exactly as before?
+- [ ] With reduced motion on, do the orbs stop pulsing and the burst just fades?
+- [ ] Do the reported numbers match between `?fun=0` and the default?

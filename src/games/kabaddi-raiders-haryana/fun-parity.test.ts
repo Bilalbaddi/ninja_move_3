@@ -22,8 +22,10 @@ import { ParticlePool } from '@/lib/fun/particles';
 import { AudioManager, type AudioPlayerHandle } from '@/lib/fun/audio-manager';
 import { SpotlightRenderer } from '@/lib/joint-focus/spotlight';
 import { recordRun } from '@/lib/fun/trophy-shelf';
+import { OrbController, wireOrbs } from '@/lib/joint-focus/orbs';
+import { createKabaddiOrbRules, kabaddiOrbScale } from '@/config/games/kabaddi-raiders-haryana.orbs';
 import {
-  makeActivityHarness, driveRound, cleanPerformerFrame, staticSupinePose,
+  makeActivityHarness, driveRound, fixtureCalibrationData, cleanPerformerFrame, staticSupinePose,
   scriptedHalfRangePerformer, scriptedSlowPerformer, scriptedCrunchOnlyPerformer,
   scriptedHipCurlOnlyPerformer, scriptedTuckWithNaturalHeadLiftPerformer, scriptedFinalRaidSlowPerformer, kneesHeldUpBouncingFrame, momentumSwingFrame,
   armsHuggingKneesFrame,
@@ -67,6 +69,10 @@ function wireRealFunLayer(bus: GameEventBus): void {
     },
     createPlayer: () => fakePlayer,
   });
+
+  // The green-orb / return-orb / red-zone layer, wired through the same wireOrbs the game layer uses.
+  const orbCal = fixtureCalibrationData();
+  wireOrbs(bus, new OrbController({ rules: createKabaddiOrbRules(orbCal), scale: kabaddiOrbScale(orbCal) }));
 
   bus.on('cue', () => {
     acts.update(0);

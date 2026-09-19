@@ -201,6 +201,10 @@ export interface ActivityCallbacks {
   /** prefers-reduced-motion: when it returns true the Final Raid screen flash
    *  is not drawn. Cosmetic only — never read by anything that scores. */
   isReducedMotion?: () => boolean;
+  /** Display-only: the Joint Focus orb replaces the engine's own knee marker and
+   *  shoulder-grounded indicator, so they are not drawn a second time. Never read
+   *  by any decision. */
+  orbsActive?: boolean;
 }
 
 export interface ActivityEngine extends PausableActivity {
@@ -295,6 +299,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     limbEma.shoulderX = limbEma.shoulderY = 0;
     limbEma.primed = false;
     lastEmaMs = 0;
+    for (const k of Object.keys(signalState)) delete signalState[k];
 
     restThighAngleLive = 0;
     restShoulderYLive = 0;
@@ -414,6 +419,15 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
 
   /** The glowing marker, drawn from the LIVE hip and the live resting angle,
    *  so what the patient sees is exactly where the gate is. */
+  // Display-only: last emitted state of each compensation signal, so the bus
+  // only hears EDGES. Written and read only by _signal.
+  const signalState: Record<string, boolean> = {};
+  function _signal(kind: string, active: boolean) {
+    if ((signalState[kind] ?? false) === active) return;
+    signalState[kind] = active;
+    eventBus?.emit('compensation', { kind, active });
+  }
+
   function _markPos(hip: Vec2, aspect: number): Vec2 {
     if (!cal) return { x: 0, y: 0 };
     const a = restThighAngleLive + _targetAngle();
@@ -561,6 +575,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     const r = _step(a, frac, shoulderY, now, GAME.HOLD_GRACE_MS + GAME.LOWER_WINDOW_MS);
     if (r?.kind === 'lowered') _resolveBaseClean(a, now);
     else if (r?.kind === 'fault') _resolveBaseFault(a, now, r.reason);
+    else if (r?.kind === 'reached') eventBus?.emit('repStage', { cueId: `base-${a.idx}`, stage: 'lower' });
   }
 
   function _activateFinalRaid(idx: number, now: number) {
@@ -619,6 +634,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       const r = _step(a, frac, shoulderY, now, GAME.FINAL_RAID_LOWER_WINDOW_MS);
       if (r?.kind === 'lowered') _resolveFinalRaidLowered(a, now);
       else if (r?.kind === 'fault') _resolveFinalRaidFault(a, now, r.reason);
+      else if (r?.kind === 'reached') eventBus?.emit('repStage', { cueId: `final-raid-${a.idx}`, stage: 'lower' });
     }
     if (finalRaidIdx >= finalRaidSchedule.length && (!activeFinalRaid || activeFinalRaid.resolved)) {
       mode = 'idle';
@@ -812,6 +828,12 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     }
     _stepTrailing(frac, shoulderY, now);
 
+    // Display-only edge of the shoulder-momentum gate's OWN sustained-lift test
+    // (_updateShoulderGate, already run above): true while the active rep's
+    // shoulders have been off the mat for RISE_CONFIRM_MS. Nothing here decides.
+    _signal('shoulder-lift', !!(activeTuck && !activeTuck.resolved && activeTuck.shoulderOverSinceMs !== null
+      && now - activeTuck.shoulderOverSinceMs >= GAME.RISE_CONFIRM_MS));
+
     // Read-only, for the Joint Focus range gauge via HUDState — the SAME
     // `_riseFrac` the gate above already read this frame, just also surfaced
     // to the React overlay. Never fed back into scoring.
@@ -825,12 +847,12 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       // Drawn from the LIVE hip, so the glowing marker sits where the gate is.
       const markAnchor = hipPos ?? { x: cal.hipMid.x, y: cal.hipMid.y };
       const mark = _markPos(markAnchor, aspect);
-      drawKneeMarker(ctx, w, h, mark.x, mark.y, cal.markRadius, activeTuck.phase, windowFrac, flashAlpha);
+      if (!callbacks.orbsActive) drawKneeMarker(ctx, w, h, mark.x, mark.y, cal.markRadius, activeTuck.phase, windowFrac, flashAlpha);
       activePhase = activeTuck.phase;
       if (frac !== null) liveRangeFrac = Math.max(0, Math.min(1, frac));
     }
 
-    if (shoulderY !== null) {
+    if (shoulderY !== null && !callbacks.orbsActive) {
       const grounded = shoulderY > restShoulderYLive - cal.shoulderLiftTol;
       drawShoulderGroundedIndicator(ctx, w, h, shoulderX, shoulderY, grounded);
     }
