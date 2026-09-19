@@ -113,6 +113,19 @@ export const GAME = {
   // BASELINE_WINDOW_MS of frames (not one single frame), so a single noisy
   // frame at activation cannot bake a persistent offset into the signal.
   BASELINE_WINDOW_MS: 160,
+  // The march hold used to reset on ANY single frame under the lift threshold.
+  // The signal is the difference of two thigh ANGLES, each from two noisy
+  // landmarks, so on a noisy camera a real lift dipped under the threshold on
+  // individual frames and the unbroken MARCH_HOLD_MS was rarely reached
+  // (medium jitter lost 12-25% of genuine marches; heavy lost ~90%). A hold now
+  // ALSO passes when the signal was across the threshold on at least
+  // LIFT_DENSITY of the samples in the last MARCH_HOLD_MS, and across NOW. The
+  // strict "unbroken for MARCH_HOLD_MS" path is unchanged and still passes first
+  // on a clean trace. Neither the threshold nor the hold length is touched, and
+  // the signal is NOT smoothed: smoothing was tried and leaked a pelvis-rock
+  // credit at heavy jitter (noise excursions last longer once smoothed). A pelvis
+  // rock or a resting leg is across on nowhere near 80% of a 150 ms window.
+  LIFT_DENSITY: 0.8,
 };
 
 type Side = 'left' | 'right';
@@ -129,6 +142,9 @@ interface ActiveMark {
   resolved: boolean;
   /** Phase 4 — sustained-crossing state for the hip-sag debounce; see file header. */
   hipDownSinceMs: number | null;
+  /** The last MARCH_HOLD_MS of "was the signal across the threshold" samples
+   *  (see GAME.LIFT_DENSITY). */
+  liftWindow: { t: number; across: boolean }[];
   /** Phase 4 — per-mark angle baselines, captured fresh when this mark
    *  activates (see _marchOpenAngle's doc comment). */
   baselineMarchAngle: number;
@@ -383,7 +399,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     const angles = _baselineAngles(s.side, roles);
     activeBase = {
       idx, side: s.side, startMs: now, deadlineMs: now + s.windowMs, lifting: false, liftStartMs: 0,
-      resolved: false, hipDownSinceMs: null,
+      resolved: false, hipDownSinceMs: null, liftWindow: [],
       baselineMarchAngle: angles.march, baselinePlantAngle: angles.plant,
       cueElapsedMs: now - startTime, peakSignal: 0,
     };
@@ -410,6 +426,18 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     a.resolved = true;
     _logRep('base', a, now, 'fault', reason);
     eventBus?.emit('repMissed', { cueId: `base-${a.idx}`, reason });
+  }
+
+  /** The density path (see GAME.LIFT_DENSITY): true once a full MARCH_HOLD_MS of
+   *  samples has been seen for this mark, the signal is across NOW, and it was
+   *  across on at least LIFT_DENSITY of them. */
+  function _liftDense(a: ActiveMark, lifted: boolean, now: number): boolean {
+    a.liftWindow.push({ t: now, across: lifted });
+    while (a.liftWindow.length > 1 && now - a.liftWindow[1].t >= GAME.MARCH_HOLD_MS) a.liftWindow.shift();
+    if (!lifted || now - a.liftWindow[0].t < GAME.MARCH_HOLD_MS) return false;
+    let hits = 0;
+    for (const w of a.liftWindow) if (w.across) hits++;
+    return hits / a.liftWindow.length >= GAME.LIFT_DENSITY;
   }
 
   function _processBase(roles: LandmarkRoles, hipMidY: number, now: number, elapsed: number) {
@@ -441,6 +469,11 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     } else {
       a.lifting = false;
     }
+    if (_liftDense(a, lifted, now)) {
+      if (a.reachedAtMs === undefined) a.reachedAtMs = now - startTime;
+      _resolveBaseClean(a, now);
+      return;
+    }
     if (now >= a.deadlineMs) _resolveBaseFault(a, now, 'lift-timeout');
   }
 
@@ -449,7 +482,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     const angles = _baselineAngles(s.side, roles);
     activeFrozen = {
       idx, side: s.side, startMs: now, deadlineMs: now + s.windowMs, lifting: false, liftStartMs: 0,
-      resolved: false, hipDownSinceMs: null,
+      resolved: false, hipDownSinceMs: null, liftWindow: [],
       baselineMarchAngle: angles.march, baselinePlantAngle: angles.plant,
       cueElapsedMs: now - startTime, peakSignal: 0,
     };
@@ -501,6 +534,11 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       if (now - a.liftStartMs >= GAME.MARCH_HOLD_MS) { _resolveFrozenClean(a, now); return; }
     } else {
       a.lifting = false;
+    }
+    if (_liftDense(a, lifted, now)) {
+      if (a.reachedAtMs === undefined) a.reachedAtMs = now - startTime;
+      _resolveFrozenClean(a, now);
+      return;
     }
     if (now >= a.deadlineMs) _resolveFrozenFault(a, now, 'lift-timeout');
   }
