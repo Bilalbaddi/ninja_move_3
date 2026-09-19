@@ -16,6 +16,7 @@ import { replaySession } from '@/lib/testing/session-replay';
 import { SessionRecorder, type RecordedSession } from '@/lib/game/session-recorder';
 import { auditCases, createEngineFor, runCase } from './audit-cases';
 import { fixtureCalibrationData } from './test-helpers';
+import { REP_OPPORTUNITIES_TOTAL } from './activity';
 import type { CalibrationData, RawGameData } from './types';
 
 /** Records a scripted performance exactly as the game layer would: through a
@@ -78,6 +79,6 @@ describe('bhangra session replay', () => {
     };
     const out = replaySession(shifted, createEngineFor);
     expect(out.completed).toBe(true);
-    expect(out.raw!.cleanTucksCompleted + out.raw!.finalRaidTucksCompleted).toBe(13);
+    expect(out.raw!.cleanTucksCompleted + out.raw!.finalRaidTucksCompleted).toBe(REP_OPPORTUNITIES_TOTAL);
   });
 });

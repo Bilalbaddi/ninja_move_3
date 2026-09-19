@@ -419,14 +419,16 @@ describe('kabaddi-raiders-haryana fun-layer guarantees (display only)', () => {
     'utf8',
   );
 
-  it('cosmetic surprises only ever land between cue windows and never in the Final Raid', () => {
+  it('cosmetic surprises only ever land after a cue reach and never in the Final Raid', () => {
     const schedule = mirroredBaseSchedule();
+    // The cue windows run into each other, so "between" them is the tail of each one.
+    const QUIET = 0.6;
     const safeWindows = schedule
       .map((cue, i, all) => ({
-        startMs: cue.timeMs + cue.windowMs,
+        startMs: cue.timeMs + QUIET * cue.windowMs,
         endMs: i + 1 < all.length ? all[i + 1].timeMs : FINAL_RAID_START_MS,
       }))
-      .filter((w) => w.endMs - w.startMs > 400 && w.endMs <= FINAL_RAID_START_MS);
+      .filter((w) => w.endMs - w.startMs > 250 && w.endMs <= FINAL_RAID_START_MS);
     expect(safeWindows.length).toBeGreaterThan(0);
 
     for (let seed = 1; seed <= 50; seed++) {
@@ -435,10 +437,10 @@ describe('kabaddi-raiders-haryana fun-layer guarantees (display only)', () => {
       expect(picks.length).toBeLessThanOrEqual(3);
       for (const pick of picks) {
         expect(pick.atMs).toBeLessThan(FINAL_RAID_START_MS);
-        // Never inside a cue's own rise window.
+        // Never inside the part of a cue's window the patient spends reaching.
         for (const cue of schedule) {
-          const inCue = pick.atMs >= cue.timeMs && pick.atMs < cue.timeMs + cue.windowMs;
-          expect(inCue).toBe(false);
+          const inReach = pick.atMs >= cue.timeMs && pick.atMs < cue.timeMs + QUIET * cue.windowMs;
+          expect(inReach).toBe(false);
         }
       }
     }
@@ -446,9 +448,9 @@ describe('kabaddi-raiders-haryana fun-layer guarantees (display only)', () => {
 
   it('the same seed replays the same cosmetics, and different seeds vary', () => {
     const safeWindows = mirroredBaseSchedule().map((cue, i, all) => ({
-      startMs: cue.timeMs + cue.windowMs,
+      startMs: cue.timeMs + 0.6 * cue.windowMs,
       endMs: i + 1 < all.length ? all[i + 1].timeMs : FINAL_RAID_START_MS,
-    })).filter((w) => w.endMs - w.startMs > 400);
+    })).filter((w) => w.endMs - w.startMs > 250);
     const pool = ['a', 'b', 'c', 'd', 'e', 'f'];
     expect(pickCosmetics(7, pool, safeWindows, 3)).toEqual(pickCosmetics(7, pool, safeWindows, 3));
     expect(pickCosmetics(7, pool, safeWindows, 3)).not.toEqual(pickCosmetics(8, pool, safeWindows, 3));

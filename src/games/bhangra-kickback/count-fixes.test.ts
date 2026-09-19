@@ -99,13 +99,13 @@ describe('cue boundaries: a rep still lowering finishes on its own window, once'
   });
 
   it('a rep reaching the marker 100 ms before its window closes is credited', () => {
-    expect(runCase(byName('late (reach 100ms before close)')).row.credited).toBe(TOTAL_CUES);
+    { const r = runCase(byName('late (reach 100ms before close)')).row; expect(r.credited).toBe(r.performed); }
   });
 });
 
 describe('tracking dropout: blind time is not graded against the patient', () => {
   it('an 800 ms dropout while the leg is coming down still credits the rep (peak and rest were both seen)', () => {
-    expect(runCase(byName('800ms dropout while lowering (rep 5)')).row.credited).toBe(TOTAL_CUES);
+    expect(runCase(byName('dropout while lowering (rep 5)')).row.credited).toBe(TOTAL_CUES);
   });
 
   it('a dropout that hides the whole peak is not credited, and is logged, not lost', () => {

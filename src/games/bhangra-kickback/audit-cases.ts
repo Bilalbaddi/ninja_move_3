@@ -30,10 +30,15 @@ const isSpecial = (k: number) => k >= BASE_N;
 
 /** A normal, unhurried genuine rep — comfortably past the marker, comfortably
  *  inside every window. `amp` is in units of EXTENSION_TARGET_K. */
-export function normalShape(k: number, amp = 1.3): RepShape {
-  return isSpecial(k)
-    ? { offsetMs: 100, riseMs: 300, holdMs: 100, lowerMs: 300, amp }
-    : { offsetMs: 300, riseMs: 400, holdMs: 200, lowerMs: 400, amp };
+export function normalShape(k: number, amp = 1.5): RepShape {
+  if (isSpecial(k)) return { offsetMs: 100, riseMs: 300, holdMs: 100, lowerMs: 300, amp };
+  // The base cues come every ~0.7-1.2 s (the spec's three phases), so a normal rep is
+  // sized to its own cue gap: it finishes before the next cue, like a patient keeping pace.
+  const gap = _buildBaseSchedule()[k].windowMs;
+  return {
+    offsetMs: Math.round(0.03 * gap), riseMs: Math.round(0.27 * gap),
+    holdMs: Math.round(0.2 * gap), lowerMs: Math.round(0.4 * gap), amp,
+  };
 }
 
 /** Reach the marker `slackMs` before the KICK window closes. */
@@ -100,7 +105,9 @@ export function auditCases(): AuditCase[] {
   // ── Timing inside the window ──
   cases.push(fromShapes('early in window', (k) => ({ ...normalShape(k), offsetMs: 0, riseMs: 250 })));
   cases.push(fromShapes('middle of window', (k) => normalShape(k)));
-  cases.push(fromShapes('late (reach 100ms before close)', (k) => lateShape(k, 100)));
+  // One rep that reaches 100 ms before its window closes. (A patient who did that on EVERY
+  // cue could not keep pace — the windows now run into each other — so the next cue is sat out.)
+  cases.push(fromShapes('late (reach 100ms before close)', (k) => (k === 5 ? lateShape(k, 100) : k === 6 ? null : normalShape(k))));
   cases.push(fromShapes('slower than window (rise 1500ms)', (k) => ({ ...normalShape(k), riseMs: 1500, offsetMs: 0 })));
   cases.push(fromShapes('lowering runs past next cue (lower 2500ms)', (k) => ({ ...normalShape(k), lowerMs: 2500 })));
   // ── Pose rate ──
@@ -109,8 +116,9 @@ export function auditCases(): AuditCase[] {
   }
   cases.push(fromShapes('pose rate 12 fps, +-30% timing', (k) => normalShape(k), { noise: { fps: 12, timingJitter: 0.3 } }));
   // ── Tracking dropout ──
+  // Rep 5's whole crossing and peak are hidden (its rise begins at the first shape offset).
   cases.push(fromShapes('800ms dropout mid-rep (rep 5)', (k) => normalShape(k), {
-    noise: { dropouts: [{ startMs: CUE_TIMES[4] + 450, durationMs: 800 }] },
+    noise: { dropouts: [{ startMs: CUE_TIMES[4] + normalShape(4).offsetMs + 0.4 * normalShape(4).riseMs, durationMs: 800 }] },
   }));
   cases.push(fromShapes('800ms dropout mid-rep, Baisakhi (rep 12)', (k) => normalShape(k), {
     noise: { dropouts: [{ startMs: CUE_TIMES[11] + 250, durationMs: 800 }] },
@@ -144,14 +152,17 @@ export function auditCases(): AuditCase[] {
   ));
   // Tracking drops while the leg is coming DOWN (peak seen, rest seen after):
   // the rep was genuinely performed and both halves were observed.
-  cases.push(fromShapes('800ms dropout while lowering (rep 5)', (k) => normalShape(k), {
-    noise: { dropouts: [{ startMs: CUE_TIMES[4] + 950, durationMs: 800 }] },
+  cases.push(fromShapes('dropout while lowering (rep 5)', (k) => normalShape(k), {
+    noise: { dropouts: [{
+      startMs: CUE_TIMES[4] + normalShape(4).offsetMs + normalShape(4).riseMs + normalShape(4).holdMs + 0.25 * normalShape(4).lowerMs,
+      durationMs: 0.5 * normalShape(4).lowerMs,
+    }] },
   }));
   // The last base rep lowers slowly, straddling the 0:20 Baisakhi start; the
   // patient then does nothing more. One physical rep: credit at most once.
   cases.push(fromShapes(
     'last base rep lowers across 0:20, nothing after',
-    (k) => (k === BASE_N - 1 ? { ...lateShape(k, 300), lowerMs: 900 } : null),
+    (k) => (k === BASE_N - 1 ? { ...lateShape(k, 300), lowerMs: 500 } : null),
     { performed: 1 },
   ));
   // The genuine slow kicker from the earlier audit (base round only).

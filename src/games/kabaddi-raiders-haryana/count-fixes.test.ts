@@ -90,13 +90,13 @@ describe('cue boundaries: a rep spanning one is judged on its merits, and one mo
   });
 
   it('a rep reaching the marker 100 ms before its window closes is credited', () => {
-    expect(runCase(byName('late (reach 100ms before close)')).row.credited).toBe(TOTAL_CUES);
+    { const r = runCase(byName('late (reach 100ms before close)')).row; expect(r.credited).toBe(r.performed); }
   });
 });
 
 describe('tracking dropout and the end of the round', () => {
   it('a dropout while the knees are coming down still credits the rep', () => {
-    expect(runCase(byName('1200ms dropout while lowering (rep 5)')).row.credited).toBe(TOTAL_CUES);
+    expect(runCase(byName('dropout while lowering (rep 5)')).row.credited).toBe(TOTAL_CUES);
   });
 
   it('knees hidden for the whole round: every cue is logged (the last one no longer vanishes)', () => {

@@ -11,7 +11,7 @@ export const bhangraKickbackConfig: GameConfig = {
   isNewGame: true,
   sortOrder: 43,
   description:
-    'Standing side-on, one bent leg kicks backward to a glowing marker behind the hip, then lowers with control — alternating sides, 10 kickbacks over 30 seconds, with an unconditional rapid-fire Baisakhi Beat at the 20-second mark.',
+    'Standing side-on, one bent leg kicks backward to a glowing marker behind the hip, then lowers with control — alternating sides, 20 kickbacks over 30 seconds, with an unconditional rapid-fire Baisakhi Beat at the 20-second mark.',
 
   usesIsotropySetup: true,
   isotropySetup: {
@@ -34,10 +34,10 @@ export const bhangraKickbackConfig: GameConfig = {
     },
     levelCard: {
       cardImage: '/games/bhangra-kickback/bhangra-kickback-card.webp',
-      storyLine: 'One run to the dhol — ten kickbacks, then a rapid-fire Baisakhi Beat at 0:20.',
+      storyLine: 'One run to the dhol — twenty kickbacks, then a rapid-fire Baisakhi Beat at 0:20.',
       tags: [
         { label: '30 SECONDS' },
-        { label: '10 KICKBACKS' },
+        { label: '20 KICKBACKS' },
         { label: 'BAISAKHI BEAT AT 0:20' },
       ],
     },
@@ -51,7 +51,7 @@ export const bhangraKickbackConfig: GameConfig = {
     highlights: [
       'Standing side-on with support, tracked at the hips, knees and ankles',
       'Kick the bent leg backward to meet the marker, then lower it with control',
-      '10 kickbacks, alternating sides, then an unconditional rapid-fire Baisakhi Beat at 0:20',
+      '20 kickbacks, alternating sides, then an unconditional rapid-fire Baisakhi Beat at 0:20',
     ],
     durationLabel: '30 seconds',
     posture: 'standing',
@@ -70,8 +70,8 @@ export const bhangraKickbackConfig: GameConfig = {
       'Turn side-on to the camera, with a wall or chair nearby for support, hips, knees and ankles clearly visible.',
       'A glowing marker lights up behind the working hip.',
       'Kick that bent leg backward to meet the marker, then lower it with control to complete and score the kick.',
-      'The kicking leg alternates on every cue — right, then left. Five clean kicks in a row catches a dhol beat, up to 2 in the first 10 kicks.',
-      'At 0:20, the dhol builds to the Baisakhi Beat — up to 5 rapid, still-controlled kicks in 8 seconds, unconditional, no streak required.',
+      'The kicking leg alternates on every cue — right, then left. Five clean kicks in a row catches a dhol beat, up to 4 in the first 20 kicks.',
+      'At 0:20, the dhol builds to the Baisakhi Beat — up to 8 rapid, still-controlled kicks in 8 seconds, unconditional, no streak required.',
     ],
     safetyNotice: 'Avoid if you have active pain. Consult a physician first. This is a standing activity — clear a two-metre space; keep a wall or a chair within reach. The kickback is a backward movement performed while standing on one leg momentarily, so keep support within reach throughout.',
     imageSteps: [
@@ -85,7 +85,7 @@ export const bhangraKickbackConfig: GameConfig = {
     { image: '/games/bhangra-kickback/step-1.png', text: 'Turn side-on to the camera, with a wall or chair nearby for support, hips, knees and ankles clearly visible.' },
     { image: '/games/bhangra-kickback/step-2.png', text: 'When a marker lights up behind the working hip, kick that bent leg backward to meet it.' },
     { image: '/games/bhangra-kickback/step-3.png', text: 'Lower the leg back down with control to complete the kickback, before the window closes.' },
-    { image: '/games/bhangra-kickback/step-3.png', text: 'The kicking leg alternates on every cue — right, then left. Five clean kicks in a row catches a dhol beat, up to 2 in the first 10 kicks.' },
+    { image: '/games/bhangra-kickback/step-3.png', text: 'The kicking leg alternates on every cue — right, then left. Five clean kicks in a row catches a dhol beat, up to 4 in the first 20 kicks.' },
     { image: '/games/bhangra-kickback/step-2.png', text: 'At 0:20, the dhol builds — the Baisakhi Beat — rapid kickbacks, still controlled, alternating sides.' },
   ],
 

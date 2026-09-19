@@ -59,15 +59,14 @@ describe('kabaddi-raiders-haryana scoring ceilings', () => {
     clock.restore();
   });
 
-  // FIXED in Phase 4 (was a PHASE 1 expected-fail): scoring.ts used to ship a
-  // hard-coded BONUS_CEILING = 60 (4 raid points x 5 + 5 Final Raid tucks x 8),
-  // but raid points are fed ONLY by the base round's 5-in-a-row streak and the
-  // base round has BASE_TUCK_COUNT(8) reps — so at most 1 raid point is
-  // reachable, not 4, and the real ceiling is 45.
+  // Raid points are fed ONLY by the base round's 5-in-a-row streak, so the
+  // ceiling is DERIVED: floor(BASE_TUCK_COUNT(20) / STREAK_WINDOW(5)) = 4 raid
+  // points x 5 + FINAL_RAID_TUCK_COUNT(8) x 8 = 84, total 204 — the spec's own
+  // numbers, restored with the spec's rep budget (it was 45 / 165 at 8 base reps).
   it('scoring.ts BONUS_CEILING equals the derived reachable bonus ceiling', () => {
     expect(BONUS_CEILING).toBe(DERIVED_BONUS_CEILING);
-    expect(BONUS_CEILING).toBe(45);
-    expect(DERIVED_TOTAL_CEILING).toBe(165);
+    expect(BONUS_CEILING).toBe(84);
+    expect(DERIVED_TOTAL_CEILING).toBe(204);
     expect(DERIVED_TOTAL_CEILING).toBe(TEN_WORLDS_BASE_CEILING + BONUS_CEILING);
   });
 
@@ -76,6 +75,7 @@ describe('kabaddi-raiders-haryana scoring ceilings', () => {
       path.resolve(__dirname, '../../components/games/kabaddi-raiders-haryana/game-layer.tsx'),
       'utf8',
     );
+    // Derived, never typed: not even the (now correct) 204.
     expect(src).not.toMatch(/\/\s*204\s*\)\s*\*\s*100/);
     expect(src).not.toMatch(/\/\s*180\s*\)\s*\*\s*100/);
     expect(src).not.toMatch(/\/\s*165\s*\)\s*\*\s*100/);
@@ -113,7 +113,7 @@ describe('kabaddi-raiders-haryana scoring behaviour', () => {
   });
 
   it('the raid-point streak rule earns at the window and resets on a miss (largest scale this rep count allows)', () => {
-    // A clean run: BASE_TUCK_COUNT(8) / STREAK_WINDOW(5) = exactly 1 raid point.
+    // A clean run: BASE_TUCK_COUNT(20) / STREAK_WINDOW(5) = exactly 4 raid points.
     clock = installFakeClock(0);
     const clean = makeActivityHarness();
     driveRound(clock, clean, scriptedBasePerformer());
@@ -122,15 +122,15 @@ describe('kabaddi-raiders-haryana scoring behaviour', () => {
     expect(rawClean.raidPointsCollected).toBe(REACHABLE_RAID_POINTS);
     clock.restore();
 
-    // One miss placed inside the only reachable window resets the streak, and
-    // the remaining reps can no longer complete another one.
+    // One miss placed in the first window resets the streak; 15 clean reps remain,
+    // which complete three further windows.
     clock = installFakeClock(0);
     const missed = makeActivityHarness();
     driveRound(clock, missed, scriptedBasePerformer(new Set([4])));
     const rawMissed = missed.onComplete.mock.calls[0][0] as RawGameData;
     expect(rawMissed.cleanTucksCompleted).toBe(BASE_TUCK_COUNT - 1);
     expect(rawMissed.repLog.filter((e) => e.mode === 'base' && e.result === 'fault')).toHaveLength(1);
-    expect(rawMissed.raidPointsCollected).toBe(0);
+    expect(rawMissed.raidPointsCollected).toBe(REACHABLE_RAID_POINTS - 1);
     expect(rawMissed.consecutiveMissedRaidPointWindows).toBeGreaterThan(0);
   });
 

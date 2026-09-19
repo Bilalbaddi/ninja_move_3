@@ -2,11 +2,13 @@
 // knee-to-chest travel detection with a shoulder-grounded gate, streak
 // tracking, and the unconditional Final Raid.
 //
-// 30-second round. A hard counter of BASE_TUCK_COUNT base tuck opportunities
-// is scheduled across [0, ~18.5s) at a uniform cadence — the 2.1s/1.7s/1.3s
-// cadence numbers in the build spec §4.5 are pacing flavour only, and the
-// count was cut from the spec's nominal 20 to the largest number of reps that
-// actually fits their true RISE + HOLD + LOWER cost (see _buildBaseSchedule).
+// 30-second round. A hard counter of BASE_TUCK_COUNT (20) base tuck
+// opportunities is scheduled across [0.5s, 18.5s] in the build spec's §4.5
+// three-phase cadence (2.1s / 1.7s / 1.3s as relative gap sizes — see
+// lib/game/cue-cadence.ts). The count is the game's promise and is never cut to
+// make a rep's lowering fit between cues: a cue's window is only the time to
+// REACH the marker, and a rep that reached it keeps its own lower window while
+// the next cue is live (see the trailing rep below).
 //
 // Each tuck is a two-part gate (§4.2): RISE — the knees curl up toward the
 // chest until they cross the glowing marker's height, tracked continuously
@@ -36,28 +38,35 @@ import {
 } from '@/lib/game/pause-contract';
 import { emaAlpha } from '@/lib/game/smoothing';
 import { RestGate } from '@/lib/game/rest-gate';
+import { buildThreePhaseCues } from '@/lib/game/cue-cadence';
+import { SignalNoise, adaptiveConfirmMs } from '@/lib/game/signal-noise';
 import type { GameEventBus } from '@/lib/fun/event-bus';
 
 export const GAME = {
   DURATION_MS: 30000,
   FINAL_RAID_START_MS: 20000,
   FINAL_RAID_END_MS: 28000,
-  // Reduced from 20 (see _buildBaseSchedule) — a rep is RISE + HOLD_GRACE_MS
-  // + LOWER, and only 8 reps of that true cost fit before the Final Raid.
-  BASE_TUCK_COUNT: 8,
+  // The spec's ~20. Never derived from how long a rep takes: the lower window is
+  // decoupled from cue spacing (see _buildBaseSchedule and the trailing rep).
+  BASE_TUCK_COUNT: 20,
   STREAK_WINDOW: 5,
   MAX_RAID_POINTS: 4,
-  // Reduced from 8 — span / count must be >= FINAL_RAID_RISE_WINDOW_FIRST +
-  // FINAL_RAID_LOWER_WINDOW_MS (1500ms); 8000ms / 5 = 1600ms clears that,
-  // 8000ms / 6 (1333ms) does not.
-  FINAL_RAID_TUCK_COUNT: 5,
-  // 120 / BASE_TUCK_COUNT(8) — keeps the Ten Worlds base ceiling at exactly
+  // The spec's 8 rapid tucks over the 8 s Final Raid, one a second.
+  FINAL_RAID_TUCK_COUNT: 8,
+  // 120 / BASE_TUCK_COUNT(20) — keeps the Ten Worlds base ceiling at exactly
   // 120 on a perfect run.
-  PTS_BASE: 15,
+  PTS_BASE: 6,
   PTS_RAID_POINT: 5,
   PTS_FINAL_RAID: 8,
   VIS_MIN: 0.4,
   RISE_WINDOW_FIRST: 2200,
+  // A window that has all but run out (within a frame or two) when the next cue lands
+  // counts as having timed out, not as pre-empted. Diagnostic label only.
+  WINDOW_END_SLACK_MS: 100,
+  // The spec's three-phase pace, in seconds between cues: 2.1 / 1.7 / 1.3. Used
+  // as the relative gap of each phase (20 cues cannot sit that far apart before
+  // 0:20 — see lib/game/cue-cadence.ts).
+  CADENCE_MS: [2100, 1700, 1300] as const,
   LOWER_WINDOW_MS: 900,
   // Grace before the LOWER clock's countdown effectively starts, so a
   // natural pause at the top of the tuck (a reverse crunch holds briefly at
@@ -76,6 +85,13 @@ export const GAME = {
   // frame-skip degrades to — enough to reject a one-frame tracking spike,
   // never enough to demand a hold the patient has to think about.
   RISE_CONFIRM_MS: 60,
+  // While the pose stream is very jittery (the tuck signal's frame-to-frame spread
+  // above NOISY_SIGMA_FRAC of the marker's reach — far beyond what a real camera in
+  // decent light gives), the noise itself can stay past the marker for a few frames
+  // and credit a tuck nobody performed. Only then is the crossing asked to hold this
+  // much longer; clean, light and medium streams are judged exactly as before.
+  RISE_CONFIRM_NOISY_MS: 140,
+  NOISY_SIGMA_FRAC: 0.3,
   // Rolling re-baseline of the resting knee/shoulder height. Slow enough that
   // a tuck cannot drag it, fast enough to absorb postural drift over 30s.
   REST_BASELINE_EMA: 0.02,
@@ -148,29 +164,22 @@ interface ActiveTuck {
   restSeen: boolean;
 }
 
+/**
+ * The base round's cues. The COUNT is fixed and the spacing only has to cover the
+ * RISE window: a rep's lowering half is not charged to it. A rep that reached the
+ * marker keeps its own lower window while the next cue is live (see `trailing`),
+ * so a slow lowering costs that patient the NEXT cue if they are not back at rest
+ * in time — never the rep they just did, and never a cue for everyone else.
+ */
 export function _buildBaseSchedule(): ScheduledTuck[] {
-  const n = GAME.BASE_TUCK_COUNT;
-  const start = 500;
-  const end = GAME.FINAL_RAID_START_MS - 1500;
-
-  // A rep costs (rise window) + (hold grace) + (lower window). The schedule
-  // must give it at least that much before the next rep pre-empts it.
-  const riseWindow = Math.min(
-    GAME.RISE_WINDOW_FIRST,
-    Math.max(900, Math.floor((end - start) / Math.max(1, n - 1)) - (GAME.HOLD_GRACE_MS + GAME.LOWER_WINDOW_MS)),
-  );
-  const repCost = riseWindow + GAME.HOLD_GRACE_MS + GAME.LOWER_WINDOW_MS;
-
-  // Uniform cadence — the pow(0.85) ramp made the LAST reps the tightest,
-  // which is the opposite of the intended warm-up-then-quicken feel and is
-  // what pushed every late rep below its own rise window.
-  const spacing = Math.max(repCost, Math.floor((end - start) / Math.max(1, n - 1)));
-
-  const out: ScheduledTuck[] = [];
-  for (let i = 0; i < n; i++) {
-    out.push({ timeMs: start + i * spacing, windowMs: riseWindow });
-  }
-  return out;
+  return buildThreePhaseCues({
+    count: GAME.BASE_TUCK_COUNT,
+    startMs: 500,
+    endMs: GAME.FINAL_RAID_START_MS - 1500,
+    handoverMs: GAME.FINAL_RAID_START_MS,
+    phaseGapsMs: GAME.CADENCE_MS,
+    maxWindowMs: GAME.RISE_WINDOW_FIRST,
+  });
 }
 
 export function _buildFinalRaidSchedule(): ScheduledTuck[] {
@@ -281,8 +290,11 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
 
   // A rep that reached the marker and was still lowering when the next cue (or
   // the 0:20 Final Raid start) fell. It is NOT force-resolved: it finishes on
-  // its own lower window, judged on its merits, alongside the new cue. At most
-  // one.
+  // its own full lower window, judged on its merits, alongside the new cue — this
+  // is the NORMAL path, not the exception, because cues come faster than a
+  // controlled lowering. At most one at a time: when a newer rep reaches the
+  // marker while it is still open, it resolves on the spot (see
+  // _settleTrailingOnReach).
   let trailing: { rep: ActiveTuck; mode: 'base' | 'final-raid' } | null = null;
   // Has the tuck signal come back to rest since the last crossing? The base round
   // and the Final Raid share ONE signal (both knees), so a new rep can only reach
@@ -292,6 +304,11 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   // is open, and judges the return against the patient's own resting level — see
   // lib/game/rest-gate.ts.
   let restGate = new RestGate({ target: 1, absTol: 0, confirmMs: GAME.RISE_CONFIRM_MS });
+  // How jittery the raw tuck signal is right now — see GAME.RISE_CONFIRM_NOISY_MS.
+  const fracNoise = new SignalNoise();
+  function _confirmMs(): number {
+    return adaptiveConfirmMs(GAME.RISE_CONFIRM_MS, GAME.RISE_CONFIRM_NOISY_MS, fracNoise.sigma(), GAME.NOISY_SIGMA_FRAC);
+  }
 
   // Read-only per-rep diagnostics (see types.ts's RepLogEntry) — appended to
   // on every resolution below, never read by any scoring/detection decision.
@@ -341,6 +358,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     isPoseLost = false;
     trailing = null;
     restGate = new RestGate({ target: 1, absTol: _lowerTolFrac(), confirmMs: GAME.RISE_CONFIRM_MS });
+    fracNoise.reset();
     repLog = [];
     lastPhaseIndex = -1;
   }
@@ -567,7 +585,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     if (a.phase === 'RISE') {
       if (frac >= 1 && restGate.reachable) {
         if (a.reachedSinceMs === null) a.reachedSinceMs = now;
-        if (now - a.reachedSinceMs >= GAME.RISE_CONFIRM_MS) {
+        if (now - a.reachedSinceMs >= _confirmMs()) {
           a.phase = 'LOWER';
           a.phaseStartMs = now;
           a.lowerDeadlineMs = now + lowerWindowMs;
@@ -601,7 +619,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     const r = _step(a, frac, shoulderY, now, GAME.HOLD_GRACE_MS + GAME.LOWER_WINDOW_MS);
     if (r?.kind === 'lowered') _resolveBaseClean(a, now);
     else if (r?.kind === 'fault') _resolveBaseFault(a, now, r.reason);
-    else if (r?.kind === 'reached') eventBus?.emit('repStage', { cueId: `base-${a.idx}`, stage: 'lower' });
+    else if (r?.kind === 'reached') { _settleTrailingOnReach(now); eventBus?.emit('repStage', { cueId: `base-${a.idx}`, stage: 'lower' }); }
   }
 
   function _activateFinalRaid(idx: number, now: number) {
@@ -661,7 +679,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       const r = _step(a, frac, shoulderY, now, GAME.FINAL_RAID_LOWER_WINDOW_MS);
       if (r?.kind === 'lowered') _resolveFinalRaidLowered(a, now);
       else if (r?.kind === 'fault') _resolveFinalRaidFault(a, now, r.reason);
-      else if (r?.kind === 'reached') eventBus?.emit('repStage', { cueId: `final-raid-${a.idx}`, stage: 'lower' });
+      else if (r?.kind === 'reached') { _settleTrailingOnReach(now); eventBus?.emit('repStage', { cueId: `final-raid-${a.idx}`, stage: 'lower' }); }
     }
     if (finalRaidIdx >= finalRaidSchedule.length && (!activeFinalRaid || activeFinalRaid.resolved)) {
       mode = 'idle';
@@ -692,8 +710,26 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     if (!rep.resolved) _faultRep(m, rep, now, reason);
   }
 
+  /** A newer rep has reached the marker: the one slot for a trailing rep is
+   *  needed, so the older one resolves NOW on its merits — lowered => credited,
+   *  not lowered => lower-timeout. (A reach needs the body back at rest, and back
+   *  at rest is what credits a trailing rep, so in practice it is already closed;
+   *  this makes the rule hold at any frame rate.) */
+  function _settleTrailingOnReach(now: number) {
+    if (!trailing) return;
+    const { rep, mode: m } = trailing;
+    trailing = null;
+    if (rep.resolved) return;
+    if (restGate.armed) _loweredRep(m, rep, now); else _faultRep(m, rep, now, 'lower-timeout');
+  }
+
   function _retire(a: ActiveTuck, m: 'base' | 'final-raid', now: number) {
-    if (a.phase !== 'LOWER') { _faultRep(m, a, now, a.restSeen ? 'preempted-rise' : 'not-returned-to-rest'); return; }
+    if (a.phase !== 'LOWER') {
+      // The cue window IS the gap to the next cue, so the window has normally run out
+      // at the very moment the next cue retires it: that is a timeout, not a pre-emption.
+      _faultRep(m, a, now, !a.restSeen ? 'not-returned-to-rest' : now + GAME.WINDOW_END_SLACK_MS >= a.deadlineMs ? 'rise-timeout' : 'preempted-rise');
+      return;
+    }
     // Only one rep can be trailing; an older one still open when a newer one
     // needs the slot has had its whole window and ran out of it.
     _closeTrailing(now, 'lower-timeout');
@@ -770,6 +806,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     const aspect = w / h;
     let hipPos: Vec2 | null = null;
     let kneePos: Vec2 | null = null;
+    let rawHipPos: Vec2 | null = null;
+    let rawKneePos: Vec2 | null = null;
     let shoulderY: number | null = null;
     let shoulderX = cal.shoulderMid.x;
 
@@ -802,6 +840,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
           limbEma.shoulderX = a * rawShoulderX + (1 - a) * limbEma.shoulderX;
           limbEma.shoulderY = a * rawShoulderY + (1 - a) * limbEma.shoulderY;
         }
+        rawHipPos = { x: rawHipX, y: rawHipY };
+        rawKneePos = { x: rawKneeX, y: rawKneeY };
         hipPos = { x: limbEma.hipX, y: limbEma.hipY };
         kneePos = { x: limbEma.kneeX, y: limbEma.kneeY };
         shoulderY = limbEma.shoulderY;
@@ -823,6 +863,9 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       }
     }
 
+    // The stream's own jitter, read from the UNSMOOTHED landmarks.
+    if (rawHipPos !== null && rawKneePos !== null && restPrimed) fracNoise.push(_riseFrac(rawHipPos, rawKneePos, aspect), now);
+
     // THE tuck signal for this frame — computed once, read by the RISE gate,
     // the LOWER gate, the per-rep log's peak and the Joint Focus range gauge.
     const frac: number | null =
@@ -830,7 +873,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
 
     // The rest gate reads every sighted frame, rep open or not — so a patient
     // who comes back to rest BETWEEN cues is seen doing it.
-    if (frac !== null) restGate.update(frac, now); else restGate.blind();
+    if (frac !== null) {
+      restGate.setConfirmMs(_confirmMs());
+      restGate.update(frac, now);
+    } else restGate.blind();
 
     // Final Raid trigger — unconditional, evaluated exactly once at 0:20.
     if (!finalRaidChecked && elapsed >= GAME.FINAL_RAID_START_MS) {

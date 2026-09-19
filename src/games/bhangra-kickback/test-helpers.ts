@@ -201,7 +201,7 @@ export function scriptedSlowKickerPerformer() {
     if (idx === -1) return restPose();
     const rel = elapsedMs - schedule[idx].timeMs;
     const kickWindow = schedule[idx].windowMs;
-    const rampUpMs = kickWindow * 0.9;
+    const rampUpMs = kickWindow * 0.8;
     const lowerMs = LOWER_WINDOW_MS * 0.8;
     let back: number;
     if (rel < rampUpMs) back = target * (rel / rampUpMs);

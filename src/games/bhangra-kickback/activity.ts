@@ -22,21 +22,21 @@
 // hips forward over a planted standing leg no longer reads as a kickback.
 //
 // §3 — a rep used to be force-faulted the instant the next scheduled kick
-// came due, so the real budget for KICK + LOWER was the inter-kick gap, not
-// windowMs + LOWER_WINDOW_MS. _buildBaseSchedule now derives a uniform
-// cadence whose spacing is never less than the true rep cost (kick window +
-// lower window), and BASE_KICK_COUNT/BAISAKHI_KICK_COUNT were reduced to the
-// largest counts that fit that true cost within the round. A rep still
-// lowering when the next marker falls due is resolved on its merits, not
-// faulted (mirrors kabaddi-raiders-haryana/activity.ts's identical fix).
+// came due. A rep that reached the top now keeps its own full lower window while
+// the next cue is live (the trailing rep — the NORMAL path, since cues come
+// faster than a controlled lowering), judged on its merits. That decouples the
+// lower window from the cue spacing, so the spacing only has to cover the KICK
+// window and the counts are the spec's: BASE_KICK_COUNT 20 in the spec's
+// three-phase cadence (lib/game/cue-cadence.ts), BAISAKHI_KICK_COUNT 8 at one a
+// second (mirrors kabaddi-raiders-haryana/activity.ts).
 //
 // §5 — leg alternation is derived from the schedule index (_legForIndex),
 // not a mutable counter shared across the base round and the Baisakhi Beat,
 // so a dropped-frame double-activation can no longer desync which leg the
 // marker is on from which leg the schedule intends.
 //
-// 30-second round. A hard counter of BASE_KICK_COUNT base kickback
-// opportunities is scheduled across [0, ~18.5s). Each kickback is a
+// 30-second round. A hard counter of BASE_KICK_COUNT (20) base kickback
+// opportunities is scheduled across [0.5s, 18.5s]. Each kickback is a
 // two-part gate: KICK — the target leg (alternating side-to-side) drives
 // backward, read as hip extension — to meet the glowing mark, then LOWER —
 // the knee returns close under the hip with control. Only completing both
@@ -71,28 +71,35 @@ import {
 } from '@/lib/game/pause-contract';
 import { emaAlpha } from '@/lib/game/smoothing';
 import { RestGate } from '@/lib/game/rest-gate';
+import { buildThreePhaseCues } from '@/lib/game/cue-cadence';
+import { SignalNoise, adaptiveConfirmMs } from '@/lib/game/signal-noise';
 import type { GameEventBus } from '@/lib/fun/event-bus';
 
 export const GAME = {
   DURATION_MS: 30000,
   BAISAKHI_BEAT_START_MS: 20000,
   BAISAKHI_BEAT_END_MS: 28000,
-  // Reduced from 20 (see _buildBaseSchedule) — a rep is KICK + LOWER, and
-  // only 10 reps of that true cost fit before the Baisakhi Beat.
-  BASE_KICK_COUNT: 10,
+  // The spec's ~20. Never derived from how long a rep takes: the lower window is
+  // decoupled from cue spacing (see _buildBaseSchedule and the trailing rep).
+  BASE_KICK_COUNT: 20,
   STREAK_WINDOW: 5,
   MAX_BEATS: 4,
-  // Reduced from 8 — span / count must be >= BAISAKHI_KICK_WINDOW_FIRST +
-  // BAISAKHI_LOWER_WINDOW_MS (1500ms); 8000ms / 5 = 1600ms clears that,
-  // 8000ms / 6 (1333ms) does not.
-  BAISAKHI_KICK_COUNT: 5,
-  // 120 / BASE_KICK_COUNT(10) — keeps the Ten Worlds base ceiling at exactly
+  // The spec's 8 rapid kickbacks over the 8 s Baisakhi Beat, one a second.
+  BAISAKHI_KICK_COUNT: 8,
+  // 120 / BASE_KICK_COUNT(20) — keeps the Ten Worlds base ceiling at exactly
   // 120 on a perfect run.
-  PTS_BASE: 12,
+  PTS_BASE: 6,
   PTS_BEAT: 5,
   PTS_BAISAKHI: 8,
   VIS_MIN: 0.4,
   KICK_WINDOW_FIRST: 2200,
+  // A window that has all but run out (within a frame or two) when the next cue lands
+  // counts as having timed out, not as pre-empted. Diagnostic label only.
+  WINDOW_END_SLACK_MS: 100,
+  // The spec's three-phase pace, in seconds between cues: 2.1 / 1.7 / 1.3. Used
+  // as the relative gap of each phase (20 cues cannot sit that far apart before
+  // 0:20 — see lib/game/cue-cadence.ts).
+  CADENCE_MS: [2100, 1700, 1300] as const,
   LOWER_WINDOW_MS: 900,
   BAISAKHI_KICK_WINDOW_FIRST: 1000,
   BAISAKHI_KICK_WINDOW_LAST: 750,
@@ -132,6 +139,13 @@ export const GAME = {
   // about). A single noisy sample can no longer credit a rep. Same value and
   // rule as kabaddi-raiders-haryana's RISE_CONFIRM_MS.
   KICK_CONFIRM_MS: 60,
+  // While the pose stream is very jittery (its frame-to-frame spread above
+  // NOISY_SIGMA_K thigh-lengths — far beyond what a real camera in decent light
+  // gives), the noise itself can stay past the marker for a few frames and credit
+  // a kick nobody performed. Only then is the crossing asked to hold this much
+  // longer; clean, light and medium streams are judged exactly as before.
+  KICK_CONFIRM_NOISY_MS: 140,
+  NOISY_SIGMA_K: 0.16,
   // How long a rep may sit open with its leg still up before the display-only
   // "lower all the way down" line appears.
   REST_HINT_DELAY_MS: 600,
@@ -187,26 +201,22 @@ interface ActiveKick {
   restSeen: boolean;
 }
 
+/**
+ * The base round's cues. The COUNT is fixed and the spacing only has to cover the
+ * KICK window: a rep's lowering half is not charged to it. A rep that reached the
+ * top keeps its own lower window while the next cue is live (see `trailing`), so a
+ * slow lowering costs that patient the NEXT cue if they are not back at rest in
+ * time — never the rep they just did, and never a cue for everyone else.
+ */
 export function _buildBaseSchedule(): ScheduledKick[] {
-  const n = GAME.BASE_KICK_COUNT;
-  const start = 500;
-  const end = GAME.BAISAKHI_BEAT_START_MS - 1500;
-
-  // A rep costs (kick window) + (lower window). The scheduler must never
-  // place the next rep closer than that, or the rep in progress is
-  // cancelled before it can finish — this was the zero-score defect.
-  const kickWindow = Math.min(
-    GAME.KICK_WINDOW_FIRST,
-    Math.max(900, Math.floor((end - start) / Math.max(1, n - 1)) - GAME.LOWER_WINDOW_MS),
-  );
-  const repCost = kickWindow + GAME.LOWER_WINDOW_MS;
-  const spacing = Math.max(repCost, Math.floor((end - start) / Math.max(1, n - 1)));
-
-  const out: ScheduledKick[] = [];
-  for (let i = 0; i < n; i++) {
-    out.push({ timeMs: start + i * spacing, windowMs: kickWindow });
-  }
-  return out;
+  return buildThreePhaseCues({
+    count: GAME.BASE_KICK_COUNT,
+    startMs: 500,
+    endMs: GAME.BAISAKHI_BEAT_START_MS - 1500,
+    handoverMs: GAME.BAISAKHI_BEAT_START_MS,
+    phaseGapsMs: GAME.CADENCE_MS,
+    maxWindowMs: GAME.KICK_WINDOW_FIRST,
+  });
 }
 
 export function _buildBaisakhiSchedule(): ScheduledKick[] {
@@ -309,7 +319,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   let leanSinceMs: number | null = null;
   // A rep that reached the top and was still lowering when the next cue (or the
   // 0:20 Baisakhi start) fell. It is NOT force-resolved: it finishes on its own
-  // lower window, judged on its merits, alongside the new cue. At most one.
+  // full lower window, judged on its merits, alongside the new cue — this is the
+  // NORMAL path, not the exception, because cues come faster than a controlled
+  // lowering. At most one at a time: when a newer rep reaches the top while it is
+  // still open, it resolves on the spot (see _settleTrailingOnReach).
   let trailing: { rep: ActiveKick; mode: 'base' | 'baisakhi' } | null = null;
   // Has this leg come back to rest since it last crossed the marker? A new rep
   // can only reach from rest, so a leg that is simply still up (held across a
@@ -322,6 +335,11 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     restFloor: -GAME.EXTENSION_LOWER_TOL_K, confirmMs: GAME.KICK_CONFIRM_MS,
   });
   const restGates: Record<'LEFT' | 'RIGHT', RestGate> = { LEFT: newRestGate(), RIGHT: newRestGate() };
+  // How jittery each leg's raw extension is right now — see GAME.KICK_CONFIRM_NOISY_MS.
+  const legNoise: Record<'LEFT' | 'RIGHT', SignalNoise> = { LEFT: new SignalNoise(), RIGHT: new SignalNoise() };
+  function _confirmMs(leg: 'LEFT' | 'RIGHT'): number {
+    return adaptiveConfirmMs(GAME.KICK_CONFIRM_MS, GAME.KICK_CONFIRM_NOISY_MS, legNoise[leg].sigma(), GAME.NOISY_SIGMA_K);
+  }
   let leanEma = 0;
   let leanEvalMs = -1;
   let leanLeg: 'LEFT' | 'RIGHT' | null = null;
@@ -380,7 +398,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     lastResolveMs = -9999;
     leanHoldUntilMs = -Infinity;
     leanSinceMs = null;
-    trailing = null; restGates.LEFT.reset(); restGates.RIGHT.reset();
+    trailing = null; restGates.LEFT.reset(); restGates.RIGHT.reset(); legNoise.LEFT.reset(); legNoise.RIGHT.reset();
     leanEma = 0; leanEvalMs = -1; leanLeg = null;
     isPoseLost = false;
     repLog = [];
@@ -561,7 +579,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       const across = !leaning && restGates[a.leg].reachable && extension >= GAME.EXTENSION_TARGET_K;
       if (across) {
         if (a.reachedSinceMs === null) a.reachedSinceMs = now;
-        if (now - a.reachedSinceMs >= GAME.KICK_CONFIRM_MS) {
+        if (now - a.reachedSinceMs >= _confirmMs(a.leg)) {
           a.phase = 'LOWER';
           a.phaseStartMs = now;
           a.lowerDeadlineMs = now + lowerWindowMs;
@@ -595,7 +613,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     const r = _step(a, roles, aspect, now, GAME.LOWER_WINDOW_MS);
     if (r?.kind === 'clean') _resolveBaseClean(a, now);
     else if (r?.kind === 'fault') _resolveBaseFault(a, now, r.reason);
-    else if (r?.kind === 'reached') eventBus?.emit('repStage', { cueId: `base-${a.idx}`, stage: 'lower' });
+    else if (r?.kind === 'reached') { _settleTrailingOnReach(now); eventBus?.emit('repStage', { cueId: `base-${a.idx}`, stage: 'lower' }); }
   }
 
   function _activateBaisakhi(idx: number, now: number) {
@@ -638,7 +656,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       const r = _step(a, roles, aspect, now, GAME.BAISAKHI_LOWER_WINDOW_MS);
       if (r?.kind === 'clean') _resolveBaisakhiClean(a, now);
       else if (r?.kind === 'fault') _resolveBaisakhiFault(a, now, r.reason);
-      else if (r?.kind === 'reached') eventBus?.emit('repStage', { cueId: `baisakhi-${a.idx}`, stage: 'lower' });
+      else if (r?.kind === 'reached') { _settleTrailingOnReach(now); eventBus?.emit('repStage', { cueId: `baisakhi-${a.idx}`, stage: 'lower' }); }
     }
     if (baisakhiIdx >= baisakhiSchedule.length && (!activeBaisakhi || activeBaisakhi.resolved)) {
       mode = 'idle';
@@ -668,8 +686,26 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     if (!rep.resolved) _faultRep(m, rep, now, reason);
   }
 
+  /** A newer rep has reached the top: the one slot for a trailing rep is needed,
+   *  so the older one resolves NOW on its merits — lowered => credited, not
+   *  lowered => lower-timeout. (A reach needs the leg back at rest, and back at
+   *  rest is what credits a trailing rep, so in practice it is already closed;
+   *  this makes the rule hold at any frame rate.) */
+  function _settleTrailingOnReach(now: number) {
+    if (!trailing) return;
+    const { rep, mode: m } = trailing;
+    trailing = null;
+    if (rep.resolved) return;
+    if (restGates[rep.leg].armed) _cleanRep(m, rep, now); else _faultRep(m, rep, now, 'lower-timeout');
+  }
+
   function _retire(a: ActiveKick, m: 'base' | 'baisakhi', now: number) {
-    if (a.phase !== 'LOWER') { _faultRep(m, a, now, a.restSeen ? 'preempted-kick' : 'not-returned-to-rest'); return; }
+    if (a.phase !== 'LOWER') {
+      // The cue window IS the gap to the next cue, so the window has normally run out
+      // at the very moment the next cue retires it: that is a timeout, not a pre-emption.
+      _faultRep(m, a, now, !a.restSeen ? 'not-returned-to-rest' : now + GAME.WINDOW_END_SLACK_MS >= a.deadlineMs ? 'kick-timeout' : 'preempted-kick');
+      return;
+    }
     // Only one rep can be trailing; an older one still open when a newer one
     // needs the slot has had its whole window and ran out of it.
     _closeTrailing(now, 'lower-timeout');
@@ -747,6 +783,11 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       drawSkeleton(lm, ctx, w, h);
       const rawRoles = _getRoles(lm);
       if (rawRoles) {
+        // The stream's own jitter, read from the UNSMOOTHED landmarks.
+        for (const leg of ['LEFT', 'RIGHT'] as const) {
+          const raw = _legLandmarks(rawRoles, leg);
+          legNoise[leg].push(_extension(raw.hip, raw.knee, aspect), now);
+        }
         if (!limbEma.primed) {
           limbEma.lHipX = rawRoles.leftHip.x; limbEma.lHipY = rawRoles.leftHip.y;
           limbEma.rHipX = rawRoles.rightHip.x; limbEma.rHipY = rawRoles.rightHip.y;
@@ -796,6 +837,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     if (roles) {
       for (const leg of ['LEFT', 'RIGHT'] as const) {
         const { hip, knee } = _legLandmarks(roles, leg);
+        restGates[leg].setConfirmMs(_confirmMs(leg));
         restGates[leg].update(_extension(hip, knee, aspect), now);
       }
     } else {

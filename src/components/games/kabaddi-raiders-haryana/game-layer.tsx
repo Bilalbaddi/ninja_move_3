@@ -69,17 +69,20 @@ const TOTAL_CEILING = TEN_WORLDS_BASE_CEILING + BONUS_CEILING;
 const INTRO_SEEN_KEY = 'kriya:kabaddi-raiders-haryana:intro-seen';
 
 /**
- * Windows in which a cosmetic surprise may appear: strictly BETWEEN cue
- * windows — after a tuck's own rise window has closed and before the next cue
- * lands — and never once the Final Raid has begun. Derived from the real
- * schedule, so it can never drift into a cue.
+ * Windows in which a cosmetic surprise may appear: only in the tail of a cue's
+ * window, after the part the patient spends reaching for the marker
+ * (COSMETIC_QUIET_FRAC of it) and before the next cue lands — and never once the
+ * Final Raid has begun. The cue windows run into each other (a cue's window is
+ * the gap to the next cue), so there is no dead time BETWEEN them any more.
+ * Derived from the real schedule, so it can never drift into the reach.
  */
-const COSMETIC_SAFE_WINDOWS: SafeWindow[] = _buildBaseSchedule()
+export const COSMETIC_QUIET_FRAC = 0.6;
+export const COSMETIC_SAFE_WINDOWS: SafeWindow[] = _buildBaseSchedule()
   .map((cue, i, all) => ({
-    startMs: cue.timeMs + cue.windowMs,
+    startMs: cue.timeMs + COSMETIC_QUIET_FRAC * cue.windowMs,
     endMs: i + 1 < all.length ? all[i + 1].timeMs : GAME.FINAL_RAID_START_MS,
   }))
-  .filter((w) => w.endMs - w.startMs > 400 && w.endMs <= GAME.FINAL_RAID_START_MS);
+  .filter((w) => w.endMs - w.startMs > 250 && w.endMs <= GAME.FINAL_RAID_START_MS);
 
 /** How long one cosmetic stays on screen. */
 const COSMETIC_VISIBLE_MS = 1600;

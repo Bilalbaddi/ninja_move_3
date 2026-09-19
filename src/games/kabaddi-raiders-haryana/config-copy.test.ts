@@ -16,7 +16,9 @@ const SOURCE = fs.readFileSync(
   path.resolve(__dirname, '../../config/games/kabaddi-raiders-haryana.config.ts'), 'utf-8',
 );
 
-const WORDS: Record<number, string> = { 1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight' };
+const WORDS: Record<number, string> = {
+  1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 20: 'twenty',
+};
 const FINAL_RAID_SECONDS = (GAME.FINAL_RAID_END_MS - GAME.FINAL_RAID_START_MS) / 1000;
 const FINAL_RAID_AT = `0:${GAME.FINAL_RAID_START_MS / 1000}`;
 
@@ -33,7 +35,7 @@ function allCopy(): string {
 }
 
 describe('kabaddi-raiders-haryana config copy matches the exported constants', () => {
-  it('the tuck count (8) in the copy is GAME.BASE_TUCK_COUNT', () => {
+  it('the tuck count in the copy is GAME.BASE_TUCK_COUNT', () => {
     expect(cfg.description).toContain(`${GAME.BASE_TUCK_COUNT} tuck opportunities`);
     expect((cfg.basicInfo.highlights ?? []).join(' ')).toContain(`${GAME.BASE_TUCK_COUNT} tucks`);
     expect(cfg.isotropySetup!.levelCard.tags.map((t) => t.label)).toContain(`${GAME.BASE_TUCK_COUNT} TUCKS`);
@@ -46,9 +48,10 @@ describe('kabaddi-raiders-haryana config copy matches the exported constants', (
     expect(cfg.instructions.map((i) => i.text).join(' ').toLowerCase()).toContain(phrase);
   });
 
-  it('the raid-point wording matches REACHABLE_RAID_POINTS ("one raid point is on offer")', () => {
-    expect(REACHABLE_RAID_POINTS).toBe(1);
-    expect(cfg.detailedInstructions.quickSteps.join(' ')).toContain(`${WORDS[REACHABLE_RAID_POINTS]} raid point is on offer`);
+  it('the raid-point wording matches REACHABLE_RAID_POINTS ("four raid points are on offer")', () => {
+    expect(REACHABLE_RAID_POINTS).toBe(Math.floor(GAME.BASE_TUCK_COUNT / GAME.STREAK_WINDOW));
+    const verb = REACHABLE_RAID_POINTS === 1 ? 'raid point is' : 'raid points are';
+    expect(cfg.detailedInstructions.quickSteps.join(' ')).toContain(`${WORDS[REACHABLE_RAID_POINTS]} ${verb} on offer`);
   });
 
   it('the Final Raid count, duration and start time match the constants', () => {

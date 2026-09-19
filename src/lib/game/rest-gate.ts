@@ -64,7 +64,7 @@ export class RestGate {
   private readonly minExcursion: number;
   private readonly maxThreshold: number;
   private readonly windowMs: number;
-  private readonly confirmMs: number;
+  private confirmMs: number;
 
   private armedNow = true;
   private confirmedThisFrame = false;
@@ -95,6 +95,10 @@ export class RestGate {
     this.baseline = 0;
     this.peak = 0;
   }
+
+  /** The sustained-crossing time may change frame to frame (the engine lengthens
+   *  it while the pose stream is very noisy); the gate must use the same one. */
+  setConfirmMs(ms: number): void { this.confirmMs = ms; }
 
   /** True while the body is at rest and ready for a fresh rep. */
   get armed(): boolean { return this.armedNow; }
