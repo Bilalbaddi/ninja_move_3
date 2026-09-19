@@ -799,7 +799,9 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     drawDholBeatTallyHUD(ctx, w, dholBeatsCollected, REACHABLE_DHOL_BEATS);
     const kickLabel = mode === 'baisakhi' || (mode === 'idle' && elapsed < GAME.BAISAKHI_BEAT_END_MS)
       ? `Baisakhi Beat · ${baisakhiBeatKicksCompleted}/${GAME.BAISAKHI_KICK_COUNT}`
-      : `Kick ${Math.min(cleanKicksCompleted + kicksIncomplete, GAME.BASE_KICK_COUNT)}/${GAME.BASE_KICK_COUNT}`;
+      // The credited count -- the SAME counter as the HUD tally and the score -- not the
+      // number of cues resolved, which read as success after a missed rep.
+      : `Kicks ${cleanKicksCompleted}/${GAME.BASE_KICK_COUNT}`;
     drawKickProgressLabel(ctx, w, h, kickLabel);
 
     callbacks.onHUDUpdate({

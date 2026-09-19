@@ -841,7 +841,9 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     drawRaidPointHUD(ctx, w, raidPointsCollected, REACHABLE_RAID_POINTS);
     const tuckLabel = mode === 'final-raid' || (mode === 'idle' && elapsed < GAME.FINAL_RAID_END_MS)
       ? `Final Raid · ${finalRaidTucksCompleted}/${GAME.FINAL_RAID_TUCK_COUNT}`
-      : `Tuck ${Math.min(cleanTucksCompleted + tucksIncompleteOrMomentumAssisted, GAME.BASE_TUCK_COUNT)}/${GAME.BASE_TUCK_COUNT}`;
+      // The credited count -- the SAME counter as the HUD tally and the score -- not the
+      // number of cues resolved, which read as success after a missed rep.
+      : `Tucks ${cleanTucksCompleted}/${GAME.BASE_TUCK_COUNT}`;
     drawTuckProgressLabel(ctx, w, h, tuckLabel);
 
     callbacks.onHUDUpdate({

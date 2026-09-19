@@ -12,6 +12,8 @@
  * report printed.
  */
 import type { Param } from '@/config/isotropy/five-activities';
+import { GAME as KABADDI, REACHABLE_RAID_POINTS } from '@/games/kabaddi-raiders-haryana/activity';
+import { GAME as BHANGRA, REACHABLE_DHOL_BEATS } from '@/games/bhangra-kickback/activity';
 
 /** The reference's ten body regions (catalogue REGIONS). */
 export type BodyRegion =
@@ -210,17 +212,19 @@ export function measuredRowsFor(gameId: string, raw: Record<string, unknown>): M
       ];
     case 'kabaddi-raiders-haryana':
       return [
-        { label: 'Clean tucks', value: `${n(raw, 'cleanTucksCompleted')} of 8` },
-        { label: 'Final Raid tucks', value: `${n(raw, 'finalRaidTucksCompleted')} of 5` },
+        { label: 'Clean tucks', value: `${n(raw, 'cleanTucksCompleted')} of ${KABADDI.BASE_TUCK_COUNT}` },
+        { label: 'Final Raid tucks', value: `${n(raw, 'finalRaidTucksCompleted')} of ${KABADDI.FINAL_RAID_TUCK_COUNT}` },
         { label: 'Rocked or unfinished', value: String(n(raw, 'tucksIncompleteOrMomentumAssisted')) },
-        { label: 'Raid points', value: `${n(raw, 'raidPointsCollected')} of 4` },
+        // The reachable number, not the nominal cap: the HUD and the report
+        // adapter already say "of 1"; this screen used to say "of 4".
+        { label: 'Raid points', value: `${n(raw, 'raidPointsCollected')} of ${REACHABLE_RAID_POINTS}` },
       ];
     case 'bhangra-kickback':
       return [
-        { label: 'Clean kickbacks', value: `${n(raw, 'cleanKicksCompleted')} of 10` },
-        { label: 'Baisakhi Beat kicks', value: `${n(raw, 'baisakhiBeatKicksCompleted')} of 5` },
+        { label: 'Clean kickbacks', value: `${n(raw, 'cleanKicksCompleted')} of ${BHANGRA.BASE_KICK_COUNT}` },
+        { label: 'Baisakhi Beat kicks', value: `${n(raw, 'baisakhiBeatKicksCompleted')} of ${BHANGRA.BAISAKHI_KICK_COUNT}` },
         { label: 'Unfinished kicks', value: String(n(raw, 'kicksIncomplete')) },
-        { label: 'Dhol beats', value: `${n(raw, 'dholBeatsCollected')} of 4` },
+        { label: 'Dhol beats', value: `${n(raw, 'dholBeatsCollected')} of ${REACHABLE_DHOL_BEATS}` },
       ];
     case 'ghat-akhada':
       return [
