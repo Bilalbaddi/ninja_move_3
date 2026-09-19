@@ -111,8 +111,10 @@ describe('bhangra-kickback rep state machine (Section 8.3)', () => {
     const raw = h.onComplete.mock.calls[0][0] as RawGameData;
     // "Just barely" by design (90% of the kick window, 80% of the lower
     // window) — expect most or all reps to still land clean.
-    // Measured 9/10 (identical to the pre-B1 engine on the same trace).
-    expect(raw.cleanKicksCompleted).toBe(BASE_KICK_COUNT - 1);
+    // Was 9/10: the last base rep is still lowering at the 0:20 Baisakhi trigger and
+    // used to be force-faulted while its own lower window was still open. It now
+    // finishes on its own window (see _retire), so all 10 are credited.
+    expect(raw.cleanKicksCompleted).toBe(BASE_KICK_COUNT);
   });
 
   // Addition 3: sweep realistic kick-and-lower total durations (half up,

@@ -81,7 +81,8 @@ export type RepFaultReason =
   | 'kick-timeout'          // never reached EXTENSION_TARGET_K within its KICK window
   | 'lower-timeout'         // reached, but never lowered within its LOWER window
   | 'no-landmarks-timeout'  // roles were unavailable when its own deadline passed
-  | 'preempted-kick';       // still in KICK phase when the next cue force-ended it
+  | 'preempted-kick'        // still in KICK phase when the next cue force-ended it
+  | 'round-ended';          // the 30 s round ended with this rep still open
 
 /**
  * One completed rep, base or Baisakhi — read-only diagnostics recorded

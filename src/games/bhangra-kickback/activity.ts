@@ -163,6 +163,10 @@ interface ActiveKick {
   // sighted frames, or null if it is not currently across. See
   // GAME.KICK_CONFIRM_MS.
   reachedSinceMs: number | null;
+  // Last frame this rep was processed (sighted or blind). A blind frame
+  // extends the active deadline by exactly the blind interval, so time the
+  // camera could not see is not graded against the patient.
+  lastSeenMs: number;
 }
 
 export function _buildBaseSchedule(): ScheduledKick[] {
@@ -282,6 +286,15 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
 
   let leanHoldUntilMs = -Infinity;
   let leanSinceMs: number | null = null;
+  // A rep that reached the top and was still lowering when the next cue (or the
+  // 0:20 Baisakhi start) fell. It is NOT force-resolved: it finishes on its own
+  // lower window, judged on its merits, alongside the new cue. At most one.
+  let trailing: { rep: ActiveKick; mode: 'base' | 'baisakhi' } | null = null;
+  // Has this leg been seen back at rest since it last reached the top? A new
+  // rep can only reach from rest, so a leg that is simply still up (held across
+  // a cue) cannot be credited as a fresh kick, and one movement is never
+  // credited to two cues.
+  const legRested: Record<'LEFT' | 'RIGHT', boolean> = { LEFT: true, RIGHT: true };
   let leanEma = 0;
   let leanEvalMs = -1;
   let leanLeg: 'LEFT' | 'RIGHT' | null = null;
@@ -332,6 +345,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     lastResolveMs = -9999;
     leanHoldUntilMs = -Infinity;
     leanSinceMs = null;
+    trailing = null; legRested.LEFT = true; legRested.RIGHT = true;
     leanEma = 0; leanEvalMs = -1; leanLeg = null;
     isPoseLost = false;
     repLog = [];
@@ -443,7 +457,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     const leg = _legForIndex(idx);
     activeBase = {
       idx, leg, startMs: now, deadlineMs: now + s.windowMs, phase: 'KICK', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false,
-      cueElapsedMs: now - startTime, peakExtension: 0, reachedSinceMs: null,
+      cueElapsedMs: now - startTime, peakExtension: 0, reachedSinceMs: null, lastSeenMs: now,
     };
     sfxMarkAppear();
     eventBus?.emit('cue', { cueId: `base-${idx}`, calledSide: leg, windowMs: s.windowMs });
@@ -482,19 +496,27 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   // scoring side effects stay with the caller.
   function _step(a: ActiveKick, roles: RuntimeRoles | null, aspect: number, now: number, lowerWindowMs: number): StepResult {
     if (!roles) {
+      // A frame the camera couldn't see is not a rep the patient failed: push
+      // the active deadline out by exactly the blind interval, so the clock
+      // effectively stops while vision is lost.
+      const dt = Math.max(0, now - a.lastSeenMs);
+      if (a.phase === 'KICK') a.deadlineMs += dt; else a.lowerDeadlineMs += dt;
+      a.lastSeenMs = now;
       // No usable landmarks is not evidence the marker is still being held.
       a.reachedSinceMs = null;
       const deadline = a.phase === 'KICK' ? a.deadlineMs : a.lowerDeadlineMs;
       return now >= deadline ? { kind: 'fault', reason: 'no-landmarks-timeout' } : null;
     }
+    a.lastSeenMs = now;
 
     const { hip, knee } = _legLandmarks(roles, a.leg);
     const extension = _extension(hip, knee, aspect);
+    if (Math.abs(extension) <= GAME.EXTENSION_LOWER_TOL_K) legRested[a.leg] = true;
     const leaning = a.phase === 'KICK' && _leaning(roles, a.leg, aspect, now);
     if (!leaning) a.peakExtension = Math.max(a.peakExtension, extension);
 
     if (a.phase === 'KICK') {
-      const across = !leaning && extension >= GAME.EXTENSION_TARGET_K;
+      const across = !leaning && legRested[a.leg] && extension >= GAME.EXTENSION_TARGET_K;
       if (across) {
         if (a.reachedSinceMs === null) a.reachedSinceMs = now;
         if (now - a.reachedSinceMs >= GAME.KICK_CONFIRM_MS) {
@@ -502,6 +524,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
           a.phaseStartMs = now;
           a.lowerDeadlineMs = now + lowerWindowMs;
           a.reachedAtMs = now - startTime;
+          legRested[a.leg] = false;
           return { kind: 'reached' };
         }
       } else {
@@ -522,12 +545,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   function _processBase(roles: RuntimeRoles | null, aspect: number, now: number, elapsed: number) {
     if (!cal) return;
     while (baseIdx < baseSchedule.length && baseSchedule[baseIdx].timeMs <= elapsed) {
-      if (activeBase && !activeBase.resolved) {
-        // A rep that reached KICK and was still lowering when the next
-        // marker fell is a completed kick, not a missed rep (§3's fix).
-        if (activeBase.phase === 'LOWER') _resolveBaseClean(activeBase, now);
-        else _resolveBaseFault(activeBase, now, 'preempted-kick');
-      }
+      if (activeBase && !activeBase.resolved) _retire(activeBase, 'base', now);
       _activateBase(baseIdx, now);
       baseIdx++;
     }
@@ -543,7 +561,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     const leg = _legForIndex(GAME.BASE_KICK_COUNT + idx);
     activeBaisakhi = {
       idx, leg, startMs: now, deadlineMs: now + s.windowMs, phase: 'KICK', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false,
-      cueElapsedMs: now - startTime, peakExtension: 0, reachedSinceMs: null,
+      cueElapsedMs: now - startTime, peakExtension: 0, reachedSinceMs: null, lastSeenMs: now,
     };
     sfxMarkAppear();
     eventBus?.emit('cue', { cueId: `baisakhi-${idx}`, calledSide: leg, windowMs: s.windowMs });
@@ -568,20 +586,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   function _processBaisakhi(roles: RuntimeRoles | null, aspect: number, now: number, elapsed: number) {
     if (!cal || mode !== 'baisakhi') return;
     while (baisakhiIdx < baisakhiSchedule.length && baisakhiSchedule[baisakhiIdx].timeMs <= elapsed) {
-      if (activeBaisakhi && !activeBaisakhi.resolved) {
-        // Mirror the base layer's pre-emption fix: a rep already lowering
-        // when the next marker fell completed its kick and should be graded
-        // on its merits, not silently discarded.
-        if (activeBaisakhi.phase === 'LOWER' && roles) {
-          const { hip, knee } = _legLandmarks(roles, activeBaisakhi.leg);
-          const ext = _extension(hip, knee, aspect);
-          activeBaisakhi.peakExtension = Math.max(activeBaisakhi.peakExtension, ext);
-          if (Math.abs(ext) <= GAME.EXTENSION_LOWER_TOL_K) _resolveBaisakhiClean(activeBaisakhi, now);
-          else _resolveBaisakhiFault(activeBaisakhi, now, 'lower-timeout');
-        } else {
-          _resolveBaisakhiFault(activeBaisakhi, now, activeBaisakhi.phase === 'LOWER' ? 'no-landmarks-timeout' : 'preempted-kick');
-        }
-      }
+      if (activeBaisakhi && !activeBaisakhi.resolved) _retire(activeBaisakhi, 'baisakhi', now);
       _activateBaisakhi(baisakhiIdx, now);
       baisakhiIdx++;
     }
@@ -597,6 +602,53 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     }
   }
 
+  // ── A rep that spans a cue boundary ──────────────────────────────────
+  // The next cue (or the 0:20 special start) ends the rep's KICK window if it
+  // never got there. A rep that DID reach the top and is still lowering is not
+  // cut off: it moves to `trailing` and finishes on its own lower window, judged
+  // on its merits (lowered => credited once; never lowered => a fault). It used
+  // to be credited on the spot without checking it had lowered at all (base
+  // round), or faulted while its own window was still open (the 0:20 trigger).
+
+  function _faultRep(m: 'base' | 'baisakhi', a: ActiveKick, now: number, reason: RepFaultReason) {
+    if (m === 'base') _resolveBaseFault(a, now, reason); else _resolveBaisakhiFault(a, now, reason);
+  }
+  function _cleanRep(m: 'base' | 'baisakhi', a: ActiveKick, now: number) {
+    if (m === 'base') _resolveBaseClean(a, now); else _resolveBaisakhiClean(a, now);
+  }
+
+  function _closeTrailing(now: number, reason: RepFaultReason) {
+    if (!trailing) return;
+    const { rep, mode: m } = trailing;
+    trailing = null;
+    if (!rep.resolved) _faultRep(m, rep, now, reason);
+  }
+
+  function _retire(a: ActiveKick, m: 'base' | 'baisakhi', now: number) {
+    if (a.phase !== 'LOWER') { _faultRep(m, a, now, 'preempted-kick'); return; }
+    // Only one rep can be trailing; an older one still open when a newer one
+    // needs the slot has had its whole window and ran out of it.
+    _closeTrailing(now, 'lower-timeout');
+    trailing = { rep: a, mode: m };
+  }
+
+  function _stepTrailing(roles: RuntimeRoles | null, aspect: number, now: number) {
+    if (!trailing) return;
+    const { rep, mode: m } = trailing;
+    const r = _step(rep, roles, aspect, now, m === 'base' ? GAME.LOWER_WINDOW_MS : GAME.BAISAKHI_LOWER_WINDOW_MS);
+    if (r?.kind === 'clean') { trailing = null; _cleanRep(m, rep, now); }
+    else if (r?.kind === 'fault') { trailing = null; _faultRep(m, rep, now, r.reason); }
+  }
+
+  // The round ended with a rep still open (only reachable when blind time kept
+  // pushing its deadline out). Close it in the log so the tally, the log and the
+  // score agree instead of the rep silently vanishing.
+  function _closeOpenReps(now: number) {
+    if (activeBase && !activeBase.resolved) _resolveBaseFault(activeBase, now, 'round-ended');
+    if (activeBaisakhi && !activeBaisakhi.resolved) _resolveBaisakhiFault(activeBaisakhi, now, 'round-ended');
+    _closeTrailing(now, 'round-ended');
+  }
+
   function _getRawData(): RawGameData {
     const baseScore = Math.max(0, Math.min(GAME.BASE_KICK_COUNT * GAME.PTS_BASE, cleanKicksCompleted * GAME.PTS_BASE));
     const bonusScore = dholBeatsCollected * GAME.PTS_BEAT + baisakhiBeatKicksCompleted * GAME.PTS_BAISAKHI;
@@ -609,7 +661,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     };
   }
 
-  function _endGame() {
+  function _endGame(now: number) {
+    _closeOpenReps(now);
     running = false;
     unregisterPausableActivity(engine);
     callbacks.stopDetectionLoop();
@@ -630,7 +683,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     const elapsed = now - startTime;
     const aspect = w / h;
 
-    if (elapsed >= GAME.DURATION_MS) { _endGame(); return; }
+    if (elapsed >= GAME.DURATION_MS) { _endGame(now); return; }
 
     if (!lm && !isPoseLost) { isPoseLost = true; callbacks.onPoseLost(true); eventBus?.emit('poseQuality', { visible: false }); }
     else if (lm && isPoseLost) { isPoseLost = false; callbacks.onPoseLost(false); eventBus?.emit('poseQuality', { visible: true }); }
@@ -698,22 +751,9 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       // The base schedule's own end-of-round buffer (BAISAKHI_BEAT_START_MS -
       // 1500) can still have the very last base kick lowering when this
       // unconditional trigger fires. Same rule as the inter-kick pre-emption
-      // in _processBase: a rep already in LOWER completed its kick and is
-      // resolved on its merits, not dropped.
-      if (activeBase && !activeBase.resolved) {
-        if (activeBase.phase === 'LOWER' && roles) {
-          const { hip, knee } = _legLandmarks(roles, activeBase.leg);
-          const ext = _extension(hip, knee, aspect);
-          activeBase.peakExtension = Math.max(activeBase.peakExtension, ext);
-          if (Math.abs(ext) <= GAME.EXTENSION_LOWER_TOL_K) {
-            _resolveBaseClean(activeBase, now);
-          } else {
-            _resolveBaseFault(activeBase, now, 'lower-timeout');
-          }
-        } else {
-          _resolveBaseFault(activeBase, now, activeBase.phase === 'LOWER' ? 'no-landmarks-timeout' : 'preempted-kick');
-        }
-      }
+      // in _processBase: a rep already in LOWER keeps its own lower window and
+      // is judged on its merits (see _retire), not cut off.
+      if (activeBase && !activeBase.resolved) _retire(activeBase, 'base', now);
       mode = 'baisakhi';
       baisakhiFlashStartMs = now;
       sfxBaisakhiBeatStart();
@@ -728,6 +768,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     } else if (mode === 'baisakhi') {
       _processBaisakhi(roles, aspect, now, elapsed);
     }
+    _stepTrailing(roles, aspect, now);
 
     // Read-only, for the Joint Focus range gauge (Section 6) via HUDState —
     // the SAME `kickFrac` already computed for drawKickIndicator below,

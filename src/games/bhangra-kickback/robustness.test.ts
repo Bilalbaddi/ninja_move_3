@@ -63,11 +63,12 @@ const PROFILES: Profile[] = [
 // Expected [base clean, Baisakhi clean] for the genuine profiles at none + light
 // noise — identical to the pre-B1 engine's numbers (verified by running the
 // pre-fix activity.ts on the same traces: zero rep loss). The slow kicker only
-// performs the base round and is scripted to just barely make each window, so
-// 9/10 base and 0 Baisakhi (it rests from 0:20) is its measured baseline.
+// performs the base round and is scripted to just barely make each window; its last rep
+// straddles the 0:20 Baisakhi start and is now credited on its own lower window (it was
+// 9/10 when that rep was force-faulted), so 10/10 base and 0 Baisakhi (it rests from 0:20).
 const GENUINE_EXPECTED: Record<string, [number, number]> = {
   'perfect': [BASE_KICK_COUNT, BAISAKHI_KICK_COUNT],
-  'slow-kicker': [BASE_KICK_COUNT - 1, 0],
+  'slow-kicker': [BASE_KICK_COUNT, 0],
   'realistic-special-moment': [BASE_KICK_COUNT, BAISAKHI_KICK_COUNT],
   'natural-small-compensation': [BASE_KICK_COUNT, BAISAKHI_KICK_COUNT],
 };

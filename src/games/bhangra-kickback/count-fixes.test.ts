@@ -75,6 +75,52 @@ describe('a genuine performance loses zero reps at the jitter real cameras produ
   });
 });
 
+describe('cue boundaries: a rep still lowering finishes on its own window, once', () => {
+  it('the last base rep lowering across the 0:20 Baisakhi start is credited exactly once', () => {
+    const r = runCase(byName('last base rep lowers across 0:20, nothing after')).row;
+    expect(r.credited).toBe(1);
+    expect(r.outcomes[GAME.BASE_KICK_COUNT - 1]).toBe('C');
+  });
+
+  it('a genuine slow kicker loses no rep at none / light jitter and at most one at medium', () => {
+    expect(runCase(byName('slow kicker (audit profile)')).row.baseCredited).toBe(GAME.BASE_KICK_COUNT);
+    expect(runCaseSeeds(byName('slow kicker + light jitter'), 25).min).toBe(GAME.BASE_KICK_COUNT);
+    expect(runCaseSeeds(byName('slow kicker + medium jitter'), 25).rows.every((x) => x.baseCredited >= GAME.BASE_KICK_COUNT - 1)).toBe(true);
+  }, 60_000);
+
+  it('a kick held up across two cues is credited no more than the reps actually performed', () => {
+    const r = runCase(byName('kick held up across two cues')).row;
+    expect(r.credited).toBeLessThanOrEqual(r.performed);
+    // Cue 4 shares rep 2's leg: it must not be credited for the stale hold.
+    expect(r.outcomes[4]).toBe('x');
+  });
+
+  it('a rep reaching the marker 100 ms before its window closes is credited', () => {
+    expect(runCase(byName('late (reach 100ms before close)')).row.credited).toBe(TOTAL_CUES);
+  });
+});
+
+describe('tracking dropout: blind time is not graded against the patient', () => {
+  it('an 800 ms dropout while the leg is coming down still credits the rep (peak and rest were both seen)', () => {
+    expect(runCase(byName('800ms dropout while lowering (rep 5)')).row.credited).toBe(TOTAL_CUES);
+  });
+
+  it('a dropout that hides the whole peak is not credited, and is logged, not lost', () => {
+    const r = runCase(byName('800ms dropout mid-rep (rep 5)')).row;
+    expect(r.credited).toBe(TOTAL_CUES - 1);
+    expect(r.outcomes).not.toContain('.');
+  });
+
+  it('tracking lost from 24 s to the end: every cue still has a log entry, none credited', () => {
+    const c = byName('middle of window');
+    const blind: AuditCase = { ...c, noise: { dropouts: [{ startMs: 24000, durationMs: 20000 }] } };
+    const r = runCase(blind).row;
+    expect(r.outcomes).not.toContain('.');
+    expect(r.hudTally).toBe(r.baseCredited);
+    expect(r.logClean).toBe(r.credited);
+  });
+});
+
 describe('sanity of the audit fixtures themselves', () => {
   it('rest is well inside the lowered tolerance and a 1.3x kick well past the marker', () => {
     const rest = restPose();
