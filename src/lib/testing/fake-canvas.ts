@@ -23,13 +23,13 @@ export function createFakeCanvasContext(): CanvasRenderingContext2D {
     beginPath: noop, closePath: noop,
     moveTo: noop, lineTo: noop, arc: noop, arcTo: noop, roundRect: noop,
     fill: noop, stroke: noop, clearRect: noop, fillRect: noop,
-    fillText: noop, measureText: () => ({ width: 0 }),
+    fillText: noop, strokeText: noop, rect: noop, clip: noop, strokeRect: noop, measureText: () => ({ width: 0 }),
     scale: noop, translate: noop, rotate: noop, setLineDash: noop,
     createLinearGradient: () => _fakeGradient(),
     createRadialGradient: () => _fakeGradient(),
     strokeStyle: '', fillStyle: '', lineWidth: 0, lineCap: 'butt',
     font: '', textAlign: 'left', textBaseline: 'alphabetic',
-    globalAlpha: 1, shadowColor: '', shadowBlur: 0,
+    lineJoin: 'miter', globalAlpha: 1, shadowColor: '', shadowBlur: 0,
   };
   return ctx as unknown as CanvasRenderingContext2D;
 }
