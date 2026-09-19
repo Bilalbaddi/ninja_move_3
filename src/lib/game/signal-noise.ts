@@ -19,12 +19,15 @@ interface Sample { t: number; v: number; }
 
 export class SignalNoise {
   private samples: Sample[] = [];
+  // sigma() is read several times a frame but only changes when a sample is pushed.
+  private cached: number | null = null;
 
   constructor(private readonly windowMs = 600, private readonly minSamples = 8) {}
 
-  reset(): void { this.samples = []; }
+  reset(): void { this.samples = []; this.cached = null; }
 
   push(value: number, nowMs: number): void {
+    this.cached = null;
     this.samples.push({ t: nowMs, v: value });
     while (this.samples.length > 0 && nowMs - this.samples[0].t > this.windowMs) this.samples.shift();
   }
@@ -32,8 +35,9 @@ export class SignalNoise {
   /** The jitter's standard deviation in the signal's own units, or 0 until there
    *  are enough samples to say. */
   sigma(): number {
+    if (this.cached !== null) return this.cached;
     const n = this.samples.length;
-    if (n < this.minSamples) return 0;
+    if (n < this.minSamples) return (this.cached = 0);
     const d2: number[] = [];
     for (let i = 2; i < n; i++) {
       // Sample times are near-uniform; a second difference of white noise has
@@ -43,7 +47,7 @@ export class SignalNoise {
     d2.sort((a, b) => a - b);
     const mad = d2[Math.floor(d2.length / 2)];
     // median |x| of a normal = 0.6745 sd; sd of a second difference = sigma * sqrt(6).
-    return mad / 0.6745 / Math.sqrt(6);
+    return (this.cached = mad / 0.6745 / Math.sqrt(6));
   }
 }
 

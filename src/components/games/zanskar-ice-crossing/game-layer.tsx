@@ -46,8 +46,13 @@ import { SpotlightRenderer } from '@/lib/joint-focus/spotlight';
 import { rangeGaugePercent } from '@/lib/joint-focus/range-gauge';
 import { createOrbRuntime, type OrbRuntime } from '@/lib/joint-focus/orb-runtime';
 import { setOrbTonesMuted } from '@/lib/joint-focus/orb-tones';
+import { withPairsSwapped } from '@/lib/joint-focus/pair-identity';
 import { createZanskarOrbRules, zanskarOrbScale } from '@/config/games/zanskar-ice-crossing.orbs';
 import { bodyMapStateFor, BODY_MAP_IDLE, type BodyMapState, type BodyRegion } from '@/lib/joint-focus/body-map';
+
+/** Every left/right pair the engine reads — shoulders, hips, knees, ankles. */
+const SWAP_PAIRS = [[11, 12], [23, 24], [25, 26], [27, 28]] as const;
+const swappedView = <T,>(lm: readonly T[], swapped: boolean): readonly T[] => withPairsSwapped(lm, SWAP_PAIRS, swapped);
 
 type Phase = 'init' | 'loading' | 'calib' | 'playing' | 'done';
 
@@ -161,7 +166,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     crystalsText: `0/${GAME.MAX_CRYSTALS}`, frozenCrossingActive: false,
     remainingMs: GAME.DURATION_MS, countValue: 0, countTotal: GAME.BASE_MARCH_COUNT,
     streakLit: 0, streakSize: GAME.STREAK_WINDOW, bonusCount: 0,
-    liveLiftFrac: null, activeSide: null, hipLineDown: false,
+    liveLiftFrac: null, activeSide: null, hipLineDown: false, kneesSwapped: false,
   });
   const [poseLost, setPoseLost] = useState(false);
   const [cameraLost, setCameraLost] = useState(false);
@@ -349,11 +354,14 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         if (ctx) {
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           const activeSide = hudRef.current.activeSide;
+          // The engine's own left/right assignment (it corrects a transient label swap).
+          const swapped = hudRef.current.kneesSwapped;
           if (lm && activeSide) {
             const kneeIdx = activeSide === 'left' ? 25 : 26;
             const jointIds = ZANSKAR_ICE_CROSSING_THEME.jointMap[activeSide].spotlightJointIds;
+            const view = swappedView(lm, swapped);
             const samples = [
-              { jointId: jointIds[0], x: lm[kneeIdx]?.x ?? 0, y: lm[kneeIdx]?.y ?? 0, visibility: lm[kneeIdx]?.visibility ?? 0 },
+              { jointId: jointIds[0], x: view[kneeIdx]?.x ?? 0, y: view[kneeIdx]?.y ?? 0, visibility: view[kneeIdx]?.visibility ?? 0 },
             ];
             const rendered = spotlight.update(performance.now(), jointIds, samples);
             for (const r of rendered) {
@@ -375,7 +383,9 @@ export function GameLayer({ onComplete }: GameLayerProps) {
             }
           }
           if (orbRuntime) {
-            const sample = lm ? { lm, atMs: lastLandmarksAtRef.current } : null;
+            const sample = lm
+              ? { lm: swappedView(lm, swapped), atMs: lastLandmarksAtRef.current }
+              : null;
             orbRuntime.frame(ctx, canvas.width, canvas.height, performance.now(), sample);
           }
           if (!reducedMotionRef.current) particles.update(16);

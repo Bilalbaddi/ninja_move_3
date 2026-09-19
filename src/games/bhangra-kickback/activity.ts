@@ -73,6 +73,7 @@ import { emaAlpha } from '@/lib/game/smoothing';
 import { RestGate } from '@/lib/game/rest-gate';
 import { buildThreePhaseCues } from '@/lib/game/cue-cadence';
 import { SignalNoise, adaptiveConfirmMs } from '@/lib/game/signal-noise';
+import { PairIdentity } from '@/lib/joint-focus/pair-identity';
 import type { GameEventBus } from '@/lib/fun/event-bus';
 
 export const GAME = {
@@ -158,6 +159,13 @@ export const GAME = {
   // longer; clean, light and medium streams are judged exactly as before.
   KICK_CONFIRM_NOISY_MS: 140,
   NOISY_SIGMA_K: 0.16,
+  // Side-on the two knees overlap and the model routinely swaps the LEFT / RIGHT labels
+  // for a few frames. The knees are told apart by continuity, but only while they are at
+  // least this far apart (thigh-lengths) — overlapped, a swap changes nothing. A swap that
+  // lasts fewer than SIDE_SWAP_PERSIST_FRAMES frames is corrected; longer is a real change
+  // of stance and the labels are followed (lib/joint-focus/side-mapping.ts holds the rule).
+  SWAP_MIN_SEPARATION_K: 0.15,
+  SIDE_SWAP_PERSIST_FRAMES: 6,
   // How long a rep may sit open with its leg still up before the display-only
   // "lower all the way down" line appears.
   REST_HINT_DELAY_MS: 600,
@@ -351,6 +359,11 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     restFloor: -GAME.EXTENSION_LOWER_TOL_K,
   });
   const restGates: Record<'LEFT' | 'RIGHT', RestGate> = { LEFT: newRestGate(), RIGHT: newRestGate() };
+  // Which physical knee is which, held through a short label swap — see GAME.SIDE_SWAP_PERSIST_FRAMES.
+  let kneeIdentity = new PairIdentity({ minSeparation: 1, minPersistFrames: GAME.SIDE_SWAP_PERSIST_FRAMES });
+  // Display-only: true while a swap is being corrected, so the overlay draws the SAME
+  // assignment the engine is using.
+  let kneesSwapped = false;
   // How jittery each leg's raw extension is right now — see GAME.KICK_CONFIRM_NOISY_MS.
   const legNoise: Record<'LEFT' | 'RIGHT', SignalNoise> = { LEFT: new SignalNoise(), RIGHT: new SignalNoise() };
   function _confirmMs(leg: 'LEFT' | 'RIGHT'): number {
@@ -415,6 +428,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     leanHoldUntilMs = -Infinity;
     leanSinceMs = null;
     trailing = null; restGates.LEFT.reset(); restGates.RIGHT.reset(); legNoise.LEFT.reset(); legNoise.RIGHT.reset();
+    kneeIdentity = new PairIdentity({
+      minSeparation: GAME.SWAP_MIN_SEPARATION_K * cal!.thighLen, minPersistFrames: GAME.SIDE_SWAP_PERSIST_FRAMES,
+    });
+    kneesSwapped = false;
     leanEma = 0; leanEvalMs = -1; leanLeg = null;
     isPoseLost = false;
     repLog = [];
@@ -807,7 +824,23 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     let roles: RuntimeRoles | null = null;
     if (lm) {
       drawSkeleton(lm, ctx, w, h);
-      const rawRoles = _getRoles(lm);
+      const labelled = _getRoles(lm);
+      // Told apart by continuity: a few frames of swapped LEFT/RIGHT labels must not credit
+      // the wrong leg or drop the rep (see PairIdentity).
+      let rawRoles: RuntimeRoles | null = labelled;
+      if (labelled) {
+        const r = kneeIdentity.resolve(
+          { x: labelled.leftKnee.x * aspect, y: labelled.leftKnee.y },
+          { x: labelled.rightKnee.x * aspect, y: labelled.rightKnee.y },
+        );
+        kneesSwapped = r.swapped;
+        rawRoles = r.swapped
+          ? {
+            leftHip: labelled.rightHip, rightHip: labelled.leftHip,
+            leftKnee: labelled.rightKnee, rightKnee: labelled.leftKnee,
+          }
+          : labelled;
+      }
       if (rawRoles) {
         // The stream's own jitter, read from the UNSMOOTHED landmarks.
         for (const leg of ['LEFT', 'RIGHT'] as const) {
@@ -961,6 +994,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       liveRangeFrac,
       activeLeg: activeLegForHud,
       restHint,
+      kneesSwapped,
     });
   }
 
@@ -987,6 +1021,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
         liveRangeFrac: null,
         activeLeg: null,
         restHint: false,
+        kneesSwapped: false,
       });
 
       speak('The dhol is calling. Kick your bent leg back to the mark, side-on, then lower it with control.', 'high');

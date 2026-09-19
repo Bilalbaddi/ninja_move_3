@@ -154,6 +154,10 @@ export interface HUDState {
    *  not come all the way back down. Drives an encouraging line, never a fault
    *  mark. */
   restHint: boolean;
+  /** Display-only: the engine is correcting a transient LEFT/RIGHT label swap right now.
+   *  The overlay applies the SAME correction (lib/joint-focus/pair-identity's
+   *  withPairSwapped) so it draws the knee the engine is actually reading. */
+  kneesSwapped: boolean;
 }
 
 /** One joint's calibration visibility, for the Section 4 Joint Focus

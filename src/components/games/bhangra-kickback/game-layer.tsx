@@ -48,8 +48,12 @@ import { SpotlightRenderer } from '@/lib/joint-focus/spotlight';
 import { rangeGaugePercent } from '@/lib/joint-focus/range-gauge';
 import { bodyMapStateFor, BODY_MAP_IDLE, type BodyMapState } from '@/lib/joint-focus/body-map';
 import { createOrbRuntime, type OrbRuntime } from '@/lib/joint-focus/orb-runtime';
+import { withPairsSwapped } from '@/lib/joint-focus/pair-identity';
 import { setOrbTonesMuted } from '@/lib/joint-focus/orb-tones';
 import { createBhangraOrbRules, bhangraOrbScale } from '@/config/games/bhangra-kickback.orbs';
+
+/** The left/right pairs the Bhangra engine reads — hips and knees. */
+const SWAP_PAIRS = [[23, 24], [25, 26]] as const;
 
 type Phase = 'init' | 'loading' | 'calib' | 'playing' | 'done';
 
@@ -85,7 +89,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     beatsText: `0/${REACHABLE_DHOL_BEATS}`, baisakhiBeatActive: false,
     remainingMs: GAME.DURATION_MS, countValue: 0, countTotal: REP_OPPORTUNITIES_TOTAL,
     streakLit: 0, streakSize: GAME.STREAK_WINDOW, bonusCount: 0,
-    liveRangeFrac: null, activeLeg: null, restHint: false,
+    liveRangeFrac: null, activeLeg: null, restHint: false, kneesSwapped: false,
   });
   const [poseLost, setPoseLost] = useState(false);
 
@@ -276,13 +280,16 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         if (ctx) {
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           const activeLeg = hudRef.current.activeLeg;
+          // The engine's own knee assignment (it corrects a transient LEFT/RIGHT label swap).
+          const swapped = hudRef.current.kneesSwapped;
           if (lm && activeLeg) {
             const hipIdx = activeLeg === 'RIGHT' ? 24 : 23;
             const kneeIdx = activeLeg === 'RIGHT' ? 26 : 25;
             const jointIds = BHANGRA_KICKBACK_THEME.jointMap[activeLeg].spotlightJointIds;
+            const view = withPairsSwapped(lm, SWAP_PAIRS, swapped);
             const samples = [
-              { jointId: jointIds[0], x: lm[hipIdx]?.x ?? 0, y: lm[hipIdx]?.y ?? 0, visibility: lm[hipIdx]?.visibility ?? 0 },
-              { jointId: jointIds[1], x: lm[kneeIdx]?.x ?? 0, y: lm[kneeIdx]?.y ?? 0, visibility: lm[kneeIdx]?.visibility ?? 0 },
+              { jointId: jointIds[0], x: view[hipIdx]?.x ?? 0, y: view[hipIdx]?.y ?? 0, visibility: view[hipIdx]?.visibility ?? 0 },
+              { jointId: jointIds[1], x: view[kneeIdx]?.x ?? 0, y: view[kneeIdx]?.y ?? 0, visibility: view[kneeIdx]?.visibility ?? 0 },
             ];
             const rendered = spotlight.update(performance.now(), jointIds, samples);
             for (const r of rendered) {
@@ -303,7 +310,9 @@ export function GameLayer({ onComplete }: GameLayerProps) {
             }
           }
           if (orbRuntime) {
-            const sample = lm ? { lm, atMs: lastLandmarksAtRef.current } : null;
+            const sample = lm
+              ? { lm: withPairsSwapped(lm, SWAP_PAIRS, swapped), atMs: lastLandmarksAtRef.current }
+              : null;
             orbRuntime.frame(ctx, canvas.width, canvas.height, performance.now(), sample);
           }
           if (!reducedMotionRef.current) particles.update(16);

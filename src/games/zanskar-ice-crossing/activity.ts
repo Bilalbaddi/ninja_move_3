@@ -77,6 +77,7 @@ import {
   type FramingState, type PausableActivity,
 } from '@/lib/game/pause-contract';
 import type { GameEventBus } from '@/lib/fun/event-bus';
+import { PairIdentity } from '@/lib/joint-focus/pair-identity';
 
 export const GAME = {
   DURATION_MS: 30000,
@@ -113,6 +114,14 @@ export const GAME = {
   // BASELINE_WINDOW_MS of frames (not one single frame), so a single noisy
   // frame at activation cannot bake a persistent offset into the signal.
   BASELINE_WINDOW_MS: 160,
+  // The model routinely swaps the LEFT / RIGHT labels for a few frames, and a march
+  // reads one side against the other, so a swap at the top of a lift costs the rep (a
+  // 3-frame swap lost three of twenty in a probe). The knees are told apart by
+  // continuity while they are at least SWAP_MIN_SEPARATION_K x the calibrated shoulder
+  // width apart; a swap lasting fewer than SIDE_SWAP_PERSIST_FRAMES frames is corrected,
+  // a longer one is a real change and the labels are followed (lib/joint-focus).
+  SWAP_MIN_SEPARATION_K: 0.3,
+  SIDE_SWAP_PERSIST_FRAMES: 6,
   // The march hold used to reset on ANY single frame under the lift threshold.
   // The signal is the difference of two thigh ANGLES, each from two noisy
   // landmarks, so on a noisy camera a real lift dipped under the threshold on
@@ -320,6 +329,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   // via HUDState.hipLineDown.
   let hipLineDownDisplay = false;
   let lastPhaseIndex = -1;
+  // Which physical knee is which, held through a short label swap. `kneesSwapped` is
+  // display-only: the overlay applies the SAME correction the engine applied.
+  let kneeIdentity = new PairIdentity({ minSeparation: 1, minPersistFrames: GAME.SIDE_SWAP_PERSIST_FRAMES });
+  let kneesSwapped = false;
 
   // Z3 — recent per-frame thigh angles, used only to smooth the per-mark
   // baseline (see GAME.BASELINE_WINDOW_MS).
@@ -371,6 +384,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     hipLineDownDisplay = false;
     _signal('hip-drop', false);
     lastPhaseIndex = -1;
+    kneeIdentity = new PairIdentity({
+      minSeparation: GAME.SWAP_MIN_SEPARATION_K * (cal?.shoulderW ?? 0), minPersistFrames: GAME.SIDE_SWAP_PERSIST_FRAMES,
+    });
+    kneesSwapped = false;
   }
 
   function _logRep(
@@ -610,7 +627,24 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     if (lm) {
       drawSkeleton(lm, ctx, w, h);
       roles = _getRoles(lm);
-      if (roles) hipMidY = (roles.leftHip.y + roles.rightHip.y) / 2;
+      if (roles) {
+        // Told apart by continuity: a few frames of swapped LEFT/RIGHT labels must not cost
+        // the rep (see PairIdentity).
+        const r = kneeIdentity.resolve(
+          { x: roles.leftKnee.x * (w / h), y: roles.leftKnee.y },
+          { x: roles.rightKnee.x * (w / h), y: roles.rightKnee.y },
+        );
+        kneesSwapped = r.swapped;
+        if (r.swapped) {
+          roles = {
+            leftShoulder: roles.rightShoulder, rightShoulder: roles.leftShoulder,
+            leftHip: roles.rightHip, rightHip: roles.leftHip,
+            leftKnee: roles.rightKnee, rightKnee: roles.leftKnee,
+            leftAnkle: roles.rightAnkle, rightAnkle: roles.leftAnkle,
+          };
+        }
+        hipMidY = (roles.leftHip.y + roles.rightHip.y) / 2;
+      }
     }
 
     // Phase 4 — display-only hip-line hysteresis (see file header). Two
@@ -698,6 +732,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       liveLiftFrac,
       activeSide: active && !active.resolved ? active.side : null,
       hipLineDown: hipLineDownDisplay,
+      kneesSwapped,
     });
   }
 
@@ -726,6 +761,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
         liveLiftFrac: null,
         activeSide: null,
         hipLineDown: false,
+        kneesSwapped: false,
       });
 
       speak('Hips raised, knees marching. Lift toward the mark, every time.', 'high');
