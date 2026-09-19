@@ -45,7 +45,7 @@ export const kabaddiRaidersHaryanaConfig: GameConfig = {
 
   basicInfo: {
     tagline:
-      "Haryana's village kabaddi grounds fill every evening with raiders and defenders, and the raider's whole game depends on a tight, fast knee-tuck to slip under a grasping arm and back across the line before the breath runs out. You are training on the mud pitch before your first real raid, drilling the tuck until it's instinct.",
+      "Haryana's village kabaddi grounds fill every evening with raiders and defenders, and the raider's whole routine depends on a tight, fast knee-tuck to slip under a grasping arm and back across the line before the breath runs out. You are training on the mud pitch before your first real raid, drilling the tuck until it's instinct.",
     outcome: 'Range of Motion score + Muscle Age',
     heroImage: '/games/kabaddi-raiders-haryana/step-1.png',
     highlights: [
@@ -68,14 +68,14 @@ export const kabaddiRaidersHaryanaConfig: GameConfig = {
     subtitle: 'A tight, fast knee-tuck. Curl your knees to the marker, then lower with control — no rocking your upper body.',
     quickSteps: [
       'Lie down on your back with your full body visible, legs relaxed.',
-      'Angle your camera to see you from the side — this game reads hip-curl distance, which a side-on view sees far more clearly than a straight-on one.',
+      'Angle your camera to see you from the side — this activity reads hip-curl distance, which a side-on view sees far more clearly than a straight-on one.',
       'When the glowing marker lights up above your knees, curl your hips to bring your knees up to meet it.',
       'Keep your shoulders flat on the floor — using your upper body to rock and assist the curl means the tuck won\'t score.',
       'Lower your knees back down with control before the next marker appears.',
       'Five clean tucks in a row earns a raid point — one raid point is on offer in this round.',
       'At 0:20, the match clock winds down for the Final Raid — 5 rapid tucks in 8 seconds, each worth extra.',
     ],
-    safetyNotice: 'Avoid if you have active pain. Consult a physician first. This is a floor-based game — a mat is recommended; position your camera to see you from the side, not head-on.',
+    safetyNotice: 'Avoid if you have active pain. Consult a physician first. This is a floor-based activity — a mat is recommended; position your camera to see you from the side, not head-on.',
     imageSteps: [
       { image: '/games/kabaddi-raiders-haryana/step-1.png', caption: 'Lie on your back, side-on to the camera', stepTag: 'Step 1' },
       { image: '/games/kabaddi-raiders-haryana/step-2.png', caption: 'Curl your knees up to the glowing MARKER', stepTag: 'Step 2' },

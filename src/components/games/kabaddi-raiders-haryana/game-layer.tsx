@@ -25,7 +25,9 @@ import {
 } from '@/games/kabaddi-raiders-haryana/activity';
 import { BONUS_CEILING } from '@/games/kabaddi-raiders-haryana/scoring';
 import { TEN_WORLDS_BASE_CEILING } from '@/lib/scoring/ten-worlds-spine';
-import { cancelAllSpeech, speak } from '@/games/kabaddi-raiders-haryana/audio';
+import { cancelAllSpeech, speak, setMuted as setAudioMuted } from '@/games/kabaddi-raiders-haryana/audio';
+import { acquireWakeLock, releaseWakeLock } from '@/lib/game/wake-lock';
+import { BodyMapFigure, RangeBar } from './body-map-figure';
 import type {
   RawGameData, FrameCallback, CalibrationUIState, HUDState, JointCheckItem, NormalizedLandmark,
 } from '@/games/kabaddi-raiders-haryana/types';
@@ -156,7 +158,12 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   ));
 
   const mutedRef = useRef(muted);
-  useEffect(() => { mutedRef.current = muted; }, [muted]);
+  // Mute silences EVERYTHING: the module-level flag in audio.ts guards every
+  // tone and utterance, including the ones activity.ts/calibration.ts fire
+  // directly, and cancels any speech already in flight.
+  useEffect(() => { mutedRef.current = muted; setAudioMuted(muted); }, [muted]);
+  // The live activity engine, for READ-ONLY diagnostics (getRawData()).
+  const activityRef = useRef<ActivityEngine | null>(null);
 
   // Read fresh each frame by the fun-layer's own rAF loop below — kept out of
   // React state so per-frame updates never trigger a re-render.
@@ -187,7 +194,11 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       finalRaidTuckCount: GAME.FINAL_RAID_TUCK_COUNT,
       cosmetics,
       calibrationLog: calibLogRef.current,
-      repLog: lastRawDataRef.current?.repLog ?? [],
+      // Live per-rep log while the round runs (the engine's read-only getter),
+      // the final one once it has ended.
+      repLog: (phase === 'playing' && activityRef.current
+        ? activityRef.current.getRawData().repLog
+        : lastRawDataRef.current?.repLog) ?? [],
       rawData: lastRawDataRef.current,
     });
     return () => { delete w.__KRIYA_DIAG; };
@@ -209,6 +220,23 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     let frameCount                 = 0;
 
     const engines: { calib?: CalibrationEngine; activity?: ActivityEngine } = {};
+    // Double-tap guard: however many times calibration reports "complete",
+    // the round starts exactly once.
+    let roundStarted = false;
+    let wakeLockWanted = false;
+    let videoTracks: MediaStreamTrack[] = [];
+
+    // The camera vanishing mid-round (unplugged, revoked, taken by another
+    // app): pause the clock and say so kindly, with a way back.
+    function onTrackEnded() {
+      if (!alive) return;
+      engines.activity?.pause();
+      setCameraError('The camera stopped — check it and tap Retry.');
+    }
+    function detachTrackListeners() {
+      videoTracks.forEach(t => t.removeEventListener('ended', onTrackEnded));
+      videoTracks = [];
+    }
 
     // ── Fun layer + Joint Focus wiring ──────────────────────────────────
     const bus = new GameEventBus();
@@ -350,7 +378,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               ctx.strokeStyle = '#C9A46A';
               ctx.lineWidth = 3;
               ctx.shadowColor = '#C9A46A';
-              ctx.shadowBlur = 12;
+              ctx.shadowBlur = reducedMotionRef.current ? 0 : 12; // glow gated on prefers-reduced-motion
               ctx.stroke();
               ctx.restore();
             }
@@ -428,6 +456,9 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     function finishGame(rawData: RawGameData) {
       if (!alive) return;
       stopDetLoop();
+      detachTrackListeners();
+      wakeLockWanted = false;
+      void releaseWakeLock();
       if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
       cancelAllSpeech();
       lastRawDataRef.current = rawData; // read-only, for window.__KRIYA_DIAG()
@@ -479,8 +510,11 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       onTimerUpdate:     text  => { if (alive) setCalibUI(p => ({ ...p, timerText: text })); },
       onTimeout:         ()    => { if (alive) setCalibUI(p => ({ ...p, showTimeout: true })); },
       onComplete: (calData) => {
-        if (!alive) return;
+        if (!alive || roundStarted) return;
+        roundStarted = true;
         setPhase('playing');
+        wakeLockWanted = true;
+        void acquireWakeLock();
         // The intro line, once per session: short, skippable (the Mute button
         // is already on screen), and never repeated on a replay.
         if (funEnabled) {
@@ -500,9 +534,11 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       startDetectionLoop: startDetLoop,
       stopDetectionLoop:  stopDetLoop,
       onHUDUpdate: hudState => { if (alive) setHud(hudState); },
+      isReducedMotion: () => reducedMotionRef.current,
       onPoseLost:  lost     => { if (alive) setPoseLost(lost); },
       onComplete:  rawData  => { if (alive) finishGame(rawData); },
     }, bus);
+    activityRef.current = engines.activity;
 
     // Tab-hidden auto-pause — THIS game's own layer only (never the shared
     // shell). Wires straight to the activity engine's existing pause()/
@@ -511,7 +547,11 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     function onVisibilityChange() {
       if (!engines.activity) return;
       if (document.hidden) engines.activity.pause();
-      else engines.activity.resume();
+      else {
+        engines.activity.resume();
+        // The browser drops the wake lock when the tab is hidden.
+        if (wakeLockWanted) void acquireWakeLock();
+      }
     }
     document.addEventListener('visibilitychange', onVisibilityChange);
 
@@ -529,6 +569,8 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         }
 
         if (!alive) { stream?.getTracks().forEach(t => t.stop()); return; }
+        videoTracks = stream.getVideoTracks();
+        videoTracks.forEach(t => t.addEventListener('ended', onTrackEnded));
         const video = videoRef.current;
         if (!video) return;
         video.srcObject = stream;
@@ -573,7 +615,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         engines.calib!.start();
       } catch (err) {
         console.error('[KabaddiRaidersHaryana] Init failed:', err);
-        if (alive) setCameraError('Camera access denied or unavailable. Please allow camera access and try again.');
+        if (alive) setCameraError('We could not reach the camera. Please allow camera access, then tap Retry.');
       }
     }
 
@@ -581,6 +623,11 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     return () => {
       alive = false;
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      detachTrackListeners();
+      wakeLockWanted = false;
+      void releaseWakeLock();
+      setAudioMuted(false);
+      activityRef.current = null;
       engines.activity?.stop();
       stopDetLoop();
       if (animFrameId !== null) { cancelAnimationFrame(animFrameId); animFrameId = null; }
@@ -606,10 +653,13 @@ export function GameLayer({ onComplete }: GameLayerProps) {
 
       {cameraError && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0A0E17] z-50 gap-5 px-6">
-          <p className="text-red-400 text-[14px] text-center max-w-xs leading-relaxed">{cameraError}</p>
+          <div role="alert" className="max-w-xs rounded-lg border-2 border-[#E8B04B] bg-black/40 px-4 py-3 text-center">
+            <p className="text-[18px] font-bold text-[#E8B04B]">Camera check</p>
+            <p className="text-[18px] text-white leading-relaxed">{cameraError}</p>
+          </div>
           <button type="button"
             onClick={() => { if (typeof window !== 'undefined') window.location.reload(); }}
-            className="px-6 py-2.5 rounded-lg bg-accent-teal text-[#0A0E17] font-bold text-[14px]">
+            className="px-6 py-2.5 rounded-lg bg-accent-teal text-[#0A0E17] font-bold text-[18px]">
             Retry
           </button>
         </div>
@@ -638,7 +688,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
             timeoutMessage="Put the phone on the floor to your side, about 2 metres away. Lie on your back with knees bent."
             onRetry={() => { if (typeof window !== 'undefined') window.location.reload(); }}
           />
-          {funEnabled && phase === 'calib' && calibUI.jointChecklist.length > 0 && (
+          {phase === 'calib' && calibUI.jointChecklist.length > 0 && (
             <div
               className="absolute left-1/2 -translate-x-1/2 z-40 flex flex-wrap justify-center gap-2 px-4"
               style={{ bottom: 'calc(96px + env(safe-area-inset-bottom, 0px))' }}
@@ -646,7 +696,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               {calibUI.jointChecklist.map((item: JointCheckItem) => (
                 <span
                   key={item.jointLabel}
-                  className="rounded-full px-3 py-1 text-[13px] font-semibold"
+                  className="rounded-full px-3 py-1 text-[18px] font-semibold"
                   style={{
                     background: item.pass ? 'rgba(34,197,94,0.25)' : 'rgba(232,176,75,0.25)',
                     color: item.pass ? '#22C55E' : '#E8B04B',
@@ -677,7 +727,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
           />
           {hud.finalRaidActive && (
             <p
-              className="absolute left-1/2 -translate-x-1/2 z-20 text-[13px] font-black uppercase tracking-widest pointer-events-none"
+              className="absolute left-1/2 -translate-x-1/2 z-20 text-[18px] font-black uppercase tracking-widest pointer-events-none"
               style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 44}px + env(safe-area-inset-top, 0px))`, color: 'var(--gold)' }}
             >
               Final Raid
@@ -691,7 +741,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               {actState.showBanner && currentAct && (
                 <p
                   className="absolute inset-x-0 top-1/3 z-20 text-center text-[20px] font-black uppercase tracking-widest text-white pointer-events-none"
-                  style={{ textShadow: '0 2px 12px rgba(0,0,0,0.8)' }}
+                  style={reducedMotion ? undefined : { textShadow: '0 2px 12px rgba(0,0,0,0.8)' }}
                 >
                   {currentAct.label}
                 </p>
@@ -703,6 +753,13 @@ export function GameLayer({ onComplete }: GameLayerProps) {
                 className="absolute z-20 rounded-lg bg-black/50 px-3 py-2 pointer-events-none"
                 style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', left: '16px' }}
               >
+                <BodyMapFigure
+                  regions={hud.activePhase === 'LOWER'
+                    ? KABADDI_RAIDERS_HARYANA_THEME.jointMap.LOWER.bodyRegions
+                    : hud.activePhase === 'RISE'
+                      ? KABADDI_RAIDERS_HARYANA_THEME.jointMap.RISE.bodyRegions
+                      : bodyMapState.regions}
+                />
                 <p className="text-[18px] font-semibold text-white">
                   {hud.activePhase === 'LOWER'
                     ? KABADDI_RAIDERS_HARYANA_THEME.jointMap.LOWER.bodyLabel
@@ -720,9 +777,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
                   className="absolute z-20 rounded-lg bg-black/50 px-3 py-1 pointer-events-none"
                   style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', right: '16px' }}
                 >
-                  <p className="text-[18px] font-semibold text-white">
-                    {Math.round(rangeGaugePercent(hud.liveRangeFrac, 1) ?? 0)}%
-                  </p>
+                  <RangeBar percent={rangeGaugePercent(hud.liveRangeFrac, 1) ?? 0} />
                 </div>
               )}
 
@@ -777,8 +832,9 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               {/* Mute toggle, always visible — silences everything. */}
               <button
                 type="button"
-                onClick={() => { setMuted((m) => !m); cancelAllSpeech(); }}
-                className="absolute z-30 rounded-full bg-black/50 px-3 py-1.5 text-[13px] font-semibold text-white"
+                aria-pressed={muted}
+                onClick={() => { const next = !muted; setMuted(next); mutedRef.current = next; setAudioMuted(next); }}
+                className="absolute z-30 rounded-full bg-black/50 px-3 py-1.5 text-[18px] font-semibold text-white"
                 style={{ top: 'calc(12px + env(safe-area-inset-top, 0px))', right: '12px' }}
               >
                 {muted ? 'Unmute' : 'Mute'}
@@ -800,6 +856,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
           <p className="text-[18px] text-white/80">
             Your best so far: {endScreenExtra.shelf.bestScore} · Kambals collected: {endScreenExtra.shelf.pinsCollected}
           </p>
+          <p className="text-[18px] text-white/80">Perform again whenever you are ready to build on it.</p>
         </div>
       )}
 

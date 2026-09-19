@@ -109,7 +109,7 @@ export function buildReportProps(
   const primaryCta =
     delta.delta < -3 || delta.delta > 3
       ? { label: 'Run it again', href: '/app/games/kabaddi-raiders-haryana' }
-      : { label: 'Play again and lock it in', href: '/app/games/kabaddi-raiders-haryana' };
+      : { label: 'Perform again and lock it in', href: '/app/games/kabaddi-raiders-haryana' };
 
   return {
     testLabel: 'Range of Motion · The Kabaddi Raiders of Haryana',
@@ -134,6 +134,6 @@ export function buildReportProps(
     celebrate,
     focus,
     primaryCta,
-    secondaryCta: { label: 'More games', href: '/' },
+    secondaryCta: { label: 'More activities', href: '/' },
   };
 }

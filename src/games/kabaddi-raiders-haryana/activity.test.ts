@@ -359,7 +359,8 @@ describe('kabaddi-raiders-haryana lifecycle', () => {
       path.resolve(__dirname, '../../components/games/kabaddi-raiders-haryana/game-layer.tsx'),
       'utf8',
     );
-    expect(src).toContain('Camera access denied or unavailable');
+    expect(src).toContain('We could not reach the camera');
+    expect(src).toContain('The camera stopped');
     // onComplete (the only path that saves a score) is reached from
     // finishGame(), which is only ever called by the activity engine's own
     // onComplete — never from the camera-error branch.
@@ -457,7 +458,7 @@ describe('kabaddi-raiders-haryana fun-layer guarantees (display only)', () => {
     expect(src).toContain("get('debug') === '1'");
     expect(src).toContain('__KRIYA_DIAG');
     expect(src).toMatch(/seed:\s*cosmeticSeed/);
-    expect(src).toMatch(/repLog:\s*lastRawDataRef/);
+    expect(src).toMatch(/repLog:[\s\S]*?lastRawDataRef/);
     expect(src).toMatch(/calibrationLog:\s*calibLogRef/);
   });
 

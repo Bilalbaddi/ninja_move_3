@@ -197,6 +197,9 @@ export interface ActivityCallbacks {
   onHUDUpdate: (hud: HUDState) => void;
   onPoseLost:  (lost: boolean) => void;
   onComplete:  (rawData: RawGameData) => void;
+  /** prefers-reduced-motion: when it returns true the Final Raid screen flash
+   *  is not drawn. Cosmetic only — never read by anything that scores. */
+  isReducedMotion?: () => boolean;
 }
 
 export interface ActivityEngine extends PausableActivity {
@@ -789,7 +792,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     }
 
     const finalRaidFade = finalRaidFlashStartMs > 0 ? Math.max(0, 1 - (now - finalRaidFlashStartMs) / GAME.FINAL_RAID_FLASH_MS) : 0;
-    if (finalRaidFade > 0) drawFinalRaidFlash(ctx, w, h, finalRaidFade);
+    if (finalRaidFade > 0 && !callbacks.isReducedMotion?.()) drawFinalRaidFlash(ctx, w, h, finalRaidFade);
 
     drawRaidPointHUD(ctx, w, raidPointsCollected, REACHABLE_RAID_POINTS);
     const tuckLabel = mode === 'final-raid' || (mode === 'idle' && elapsed < GAME.FINAL_RAID_END_MS)

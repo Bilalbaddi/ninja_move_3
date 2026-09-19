@@ -183,6 +183,23 @@ describe('kabaddi-raiders-haryana calibration', () => {
     }
   });
 
+  it('C5b: heavy jitter (deliberate worst case) never crashes, never yields a garbage baseline, and never ends stuck mid-hold', () => {
+    clock = installFakeClock(0);
+    const h = makeHarness();
+    h.engine.start();
+    const rand = seededRandom(42);
+    expect(() => runFrames(clock, 8000, 25, h.feed, () => applyJitter(restSupinePose(), 'heavy', rand))).not.toThrow();
+    // PINNED OUTCOME (seeded, deterministic; a deliberate worst case — 0.025
+    // of frame height, well above a typical home setup): calibration REFUSES
+    // to lock in a jittery baseline within 8s rather than store garbage, keeps
+    // its loop alive so the patient can keep trying, and has not timed out.
+    expect(h.onComplete).not.toHaveBeenCalled();
+    expect(h.isLooping()).toBe(true);
+    expect(h.onTimeout).not.toHaveBeenCalled();
+    expect(h.lastMessage().length).toBeGreaterThan(0);
+    clock.restore();
+  });
+
   it('C6: a 300ms dropout mid-hold never crashes and never completes with a garbage baseline', () => {
     clock = installFakeClock(0);
     const h = makeHarness();
@@ -196,6 +213,13 @@ describe('kabaddi-raiders-haryana calibration', () => {
     const data = h.onComplete.mock.calls[0][0];
     expect(Number.isFinite(data.thighLen)).toBe(true);
     expect(Number.isFinite(data.torsoLen)).toBe(true);
+    // Asserted baseline: the dropout frames must not have polluted the stored
+    // geometry — it matches the true (noise-free) pose to within a hair.
+    expect(data.thighLen).toBeCloseTo(TEST_THIGH_LEN, 3);
+    expect(data.torsoLen).toBeCloseTo(TEST_TORSO_LEN, 3);
+    expect(data.restShoulderY).toBeCloseTo(TEST_FLOOR_Y, 3);
+    expect(data.restKneeY).toBeCloseTo(restSupinePose()[25].y, 3);
+    expect(data.restKneeY - data.targetKneeY).toBeCloseTo(TEST_THIGH_LEN * 0.45, 3);
   });
 
   it('C7: pose lost before the hold completes resets the hold timer', () => {

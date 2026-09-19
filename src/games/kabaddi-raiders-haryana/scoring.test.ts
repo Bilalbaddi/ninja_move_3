@@ -19,20 +19,20 @@ vi.mock('./audio', () => ({
 }));
 
 import { computeKabaddiRaidersScore, BONUS_CEILING } from './scoring';
+import { REACHABLE_RAID_POINTS } from './activity';
 import { TEN_WORLDS_BASE_CEILING } from '@/lib/scoring/ten-worlds-spine';
 import { installFakeClock, type FakeClock } from '@/lib/testing/fake-clock';
 import {
   makeActivityHarness, driveRound, cleanPerformerFrame, scriptedBasePerformer,
   staticSupinePose, scriptedHalfRangePerformer,
-  BASE_TUCK_COUNT, FINAL_RAID_TUCK_COUNT, STREAK_WINDOW, MAX_RAID_POINTS,
+  BASE_TUCK_COUNT, FINAL_RAID_TUCK_COUNT,
   PTS_BASE, PTS_RAID_POINT, PTS_FINAL_RAID, FINAL_RAID_START_MS,
 } from './test-helpers';
 import type { RawGameData } from './types';
 
-/** Raid points are only ever fed by the BASE round's streak (the Final Raid
- *  deliberately does not feed it), so the most a perfect run can collect is
- *  one per full streak window inside the base rep count. */
-const REACHABLE_RAID_POINTS = Math.min(MAX_RAID_POINTS, Math.floor(BASE_TUCK_COUNT / STREAK_WINDOW));
+// REACHABLE_RAID_POINTS is imported from ./activity (the engine's own export),
+// never re-derived here: the most a perfect run can collect is one raid point
+// per full streak window inside the base rep count.
 const DERIVED_BASE_CEILING = BASE_TUCK_COUNT * PTS_BASE;
 const DERIVED_BONUS_CEILING = REACHABLE_RAID_POINTS * PTS_RAID_POINT + FINAL_RAID_TUCK_COUNT * PTS_FINAL_RAID;
 const DERIVED_TOTAL_CEILING = DERIVED_BASE_CEILING + DERIVED_BONUS_CEILING;

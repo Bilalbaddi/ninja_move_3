@@ -25,7 +25,7 @@ import { recordRun } from '@/lib/fun/trophy-shelf';
 import {
   makeActivityHarness, driveRound, cleanPerformerFrame, staticSupinePose,
   scriptedHalfRangePerformer, scriptedSlowPerformer, scriptedCrunchOnlyPerformer,
-  scriptedHipCurlOnlyPerformer, kneesHeldUpBouncingFrame, momentumSwingFrame,
+  scriptedHipCurlOnlyPerformer, scriptedTuckWithNaturalHeadLiftPerformer, scriptedFinalRaidSlowPerformer, kneesHeldUpBouncingFrame, momentumSwingFrame,
   armsHuggingKneesFrame,
   STREAK_WINDOW, MAX_RAID_POINTS,
 } from './test-helpers';
@@ -39,6 +39,8 @@ const PROFILES: { name: string; poseAt: (t: number) => RawLandmark[] | null }[] 
   { name: 'perfect', poseAt: (t) => cleanPerformerFrame(t) },
   { name: 'half-range', poseAt: scriptedHalfRangePerformer() },
   { name: 'slow tucks', poseAt: scriptedSlowPerformer() },
+  { name: 'tuck + natural head lift', poseAt: scriptedTuckWithNaturalHeadLiftPerformer() },
+  { name: 'final raid slow', poseAt: scriptedFinalRaidSlowPerformer() },
   { name: 'crunch only', poseAt: scriptedCrunchOnlyPerformer() },
   { name: 'hip curl only', poseAt: scriptedHipCurlOnlyPerformer() },
   { name: 'knees held up, bouncing', poseAt: kneesHeldUpBouncingFrame },

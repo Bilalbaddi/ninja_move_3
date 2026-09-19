@@ -249,6 +249,20 @@ export function scriptedSlowPerformer() {
   };
 }
 
+/** A genuine but slower Final Raid: clean base round, then each rapid tuck
+ *  takes 300ms up and 300ms down (about 420ms from reaching the marker back to
+ *  rest, against the 500ms lower window) — slower than the clean fixture,
+ *  still inside every window. Slow, not wrong — must lose no rep. */
+export function scriptedFinalRaidSlowPerformer() {
+  const finalSchedule = mirroredFinalRaidSchedule();
+  return (elapsedMs: number): RawLandmark[] => {
+    if (elapsedMs < FINAL_RAID_START_MS) return cleanPerformerFrame(elapsedMs);
+    const idx = _cueIndexAt(finalSchedule, elapsedMs);
+    if (idx === -1) return restSupinePose();
+    return supinePose({ tuckFrac: _tuckAndLowerFrac(elapsedMs - finalSchedule[idx].timeMs, 300, 60) });
+  };
+}
+
 /** COMPENSATION TRICK A — the ab crunch: head and shoulders peel off the mat
  *  while the knees never move. Must score 0. */
 export function scriptedCrunchOnlyPerformer(liftY = 0.08) {

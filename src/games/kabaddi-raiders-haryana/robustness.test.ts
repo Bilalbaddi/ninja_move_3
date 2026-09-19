@@ -30,7 +30,7 @@ import type { RawLandmark } from '@/lib/testing/pose-landmarks';
 import {
   makeActivityHarness, driveRound, cleanPerformerFrame, staticSupinePose,
   scriptedHalfRangePerformer, scriptedSlowPerformer, scriptedCrunchOnlyPerformer,
-  scriptedHipCurlOnlyPerformer, scriptedTuckWithNaturalHeadLiftPerformer,
+  scriptedHipCurlOnlyPerformer, scriptedTuckWithNaturalHeadLiftPerformer, scriptedFinalRaidSlowPerformer,
   kneesHeldUpBouncingFrame, momentumSwingFrame, armsHuggingKneesFrame, fixtureCalibrationData,
   BASE_TUCK_COUNT, FINAL_RAID_TUCK_COUNT,
 } from './test-helpers';
@@ -47,6 +47,7 @@ const PROFILES: Profile[] = [
   { name: 'half-range tucks', poseAt: scriptedHalfRangePerformer() },
   { name: 'slow tucks (late finish)', poseAt: scriptedSlowPerformer() },
   { name: 'tuck + natural head lift', poseAt: scriptedTuckWithNaturalHeadLiftPerformer() },
+  { name: 'final raid slow (genuine)', poseAt: scriptedFinalRaidSlowPerformer() },
   { name: 'knees held up, bouncing', poseAt: kneesHeldUpBouncingFrame },
   { name: 'swinging with momentum', poseAt: momentumSwingFrame },
   { name: 'arms hugging knees', poseAt: () => armsHuggingKneesFrame() },
@@ -100,7 +101,24 @@ interface Row {
 }
 
 const TRICK_PROFILES = new Set(['crunch only (trick A)', 'hip curl only (trick B)', 'does nothing', 'arms hugging knees', 'half-range tucks']);
-const GENUINE_PROFILES = new Set(['perfect', 'slow tucks (late finish)', 'tuck + natural head lift']);
+const GENUINE_PROFILES = new Set(['perfect', 'slow tucks (late finish)', 'tuck + natural head lift', 'final raid slow (genuine)']);
+
+/**
+ * ROW 6 — the pinned "BEFORE" column (base /8, in the order none / light /
+ * medium / heavy / dropout), copied from the Phase 4 commit messages
+ * (8560fa9, 5072dfe, 4f7da81) so the before -> after story lives next to the
+ * asserted AFTER zeros instead of only in git history.
+ *   hip curl only      8 / 8 / 8 / 6 / 8   (scored a full round with no knee-to-chest travel)
+ *   crunch only        0 / 0 / 0 / 0 / 0   (a held crunch already faulted; pinned so it can never regress)
+ *   tuck + head lift   8 / 8 / 6 / 2 / 8 before the sustained shoulder gate; 8 / 8 / 8 / 6 / 8 after
+ */
+const BEFORE_FIX = {
+  'hip curl only (trick B)': { none: 8, light: 8, medium: 8, heavy: 6, dropout: 8 },
+  'crunch only (trick A)': { none: 0, light: 0, medium: 0, heavy: 0, dropout: 0 },
+} as const;
+const NOISE_KEYS = ['none', 'light', 'medium', 'heavy', 'dropout'] as const;
+const noiseKeyOf = (name: string): (typeof NOISE_KEYS)[number] =>
+  name === 'none' ? 'none' : name.startsWith('dropout') ? 'dropout' : (name.replace('-jitter', '') as (typeof NOISE_KEYS)[number]);
 
 describe('kabaddi-raiders-haryana detection robustness matrix (reports current code, does not gate it)', () => {
   let clock: FakeClock;
@@ -149,6 +167,35 @@ describe('kabaddi-raiders-haryana detection robustness matrix (reports current c
     ]) {
       const bad = rows.filter((r) => r.profile === name && r.clean > 0);
       expect(bad).toEqual([]);
+    }
+
+    // ROW 6: pinned before (non-zero for hip curl) vs asserted after (zero).
+    for (const [name, before] of Object.entries(BEFORE_FIX)) {
+      for (const key of NOISE_KEYS) {
+        const row = rows.find((r) => r.profile === name && noiseKeyOf(r.noise) === key)!;
+        expect({ profile: name, noise: key, before: before[key], after: row.clean })
+          .toEqual({ profile: name, noise: key, before: before[key], after: 0 });
+      }
+    }
+    expect(BEFORE_FIX['hip curl only (trick B)'].none).toBe(BASE_TUCK_COUNT);
+
+    // ROW 7: a real tuck with a natural head lift is genuine movement — full
+    // round at none / light / medium / dropout, and never worse than the
+    // pinned post-fix heavy-jitter figure (6/8; was 2/8 before the sustained
+    // shoulder gate).
+    for (const key of ['none', 'light', 'medium', 'dropout'] as const) {
+      const row = rows.find((r) => r.profile === 'tuck + natural head lift' && noiseKeyOf(r.noise) === key)!;
+      expect({ key, clean: row.clean }).toEqual({ key, clean: BASE_TUCK_COUNT });
+    }
+    const headLiftHeavy = rows.find((r) => r.profile === 'tuck + natural head lift' && r.noise === 'heavy-jitter')!;
+    expect(headLiftHeavy.clean).toBeGreaterThanOrEqual(6);
+
+    // Final Raid, genuine but slow: zero rep loss (base AND Final Raid) at
+    // none and light jitter.
+    for (const noise of ['none', 'light-jitter']) {
+      const row = rows.find((r) => r.profile === 'final raid slow (genuine)' && r.noise === noise)!;
+      expect({ noise, clean: row.clean, finalRaid: row.finalRaid })
+        .toEqual({ noise, clean: BASE_TUCK_COUNT, finalRaid: FINAL_RAID_TUCK_COUNT });
     }
 
     // And every genuine-movement profile must reach a full round at EVERY
