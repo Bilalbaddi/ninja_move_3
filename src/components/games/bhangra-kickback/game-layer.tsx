@@ -16,8 +16,12 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { createCalibrationEngine, type CalibrationEngine } from '@/games/bhangra-kickback/calibration';
-import { createActivityEngine, type ActivityEngine } from '@/games/bhangra-kickback/activity';
-import { cancelAllSpeech, speak } from '@/games/bhangra-kickback/audio';
+import { createActivityEngine, GAME, REACHABLE_DHOL_BEATS, type ActivityEngine } from '@/games/bhangra-kickback/activity';
+import { cancelAllSpeech, speak, setMuted as setAudioMuted } from '@/games/bhangra-kickback/audio';
+import { setReducedMotion as setUiReducedMotion } from '@/games/bhangra-kickback/ui';
+import { BONUS_CEILING, TOTAL_CEILING } from '@/games/bhangra-kickback/scoring';
+import { TEN_WORLDS_BASE_CEILING } from '@/lib/scoring/ten-worlds-spine';
+import { acquireWakeLock, releaseWakeLock } from '@/lib/game/wake-lock';
 import type {
   RawGameData, FrameCallback, CalibrationUIState, HUDState, JointCheckItem, NormalizedLandmark,
 } from '@/games/bhangra-kickback/types';
@@ -67,8 +71,10 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     showTimeout: false,
   });
   const [hud, setHud] = useState<HUDState>({
-    timerText: '30s', kicksText: '0/10', streakText: '0', beatsText: '0/4', baisakhiBeatActive: false,
-    remainingMs: 30000, countValue: 0, countTotal: 10, streakLit: 0, streakSize: 5, bonusCount: 0,
+    timerText: `${GAME.DURATION_MS / 1000}s`, kicksText: `0/${GAME.BASE_KICK_COUNT}`, streakText: '0',
+    beatsText: `0/${REACHABLE_DHOL_BEATS}`, baisakhiBeatActive: false,
+    remainingMs: GAME.DURATION_MS, countValue: 0, countTotal: GAME.BASE_KICK_COUNT,
+    streakLit: 0, streakSize: GAME.STREAK_WINDOW, bonusCount: 0,
     liveRangeFrac: null, activeLeg: null,
   });
   const [poseLost, setPoseLost] = useState(false);
@@ -83,8 +89,42 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   const [bodyMapState, setBodyMapState] = useState<BodyMapState>(BODY_MAP_IDLE);
   const [endScreenExtra, setEndScreenExtra] = useState<{ shelf: TrophyShelfRecord; pinEarned: boolean } | null>(null);
 
+  // Tab-hidden auto-pause state, drives the HUD's paused flag.
+  const [paused, setPaused] = useState(false);
+
+  // ?debug=1 — diagnostics overlay and window.__KRIYA_DIAG(). Read once.
+  const [debugEnabled] = useState(() => {
+    try {
+      return typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('debug') === '1';
+    } catch { return false; }
+  });
+  // Respected by the cosmetic layer only — never by anything that scores.
+  const [reducedMotion] = useState(() => {
+    try {
+      return typeof window !== 'undefined'
+        && typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch { return false; }
+  });
+  const [cosmeticSeed] = useState(() => Math.floor(Math.random() * 1_000_000_000));
+
   const mutedRef = useRef(muted);
-  useEffect(() => { mutedRef.current = muted; }, [muted]);
+  useEffect(() => {
+    mutedRef.current = muted;
+    setAudioMuted(muted); // silences the engine's own sfx/speech too
+  }, [muted]);
+  // Never leak the module-level mute flag into the next mount.
+  useEffect(() => () => setAudioMuted(false), []);
+  const reducedMotionRef = useRef(reducedMotion);
+  useEffect(() => {
+    reducedMotionRef.current = reducedMotion;
+    setUiReducedMotion(reducedMotion);
+  }, [reducedMotion]);
+
+  // Read-only diagnostics — never read back by any scoring/detection decision.
+  const lastRawDataRef = useRef<RawGameData | null>(null);
+  const liveRepLogRef = useRef<(() => RawGameData['repLog']) | null>(null);
+  const calibLogRef = useRef<{ atMs: number; message: string }[]>([]);
 
   // Read fresh each frame by the fun-layer's own rAF loop below — kept out
   // of React state so per-frame updates never trigger a re-render.
@@ -92,8 +132,28 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   useEffect(() => { hudRef.current = hud; }, [hud]);
   const lastLandmarksRef = useRef<NormalizedLandmark[] | null>(null);
 
+  // window.__KRIYA_DIAG() — per-rep log, calibration log, seed and ceilings.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const w = window as unknown as Record<string, unknown>;
+    w.__KRIYA_DIAG = () => ({
+      game: 'bhangra-kickback',
+      seed: cosmeticSeed,
+      funEnabled,
+      reducedMotion,
+      phase,
+      ceilings: { base: TEN_WORLDS_BASE_CEILING, bonus: BONUS_CEILING, total: TOTAL_CEILING },
+      reachableDholBeats: REACHABLE_DHOL_BEATS,
+      calibrationLog: calibLogRef.current,
+      repLog: lastRawDataRef.current?.repLog ?? liveRepLogRef.current?.() ?? [],
+      rawData: lastRawDataRef.current,
+    });
+    return () => { delete w.__KRIYA_DIAG; };
+  }, [cosmeticSeed, funEnabled, reducedMotion, phase]);
+
   useEffect(() => {
     let alive = true;
+    let activityStarted = false; // G4: a double-tap on Start starts once
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let poseLandmarker: any = null;
     let stream: MediaStream | null = null;
@@ -154,7 +214,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       });
       bus.on('repScored', () => {
         streakMeter.onClean();
-        particles.spawn({ x: 0.5, y: 0.5, vx: 0, vy: -40, lifeMs: 600, kind: 'burst' });
+        if (!reducedMotionRef.current) particles.spawn({ x: 0.5, y: 0.5, vx: 0, vy: -40, lifeMs: 600, kind: 'burst' });
       });
       bus.on('repMissed', () => { streakMeter.onMiss(); });
       streakMeter.onEvent((e) => {
@@ -206,14 +266,16 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               ctx.arc(cx, cy, Math.max(10, canvas.width * 0.02), 0, Math.PI * 2);
               ctx.strokeStyle = '#00E5CC';
               ctx.lineWidth = 3;
-              ctx.shadowColor = '#00E5CC';
-              ctx.shadowBlur = 12;
+              if (!reducedMotionRef.current) {
+                ctx.shadowColor = '#00E5CC';
+                ctx.shadowBlur = 12;
+              }
               ctx.stroke();
               ctx.restore();
             }
           }
-          particles.update(16);
-          particles.forEachActive((p) => {
+          if (!reducedMotionRef.current) particles.update(16);
+          if (!reducedMotionRef.current) particles.forEachActive((p) => {
             ctx.save();
             ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
             ctx.fillStyle = '#E8B04B';
@@ -282,20 +344,39 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       if (animFrameId !== null) { cancelAnimationFrame(animFrameId); animFrameId = null; }
     }
 
+    // Camera lost mid-session: the video track 'ended' (unplugged, revoked,
+    // taken by another app). Pause the engine and offer a gentle Retry.
+    let trackEndedCleanup: (() => void) | null = null;
+    function detachTrackListener() {
+      if (trackEndedCleanup) { trackEndedCleanup(); trackEndedCleanup = null; }
+    }
+    function attachTrackListener(s: MediaStream) {
+      detachTrackListener();
+      const track = s.getVideoTracks?.()[0];
+      if (!track) return;
+      const onEnded = () => {
+        if (!alive) return;
+        engines.activity?.pause();
+        setCameraError('The camera stopped — check it and tap Retry.');
+      };
+      track.addEventListener('ended', onEnded);
+      trackEndedCleanup = () => track.removeEventListener('ended', onEnded);
+    }
+
     function finishGame(rawData: RawGameData) {
       if (!alive) return;
       stopDetLoop();
+      void releaseWakeLock();
+      detachTrackListener();
+      lastRawDataRef.current = rawData; // read-only, for window.__KRIYA_DIAG()
       if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
       cancelAllSpeech();
-      // rawScore: simple percentage of the pre-conditioned ceiling for the store.
+      // rawScore: percentage of the ACTUAL reachable ceiling for the store,
+      // derived from the same scoring.ts constants the report uses (base
+      // TEN_WORLDS_BASE_CEILING + BONUS_CEILING) — never a hard-coded divisor.
       // Real Ten Worlds pipeline is computed in ReportView via computeBhangraKickbackScore.
-      // Ceiling is 120 (base) + 60 (BONUS_CEILING, scoring.ts) = 180 — kept in
-      // sync with BAISAKHI_KICK_COUNT's reduction from 8 to 5 (see activity.ts).
-      // KNOWN STALE (Phase 0/1 finding, Phase 4 fix approved): the true
-      // reachable ceiling is 170, not 180 — see scoring.test.ts's
-      // known-failing test. Left as-is here; Phase 4 derives this properly.
       const totalPoints = rawData.baseScore + rawData.bonusScore;
-      const rawScore = Math.round(Math.min(100, Math.max(0, (totalPoints / 180) * 100)));
+      const rawScore = Math.round(Math.min(100, Math.max(0, (totalPoints / TOTAL_CEILING) * 100)));
       setPhase('done');
       if (funEnabled) {
         const pinEarned = rawData.dholBeatsCollected >= BHANGRA_KICKBACK_THEME.turbanPinThreshold;
@@ -308,7 +389,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       }
       onCompleteRef.current({
         rawScore,
-        duration: 30,
+        duration: GAME.DURATION_MS / 1000,
         rawData: rawData as unknown as Record<string, unknown>,
       });
     }
@@ -316,16 +397,27 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     engines.calib = createCalibrationEngine({
       startDetectionLoop: startDetLoop,
       stopDetectionLoop: stopDetLoop,
-      onMessageUpdate: msg => { if (alive) setCalibUI(p => ({ ...p, message: msg })); },
+      onMessageUpdate: msg => {
+        if (!alive) return;
+        setCalibUI(p => ({ ...p, message: msg }));
+        // Read-only calibration log for window.__KRIYA_DIAG().
+        const log = calibLogRef.current;
+        if (log.length === 0 || log[log.length - 1].message !== msg) {
+          log.push({ atMs: Math.round(performance.now()), message: msg });
+          if (log.length > 40) log.shift();
+        }
+      },
       onChecklistUpdate: items => { if (alive) setCalibUI(p => ({ ...p, checklist: items })); },
       onJointChecklistUpdate: (items: JointCheckItem[]) => { if (alive) setCalibUI(p => ({ ...p, jointChecklist: items })); },
       onProgressUpdate: frac => { if (alive) setCalibUI(p => ({ ...p, progress: frac })); },
       onTimerUpdate: text => { if (alive) setCalibUI(p => ({ ...p, timerText: text })); },
       onTimeout: () => { if (alive) setCalibUI(p => ({ ...p, showTimeout: true })); },
       onComplete: (calData) => {
-        if (!alive) return;
+        if (!alive || activityStarted) return; // G4: double-tap guard
+        activityStarted = true;
         setPhase('playing');
         if (funEnabled) speak('Let\'s dance!', 'normal');
+        void acquireWakeLock();
         engines.activity!.startGame(calData);
         if (funEnabled) { animFrameId = requestAnimationFrame(funRenderLoop); }
       },
@@ -338,6 +430,16 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       onPoseLost: lost => { if (alive) setPoseLost(lost); },
       onComplete: rawData => { if (alive) finishGame(rawData); },
     }, bus);
+    liveRepLogRef.current = () => engines.activity?.getRawData().repLog ?? [];
+
+    // Tab-hidden auto-pause — this layer only. Wires to the engine's
+    // idempotent pause()/resume(), so a fast tab switch cannot lose a cue.
+    function onVisibilityChange() {
+      if (!engines.activity) return;
+      if (document.hidden) { engines.activity.pause(); setPaused(true); }
+      else { engines.activity.resume(); setPaused(false); }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     async function init() {
       setPhase('loading');
@@ -356,6 +458,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         const video = videoRef.current;
         if (!video) return;
         video.srcObject = stream;
+        attachTrackListener(stream);
         await new Promise<void>(r => { video.onloadedmetadata = () => { video.play(); r(); }; });
 
         const canvas = canvasRef.current;
@@ -397,13 +500,17 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         engines.calib!.start();
       } catch (err) {
         console.error('[BhangraKickback] Init failed:', err);
-        if (alive) setCameraError('Camera access denied or unavailable. Please allow camera access and try again.');
+        if (alive) setCameraError('We could not reach the camera. Please allow camera access, then tap Retry.');
       }
     }
 
     init();
     return () => {
       alive = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      detachTrackListener();
+      void releaseWakeLock();
+      liveRepLogRef.current = null;
       engines.activity?.stop();
       stopDetLoop();
       if (animFrameId !== null) { cancelAnimationFrame(animFrameId); animFrameId = null; }
@@ -421,10 +528,12 @@ export function GameLayer({ onComplete }: GameLayerProps) {
 
       {cameraError && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0A0E17] z-50 gap-5 px-6">
-          <p className="text-red-400 text-[14px] text-center max-w-xs leading-relaxed">{cameraError}</p>
+          <p role="alert" className="text-amber-300 text-[18px] text-center max-w-xs leading-relaxed">
+            <span aria-hidden="true">⚠ </span>{cameraError}
+          </p>
           <button type="button"
             onClick={() => { if (typeof window !== 'undefined') window.location.reload(); }}
-            className="px-6 py-2.5 rounded-lg bg-accent-teal text-[#0A0E17] font-bold text-[14px]">
+            className="px-6 py-3 rounded-lg bg-accent-teal text-[#0A0E17] font-bold text-[18px]">
             Retry
           </button>
         </div>
@@ -460,7 +569,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               {calibUI.jointChecklist.map((item: JointCheckItem) => (
                 <span
                   key={item.jointLabel}
-                  className="rounded-full px-3 py-1 text-[13px] font-semibold"
+                  className="rounded-full px-3 py-1 text-[18px] font-semibold"
                   style={{
                     background: item.pass ? 'rgba(34,197,94,0.25)' : 'rgba(232,176,75,0.25)',
                     color: item.pass ? '#22C55E' : '#E8B04B',
@@ -479,19 +588,19 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         <>
           <ActivityHud
             remainMs={hud.remainingMs}
-            durationMs={30000}
+            durationMs={GAME.DURATION_MS}
             phase={{ label: 'Streak', count: hud.streakSize, lit: hud.streakLit }}
             score={null}
             tally={{ value: hud.countValue, total: hud.countTotal, label: 'kicks' }}
             chips={[{ id: 'bonus', count: hud.bonusCount, label: 'Dhol beat', tone: 'gain' }]}
-            paused={false}
+            paused={paused}
             scoreRightCss={HUD_SCORE_RIGHT_CSS}
             row2TopCss={HUD_ROW2_TOP_CSS}
             belowMessageTopCss={`calc(${HUD_BELOW_MESSAGE_PX}px + env(safe-area-inset-top, 0px))`}
           />
           {hud.baisakhiBeatActive && (
             <p
-              className="absolute left-1/2 -translate-x-1/2 z-20 text-[13px] font-black uppercase tracking-widest pointer-events-none"
+              className="absolute left-1/2 -translate-x-1/2 z-20 text-[18px] font-black uppercase tracking-widest pointer-events-none"
               style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 44}px + env(safe-area-inset-top, 0px))`, color: 'var(--gold)' }}
             >
               Baisakhi Beat
@@ -533,7 +642,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
                 className="absolute z-20 rounded-lg bg-black/50 px-3 py-2 pointer-events-none"
                 style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', left: '16px' }}
               >
-                <p className="text-[13px] font-semibold text-white">{bodyMapState.label}</p>
+                <p className="text-[18px] font-semibold text-white">{bodyMapState.label}</p>
               </div>
 
               {/* Section 6 — range gauge readout (numeric; the ring itself is
@@ -543,7 +652,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
                   className="absolute z-20 rounded-lg bg-black/50 px-3 py-1 pointer-events-none"
                   style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', right: '16px' }}
                 >
-                  <p className="text-[13px] font-semibold text-white">
+                  <p className="text-[18px] font-semibold text-white">
                     {Math.round(rangeGaugePercent(hud.liveRangeFrac, 1) ?? 0)}%
                   </p>
                 </div>
@@ -570,7 +679,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
                   engine's own 8s emit gate, never a score input. */}
               {swayMessage && (
                 <p
-                  className="absolute inset-x-0 bottom-24 z-20 text-center text-[15px] font-semibold text-white bg-black/60 mx-auto max-w-xs rounded-lg py-2 px-3 pointer-events-none"
+                  className="absolute inset-x-0 bottom-24 z-20 text-center text-[18px] font-semibold text-white bg-black/60 mx-auto max-w-xs rounded-lg py-2 px-3 pointer-events-none"
                 >
                   {swayMessage}
                 </p>
@@ -579,8 +688,8 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               {/* Mute toggle, always visible (Section 5.7). */}
               <button
                 type="button"
-                onClick={() => setMuted((m) => !m)}
-                className="absolute z-30 rounded-full bg-black/50 px-3 py-1.5 text-[13px] font-semibold text-white"
+                onClick={() => { const next = !muted; setMuted(next); setAudioMuted(next); cancelAllSpeech(); }}
+                className="absolute z-30 rounded-full bg-black/50 px-3 py-1.5 text-[18px] font-semibold text-white"
                 style={{ top: 'calc(12px + env(safe-area-inset-top, 0px))', right: '12px' }}
               >
                 {muted ? 'Unmute' : 'Mute'}
@@ -591,19 +700,44 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       )}
 
       {phase === 'done' && funEnabled && endScreenExtra && (
-        <div className="absolute inset-x-0 bottom-28 z-30 flex flex-col items-center gap-1 pointer-events-none">
+        <div className="absolute inset-x-4 bottom-28 z-30 flex flex-col items-center gap-1 rounded-xl bg-black/70 px-4 py-3 text-center pointer-events-none">
           {endScreenExtra.pinEarned && (
-            <p className="text-[15px] font-black text-[color:var(--gold)]">The Bhangra Turban Pin earned!</p>
+            <p className="text-[18px] font-black text-[color:var(--gold)]">The Bhangra Turban Pin earned!</p>
           )}
-          <p className="text-[13px] text-white/80">
+          <p className="text-[18px] text-white/80">
             Best so far: {endScreenExtra.shelf.bestScore} · Pins collected: {endScreenExtra.shelf.pinsCollected}
           </p>
+          <p className="text-[18px] text-white/80">Perform again to beat your best.</p>
         </div>
       )}
 
+      {/* ?debug=1 — diagnostics overlay (exempt from the 18px rule). Read-only;
+          window.__KRIYA_DIAG() returns the same data plus the full logs. */}
+      {debugEnabled && (
+        <pre
+          className="absolute z-40 rounded bg-black/75 px-2 py-1.5 text-[11px] leading-tight text-[#7CFFB2] pointer-events-none"
+          style={{ top: 'calc(56px + env(safe-area-inset-top, 0px))', left: '8px', maxWidth: '62%' }}
+        >
+{`phase      ${phase}
+fun        ${funEnabled ? 'on' : 'off (?fun=0)'}
+seed       ${cosmeticSeed}
+reduced    ${reducedMotion}
+paused     ${paused}
+remaining  ${Math.round(hud.remainingMs)}ms
+kicks      ${hud.kicksText}
+streak     ${hud.streakText}
+beats      ${hud.beatsText}
+leg        ${hud.activeLeg ?? '-'}
+range      ${hud.liveRangeFrac === null ? '-' : `${Math.round(hud.liveRangeFrac * 100)}%`}
+ceilings   ${TEN_WORLDS_BASE_CEILING}/${BONUS_CEILING}/${TOTAL_CEILING}
+reps       ${lastRawDataRef.current?.repLog.length ?? 0} logged
+__KRIYA_DIAG() for the full dump`}
+        </pre>
+      )}
+
       {poseLost && (
-        <div className="absolute bottom-20 left-1/2 -translate-x-1/2 bg-red-600/90 backdrop-blur-sm text-white text-[14px] font-bold px-4 py-2 rounded-lg shadow-lg pointer-events-none">
-          Get back in frame!
+        <div className="absolute bottom-20 left-1/2 -translate-x-1/2 bg-amber-700/90 backdrop-blur-sm text-white text-[18px] font-bold px-4 py-2 rounded-lg shadow-lg pointer-events-none">
+          Step back into view — we will carry on
         </div>
       )}
     </div>

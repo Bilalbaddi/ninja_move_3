@@ -13,6 +13,7 @@
  * persistence layer anywhere in this repo to draw real session history from.
  */
 import { computeBhangraKickbackScore } from '@/games/bhangra-kickback/scoring';
+import { GAME, REACHABLE_DHOL_BEATS } from '@/games/bhangra-kickback/activity';
 import type { RawGameData } from '@/games/bhangra-kickback/types';
 import {
   buildTrajectory,
@@ -31,16 +32,16 @@ const PHASES_SENTENCES = {
   held: 'You held a clean, full kickback all the way through, even into the Baisakhi Beat.',
   steady: 'Your kickback quality stayed close to steady from the first marker to the last.',
   faded: 'Your kickbacks shortened once the pace rose in the Baisakhi Beat.',
-  unknown: 'Not enough clean kickbacks to read a pattern — check your framing and run it again.',
+  unknown: 'Not enough clean kickbacks to read a pattern — check your framing and perform it again.',
 };
 
 function baisakhiBeatStat(rawData: RawGameData): V6PerfStat {
-  if (rawData.baisakhiBeatKicksCompleted === 0) {
-    return { label: 'Baisakhi Beat kicks', value: '0/5 danced', color: V6.textSec };
-  }
-  return rawData.baisakhiBeatKicksCompleted === 5
-    ? { label: 'Baisakhi Beat kicks', value: 'All 5 danced', color: V6.green }
-    : { label: 'Baisakhi Beat kicks', value: `${rawData.baisakhiBeatKicksCompleted}/5 danced`, color: V6.amber };
+  const total = GAME.BAISAKHI_KICK_COUNT;
+  const done = rawData.baisakhiBeatKicksCompleted;
+  if (done === 0) return { label: 'Baisakhi Beat kicks', value: `0/${total} danced`, color: V6.textSec };
+  return done === total
+    ? { label: 'Baisakhi Beat kicks', value: `All ${total} danced`, color: V6.green }
+    : { label: 'Baisakhi Beat kicks', value: `${done}/${total} danced`, color: V6.amber };
 }
 
 export function buildReportProps(
@@ -57,8 +58,8 @@ export function buildReportProps(
   const delta = deltaPill(musculage, age);
   const trajectory = buildTrajectory(dummyTrend(age), 'mobility');
 
-  const baseRate = (rawData.cleanKicksCompleted / 10) * 100;
-  const baisakhiRate = (rawData.baisakhiBeatKicksCompleted / 5) * 100;
+  const baseRate = (rawData.cleanKicksCompleted / GAME.BASE_KICK_COUNT) * 100;
+  const baisakhiRate = (rawData.baisakhiBeatKicksCompleted / GAME.BAISAKHI_KICK_COUNT) * 100;
   const read = phasesRead(baseRate, baisakhiRate, PHASES_SENTENCES);
 
   const curve: CurvePoint[] = [
@@ -67,8 +68,8 @@ export function buildReportProps(
   ];
 
   const stats: V6PerfStat[] = [
-    { label: 'Clean kickbacks', value: `${rawData.cleanKicksCompleted}/10`, color: V6.green },
-    { label: 'Dhol beats', value: `${rawData.dholBeatsCollected}/4`, color: V6.amber },
+    { label: 'Clean kickbacks', value: `${rawData.cleanKicksCompleted}/${GAME.BASE_KICK_COUNT}`, color: V6.green },
+    { label: 'Dhol beats', value: `${rawData.dholBeatsCollected}/${REACHABLE_DHOL_BEATS}`, color: V6.amber },
     baisakhiBeatStat(rawData),
   ];
 
@@ -89,11 +90,11 @@ export function buildReportProps(
   const primaryCta =
     delta.delta < -3 || delta.delta > 3
       ? { label: 'Run it again', href: '/app/games/bhangra-kickback' }
-      : { label: 'Play again and lock it in', href: '/app/games/bhangra-kickback' };
+      : { label: 'Perform again and lock it in', href: '/app/games/bhangra-kickback' };
 
   return {
     testLabel: 'Range of Motion · The Bhangra Kickback',
-    testSubLabel: 'Just now · 30-second kickback',
+    testSubLabel: `Just now · ${GAME.DURATION_MS / 1000}-second kickback`,
     heroEyebrow: 'Your range of motion today',
     musculage,
     userAge: age,
@@ -101,7 +102,7 @@ export function buildReportProps(
     delta,
     trajectory,
     performance: {
-      eyebrow: 'How you performed · 30-second kickback',
+      eyebrow: `How you performed · ${GAME.DURATION_MS / 1000}-second kickback`,
       sentence: read.sentence,
       variant: 'phases',
       curve,
@@ -114,6 +115,6 @@ export function buildReportProps(
     celebrate,
     focus,
     primaryCta,
-    secondaryCta: { label: 'More games', href: '/' },
+    secondaryCta: { label: 'More activities', href: '/' },
   };
 }

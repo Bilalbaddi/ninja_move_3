@@ -65,27 +65,24 @@ describe('bhangra-kickback scoring ceilings (Q1)', () => {
     clock.restore();
   });
 
-  // KNOWN BUG (Phase 0 finding A, Q1): scoring.ts hard-codes BONUS_CEILING
-  // to 60 (assuming all 4 MAX_BEATS dhol beats are reachable), but only 2
-  // are reachable given BASE_KICK_COUNT=10 and STREAK_WINDOW=5. Marked
-  // known-failing until Phase 4 derives BONUS_CEILING from the same
-  // constants instead of hard-coding it.
-  it.fails('scoring.ts BONUS_CEILING should equal the derived reachable bonus ceiling (currently hard-coded to 60)', () => {
+  // B2 (was a known-failing test): BONUS_CEILING is now derived from the
+  // reachable constants instead of hard-coded to 60.
+  it('scoring.ts BONUS_CEILING equals the derived reachable bonus ceiling (base 120, bonus 50, total 170)', () => {
     expect(BONUS_CEILING).toBe(DERIVED_BONUS_CEILING);
+    expect(BONUS_CEILING).toBe(50);
+    expect(TEN_WORLDS_BASE_CEILING + BONUS_CEILING).toBe(170);
+    expect(DERIVED_TOTAL_CEILING).toBe(170);
   });
 
-  // KNOWN BUG (Phase 0 finding A, Q1 / S8): game-layer.tsx's rawScore
-  // divides by a hard-coded 180 (120 base + assumed-reachable 60 bonus)
-  // instead of the derived 170 total ceiling. Detected here via a source
-  // scan rather than mounting the component, since game-layer.tsx has no
-  // camera/MediaPipe-free way to unit test its raw JSX; this is fixed
-  // properly in Phase 4 by deriving the divisor from BONUS_CEILING.
-  it.fails('game-layer.tsx should not divide rawScore by a hard-coded stale ceiling', () => {
+  // B2 (was a known-failing test): game-layer.tsx divides rawScore by the
+  // derived ceiling, not a hard-coded 180.
+  it('game-layer.tsx does not divide rawScore by a hard-coded stale ceiling', () => {
     const src = fs.readFileSync(
       path.resolve(__dirname, '../../components/games/bhangra-kickback/game-layer.tsx'),
       'utf8',
     );
     expect(src).not.toMatch(/\/\s*180\s*\)\s*\*\s*100/);
+    expect(src).toContain('TOTAL_CEILING');
   });
 });
 

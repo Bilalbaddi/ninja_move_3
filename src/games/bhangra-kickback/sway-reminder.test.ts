@@ -20,18 +20,41 @@ vi.mock('./audio', () => ({
 import { installFakeClock, type FakeClock } from '@/lib/testing/fake-clock';
 import { standingPose } from '@/lib/testing/pose-landmarks';
 import { GameEventBus } from '@/lib/fun/event-bus';
-import { cleanPerformerFrame, driveRound, makeActivityHarness } from './test-helpers';
+import {
+  cleanPerformerFrame, driveRound, makeActivityHarness, mirroredBaseSchedule, mirroredBaisakhiSchedule,
+  legForIndex, BASE_KICK_COUNT, BAISAKHI_BEAT_START_MS,
+} from './test-helpers';
 import type { RawGameData } from './types';
 
 const SWAY_SHIFT = 0.10; // > GAME.SWAY_DRIFT_K (0.5 thigh-lengths = 0.075 here)
+
+// A real patient kicks only the CALLED leg; the standing leg travels with a
+// whole-body shift. (Since B1, moving BOTH knees back while the hips sit
+// forward of rest is indistinguishable from a lean, so this fixture kicks one
+// leg like a person does.)
+function calledLegAt(t: number): 'LEFT' | 'RIGHT' {
+  if (t < BAISAKHI_BEAT_START_MS) {
+    const sched = mirroredBaseSchedule();
+    let idx = 0;
+    for (let i = sched.length - 1; i >= 0; i--) if (t >= sched[i].timeMs) { idx = i; break; }
+    return legForIndex(idx);
+  }
+  const sched = mirroredBaisakhiSchedule();
+  let idx = 0;
+  for (let i = sched.length - 1; i >= 0; i--) if (t >= sched[i].timeMs) { idx = i; break; }
+  return legForIndex(BASE_KICK_COUNT + idx);
+}
 
 function wholeBodyShiftedCleanFrame(elapsedMs: number) {
   const half = 100; // matches cleanPerformerFrame's default period/2
   const extended = Math.floor(elapsedMs / half) % 2 === 0;
   const back = extended ? 0.35 * 0.15 * 1.6 : 0;
+  const leg = calledLegAt(elapsedMs);
   return standingPose({
     hipX: 0.5 + SWAY_SHIFT, hipY: 0.55, thighLen: 0.15,
-    leftKneeBack: back, rightKneeBack: back, // same offsets as cleanPerformerFrame — hip.x-knee.x unchanged
+    // standingPose knee-back offsets are hip-relative: the standing knee
+    // stays at 0 (travels with the shifted hip); only the called knee moves.
+    leftKneeBack: leg === 'LEFT' ? back : 0, rightKneeBack: leg === 'RIGHT' ? back : 0,
   });
 }
 

@@ -18,6 +18,9 @@
 // to the player drifting toward/away from the camera mid-round (§4's
 // absolute-coordinate defect).
 //
+// B1 — compensation gate: see GAME.LEAN_ALLOWANCE_K / _leaning. Pushing the
+// hips forward over a planted standing leg no longer reads as a kickback.
+//
 // §3 — a rep used to be force-faulted the instant the next scheduled kick
 // came due, so the real budget for KICK + LOWER was the inter-kick gap, not
 // windowMs + LOWER_WINDOW_MS. _buildBaseSchedule now derives a uniform
@@ -111,8 +114,21 @@ export const GAME = {
   // was given in the build spec; this is a starting point to tune from
   // real-device footage, not a clinical threshold.
   SWAY_DRIFT_K: 0.5,
+  // B1 compensation gate: forward hip travel (vs the calibrated rest hip,
+  // in thigh-lengths) beyond the standing knee's own travel by more than this
+  // is a lean over a planted leg, which cannot count as a kickback. A natural
+  // small torso tilt (or a whole-body shift, where the standing knee follows
+  // the hip) stays under it and costs nothing.
+  LEAN_ALLOWANCE_K: 0.15,
+  // A frame flagged as a lean keeps the KICK gate shut this long, so a
+  // rapid lean/relax rhythm (or one noisy frame) cannot sneak a 'reach' in.
+  LEAN_HOLD_MS: 250,
   SWAY_MIN_INTERVAL_MS: 8000,
 };
+
+/** A dhol beat needs STREAK_WINDOW consecutive clean base kicks, so only
+ *  floor(BASE_KICK_COUNT / STREAK_WINDOW) can ever be earned (2, not MAX_BEATS). */
+export const REACHABLE_DHOL_BEATS = Math.min(GAME.MAX_BEATS, Math.floor(GAME.BASE_KICK_COUNT / GAME.STREAK_WINDOW));
 
 interface ScheduledKick { timeMs: number; windowMs: number; }
 interface ActiveKick {
@@ -245,6 +261,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   let windowMissRun = 0;
   let longestWindowMissRun = 0;
 
+  let leanHoldUntilMs = -Infinity;
   let lastResolveMs = -9999;
   let isPoseLost = false;
 
@@ -289,6 +306,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     segmentCount = 0; windowMissRun = 0; longestWindowMissRun = 0;
 
     lastResolveMs = -9999;
+    leanHoldUntilMs = -Infinity;
     isPoseLost = false;
     repLog = [];
     lastSwayEmitMs = -Infinity;
@@ -343,6 +361,22 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   // across two different normalisation units.
   function _extension(hip: Vec2, knee: Vec2, aspect: number): number {
     return ((hip.x - knee.x) * aspect * cal!.facingSign) / cal!.thighLen;
+  }
+
+  // B1: is the hip pushed forward over a planted standing leg? True when the
+  // hip midpoint has travelled forward of the calibrated rest hip by more
+  // than LEAN_ALLOWANCE_K thigh-lengths MORE than the standing (uncalled)
+  // knee has. A whole-body shift/tilt moves the standing knee with the hip
+  // (difference ~0, not flagged); a lean over a planted leg does not. A
+  // flagged frame cannot count as "reached" — see the KICK checks below.
+  function _leaning(roles: RuntimeRoles, leg: 'LEFT' | 'RIGHT', aspect: number, now: number): boolean {
+    const midX = (roles.leftHip.x + roles.rightHip.x) / 2;
+    const stand = leg === 'RIGHT' ? roles.leftKnee : roles.rightKnee;
+    const k = (aspect * cal!.facingSign) / cal!.thighLen;
+    const hipFwd = (midX - cal!.hipMid.x) * k;
+    const standFwd = Math.max(0, (stand.x - cal!.hipMid.x) * k);
+    if (hipFwd - standFwd > GAME.LEAN_ALLOWANCE_K) leanHoldUntilMs = now + GAME.LEAN_HOLD_MS;
+    return now < leanHoldUntilMs;
   }
 
   // Live hip-relative target position for the glowing mark, in raw
@@ -409,10 +443,11 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
 
     const { hip, knee } = _legLandmarks(roles, a.leg);
     const extension = _extension(hip, knee, aspect);
-    a.peakExtension = Math.max(a.peakExtension, extension);
+    const leaning = a.phase === 'KICK' && _leaning(roles, a.leg, aspect, now);
+    if (!leaning) a.peakExtension = Math.max(a.peakExtension, extension);
 
     if (a.phase === 'KICK') {
-      const reached = extension >= GAME.EXTENSION_TARGET_K;
+      const reached = !leaning && extension >= GAME.EXTENSION_TARGET_K;
       if (reached) {
         a.phase = 'LOWER';
         a.phaseStartMs = now;
@@ -475,9 +510,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     if (a && !a.resolved && roles) {
       const { hip, knee } = _legLandmarks(roles, a.leg);
       const extension = _extension(hip, knee, aspect);
-      a.peakExtension = Math.max(a.peakExtension, extension);
+      const leaning = a.phase === 'KICK' && _leaning(roles, a.leg, aspect, now);
+      if (!leaning) a.peakExtension = Math.max(a.peakExtension, extension);
       if (a.phase === 'KICK') {
-        const reached = extension >= GAME.EXTENSION_TARGET_K;
+        const reached = !leaning && extension >= GAME.EXTENSION_TARGET_K;
         if (reached) {
           a.phase = 'LOWER';
           a.phaseStartMs = now;
@@ -515,7 +551,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   }
 
   function _getRawData(): RawGameData {
-    const baseScore = Math.max(0, Math.min(120, cleanKicksCompleted * GAME.PTS_BASE));
+    const baseScore = Math.max(0, Math.min(GAME.BASE_KICK_COUNT * GAME.PTS_BASE, cleanKicksCompleted * GAME.PTS_BASE));
     const bonusScore = dholBeatsCollected * GAME.PTS_BEAT + baisakhiBeatKicksCompleted * GAME.PTS_BAISAKHI;
     return {
       cleanKicksCompleted, kicksIncomplete,
@@ -657,8 +693,9 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       drawKickMark(ctx, w, h, mark.x, mark.y, cal.markRadius, activeKick.phase, windowFrac, flashAlpha);
 
       const extension = _extension(hip, knee, aspect);
-      const kickFrac = Math.max(0, Math.min(1, extension / GAME.EXTENSION_TARGET_K));
-      const reached = extension >= GAME.EXTENSION_TARGET_K;
+      const leaningNow = activeKick.phase === 'KICK' && _leaning(roles, activeKick.leg, aspect, now);
+      const kickFrac = leaningNow ? 0 : Math.max(0, Math.min(1, extension / GAME.EXTENSION_TARGET_K));
+      const reached = !leaningNow && extension >= GAME.EXTENSION_TARGET_K;
       drawKickIndicator(ctx, w, h, hip.x, hip.y, kickFrac, reached);
       liveRangeFrac = kickFrac;
       activeLegForHud = activeKick.leg;
@@ -667,7 +704,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     const baisakhiFade = baisakhiFlashStartMs > 0 ? Math.max(0, 1 - (now - baisakhiFlashStartMs) / GAME.BAISAKHI_FLASH_MS) : 0;
     if (baisakhiFade > 0) drawBaisakhiBeatFlash(ctx, w, h, baisakhiFade);
 
-    drawDholBeatTallyHUD(ctx, w, dholBeatsCollected, GAME.MAX_BEATS);
+    drawDholBeatTallyHUD(ctx, w, dholBeatsCollected, REACHABLE_DHOL_BEATS);
     const kickLabel = mode === 'baisakhi' || (mode === 'idle' && elapsed < GAME.BAISAKHI_BEAT_END_MS)
       ? `Baisakhi Beat · ${baisakhiBeatKicksCompleted}/${GAME.BAISAKHI_KICK_COUNT}`
       : `Kick ${Math.min(cleanKicksCompleted + kicksIncomplete, GAME.BASE_KICK_COUNT)}/${GAME.BASE_KICK_COUNT}`;
@@ -677,7 +714,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       timerText: Math.max(0, Math.ceil((GAME.DURATION_MS - elapsed) / 1000)) + 's',
       kicksText: `${cleanKicksCompleted}/${GAME.BASE_KICK_COUNT}`,
       streakText: `${cleanStreak}`,
-      beatsText: `${dholBeatsCollected}/${GAME.MAX_BEATS}`,
+      beatsText: `${dholBeatsCollected}/${REACHABLE_DHOL_BEATS}`,
       baisakhiBeatActive: mode === 'baisakhi',
       remainingMs: Math.max(0, GAME.DURATION_MS - elapsed),
       countValue: cleanKicksCompleted,
@@ -692,6 +729,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
 
   const engine: ActivityEngine = {
     startGame(calData: CalibrationData) {
+      if (running) return; // G4: a double-tap on Start must start once
       running = true;
       clock.start();
       framingProbe.reset();
@@ -701,8 +739,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       _resetState();
 
       callbacks.onHUDUpdate({
-        timerText: '30s', kicksText: `0/${GAME.BASE_KICK_COUNT}`,
-        streakText: '0', beatsText: `0/${GAME.MAX_BEATS}`, baisakhiBeatActive: false,
+        timerText: `${Math.ceil(GAME.DURATION_MS / 1000)}s`, kicksText: `0/${GAME.BASE_KICK_COUNT}`,
+        streakText: '0', beatsText: `0/${REACHABLE_DHOL_BEATS}`, baisakhiBeatActive: false,
         remainingMs: GAME.DURATION_MS,
         countValue: 0,
         countTotal: GAME.BASE_KICK_COUNT,

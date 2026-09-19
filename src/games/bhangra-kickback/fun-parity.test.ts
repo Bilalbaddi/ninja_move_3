@@ -17,6 +17,7 @@ vi.mock('./audio', () => ({
 }));
 
 import { installFakeClock, type FakeClock } from '@/lib/testing/fake-clock';
+import { applyJitter, createDropoutSchedule, seededRandom } from '@/lib/testing/noise';
 import type { RawLandmark } from '@/lib/testing/pose-landmarks';
 import { GameEventBus } from '@/lib/fun/event-bus';
 import { StreakMeter } from '@/lib/fun/streak-meter';
@@ -25,7 +26,8 @@ import { ParticlePool } from '@/lib/fun/particles';
 import { AudioManager, type AudioPlayerHandle } from '@/lib/fun/audio-manager';
 import { recordRun } from '@/lib/fun/trophy-shelf';
 import {
-  driveRound, cleanPerformerFrame, halfRangePose, sidewaysLiftPose,
+  driveRound, cleanPerformerFrame, scriptedSlowKickerPerformer, scriptedRealisticSpecialMomentPerformer,
+  scriptedSmallCompensationPerformer, halfRangePose, sidewaysLiftPose,
   staticPose, scriptedTorsoLeanPerformer, scriptedOppositeLegPerformer, makeActivityHarness,
   BAISAKHI_BEAT_START_MS,
 } from './test-helpers';
@@ -43,6 +45,16 @@ const PROFILES: { name: string; poseAt: (t: number) => RawLandmark[] | null }[] 
   { name: 'does-nothing', poseAt: () => staticPose() },
   { name: 'stops-at-15s', poseAt: stopsAt15s },
   { name: 'opposite-leg-every-time', poseAt: scriptedOppositeLegPerformer() },
+  { name: 'slow-kicker', poseAt: scriptedSlowKickerPerformer() },
+  { name: 'realistic-special-moment', poseAt: scriptedRealisticSpecialMomentPerformer(800) },
+  { name: 'natural-small-compensation', poseAt: scriptedSmallCompensationPerformer() },
+];
+
+// Noisy sources need a fresh seeded generator per run so fun ON and OFF see
+// exactly the same frames — built through factories, called per run below.
+const NOISY_PROFILES: { name: string; make: () => (t: number) => RawLandmark[] | null }[] = [
+  { name: 'perfect + heavy jitter', make: () => { const rand = seededRandom(5); return (t) => applyJitter(cleanPerformerFrame(t), 'heavy', rand); } },
+  { name: 'perfect + 800ms dropout', make: () => { const gate = createDropoutSchedule([{ startMs: 5000, durationMs: 800 }]); return (t) => gate(t, cleanPerformerFrame(t)); } },
 ];
 
 /** Wires the REAL fun-layer modules to `bus` — a faithful stand-in for what
@@ -97,6 +109,23 @@ describe('fun ON vs ?fun=0 parity (Section 8.4)', () => {
       const rawOn = on.onComplete.mock.calls[0][0] as RawGameData;
 
       expect(rawOn).toEqual(rawOff);
+    });
+  }
+
+  for (const noisy of NOISY_PROFILES) {
+    it(`${noisy.name}: fun ON produces byte-identical RawGameData to fun OFF`, () => {
+      clock = installFakeClock(0);
+      const off = makeActivityHarness();
+      driveRound(clock, off, noisy.make());
+      const rawOff = off.onComplete.mock.calls[0][0] as RawGameData;
+      clock.restore();
+
+      clock = installFakeClock(0);
+      const bus = new GameEventBus();
+      wireRealFunLayer(bus);
+      const on = makeActivityHarness(bus);
+      driveRound(clock, on, noisy.make());
+      expect(on.onComplete.mock.calls[0][0]).toEqual(rawOff);
     });
   }
 });

@@ -193,15 +193,20 @@ export function drawDholBeatTallyHUD(
     ctx.stroke();
   }
 
-  ctx.font = '700 12px "Space Grotesk", sans-serif';
+  ctx.font = '700 18px "Space Grotesk", sans-serif';
   ctx.fillStyle = '#FFFFFF';
   ctx.textAlign = 'center';
   ctx.shadowColor = 'rgba(0,0,0,0.8)';
   ctx.shadowBlur = 4;
-  ctx.fillText(`${beats}/${maxBeats} beats`, x + bandW / 2, y + bandH + 16);
+  ctx.fillText(`${beats}/${maxBeats} beats`, x + bandW / 2, y + bandH + 22);
 
   ctx.restore();
 }
+
+// G7: prefers-reduced-motion — set once by game-layer; skips the full-frame
+// flash (cosmetic only; never read by any scoring/detection decision).
+let reducedMotion = false;
+export function setReducedMotion(b: boolean): void { reducedMotion = b; }
 
 /** Coral flash + fading vignette — the Baisakhi Beat's opening call. */
 export function drawBaisakhiBeatFlash(
@@ -210,7 +215,7 @@ export function drawBaisakhiBeatFlash(
   h: number,
   fadeFrac: number,
 ): void {
-  if (fadeFrac <= 0) return;
+  if (fadeFrac <= 0 || reducedMotion) return;
   ctx.save();
   ctx.fillStyle = `rgba(255,111,89,${0.4 * fadeFrac})`;
   ctx.fillRect(0, 0, w, h);
@@ -230,7 +235,7 @@ export function drawKickProgressLabel(
   ctx.scale(-1, 1);
   ctx.translate(-w, 0);
 
-  const fontSize = Math.max(16, Math.round(w * 0.026));
+  const fontSize = Math.max(18, Math.round(w * 0.026));
   ctx.font = `700 ${fontSize}px "Space Grotesk", sans-serif`;
 
   const padding = Math.round(fontSize * 0.5);

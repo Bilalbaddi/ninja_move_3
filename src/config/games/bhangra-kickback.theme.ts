@@ -9,7 +9,7 @@
  * GAME rather than hand-copied, for the same drift-risk reason established
  * in Phase 1 (test-helpers.ts does the same thing).
  */
-import { GAME } from '@/games/bhangra-kickback/activity';
+import { GAME, REACHABLE_DHOL_BEATS } from '@/games/bhangra-kickback/activity';
 import type { BodyRegion } from '@/lib/joint-focus/body-map';
 
 export interface BhangraActDef {
@@ -53,7 +53,7 @@ export const BHANGRA_KICKBACK_THEME = {
    *  the fun layer's meter fills in step with the real dhol-beat rule.
    *  Imported, not duplicated. */
   streakWindow: GAME.STREAK_WINDOW,
-  maxCollectibles: GAME.MAX_BEATS,
+  maxCollectibles: REACHABLE_DHOL_BEATS,
 
   /** Section 5.6 — cosmetic-only surprise pool, picked between cue windows only. */
   cosmeticsPool: ['tractor', 'mustard-field-sway', 'peacock', 'kite', 'child-copying', 'jalebi-stall'],

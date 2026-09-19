@@ -1,0 +1,132 @@
+# The Bhangra Kickback — real-device QA checklist
+
+For a human tester on a real phone/laptop with a real camera. Everything below
+needs an actual body in front of an actual camera — none of it is covered by
+the automated suite (`src/games/bhangra-kickback/*.test.ts`), which runs on
+synthetic landmark traces with a fake clock.
+
+**Setup:** stand side-on to the camera, about 2 metres away, facing the LEFT
+edge of the screen, with a wall or a sturdy chair within reach for support.
+Hips, knees and ankles must all be visible.
+
+Numbers this run should produce: **10 kickbacks** in the first ~18 seconds
+(the kicking leg **alternates on every cue** — right, left, right, ...), a
+**Baisakhi Beat** at exactly 0:20 with **5 rapid kicks** by 0:28, **2 dhol
+beats** available (five clean kicks in a row, twice), ceilings **120 base /
+50 bonus / 170 total**.
+
+---
+
+## Calibration
+
+- [ ] Side-on, standing straight, hips/knees/ankles visible — calibration
+      locks within about a second and the round starts.
+- [ ] Standing front-on to the camera never passes — the message asks you to
+      turn side-on.
+- [ ] Cover one knee or hip with a sleeve or cushion: calibration refuses and
+      the on-screen joint checklist names the specific joint, not a generic
+      "get in frame".
+- [ ] Step out of frame for ~30s: calibration times out with an encouraging
+      message and a Retry button. Retry works cleanly — no stuck progress
+      bar, no leaked baseline.
+- [ ] In a dim room or with a shaky handheld phone, calibration keeps saying
+      "Hold still" rather than locking on a bad baseline (very heavy jitter
+      simply waits; it never completes on garbage).
+
+## Alternating legs and the wrong leg
+
+- [ ] The LEFT / RIGHT label and the glowing marker are on the leg being
+      called, and the leg alternates on every cue.
+- [ ] Kick the **wrong** leg on a cue: it must NOT score (the rep resolves as
+      a gentle miss, not a crash).
+- [ ] Only ever kick one leg for the whole round: roughly half the cues score
+      (the ones for that leg), never all of them.
+- [ ] Kick the called leg back to the marker, then lower it under control:
+      the kick scores as the leg comes back down. A kick held up and never
+      lowered must not score.
+
+## The lean cheat (the core of this pass)
+
+- [ ] **Push your hips forward** (lean into the camera direction) over a
+      planted foot instead of driving the knee back. It must NOT score any
+      kickback — before this pass it scored every one.
+- [ ] Now do a real kickback — knee driven back behind the hip — it scores
+      immediately and cleanly, including with a small, natural forward tilt
+      of the torso (a slight lean that is under about 0.15 thigh-lengths).
+- [ ] Slowly step the whole body forward or back between cues: the round keeps
+      scoring genuine kicks and the "Hold your chair for balance" reminder
+      appears at most once every 8 seconds.
+- [ ] A very slow kick that only just makes the window still scores.
+
+## Baisakhi Beat (0:20 – 0:28)
+
+- [ ] It fires at exactly 0:20 **even if you have done nothing at all** so
+      far, with a spoken cue and a brief flash.
+- [ ] **On a mid-range phone, are the 5 rapid kicks fair?** A realistic
+      kick-and-lower takes 0.8-1.0 s; note how many of the 5 you can land.
+- [ ] A kick still lowering when the Beat starts is resolved on its own merits,
+      not silently discarded.
+
+## Marker and Joint Focus
+
+- [ ] The spotlight ring lights the hip and knee of the called leg only.
+- [ ] The mini body map reads "Glutes · Back thigh" on a kick cue and "Core
+      steady" between cues.
+- [ ] The range gauge climbs as the knee travels back and reads about 100%
+      as the kick scores; it disappears between cues.
+- [ ] The dhol-beat tally in the top corner is readable and shows 0/2 ... 2/2.
+
+## Sound and accessibility
+
+- [ ] With your eyes closed, can you follow the round by sound alone (mark
+      chime, scored thump, miss thud, dhol-beat chime, Baisakhi horn, end
+      chime)?
+- [ ] **Mute** is visible the whole time and silences EVERYTHING — tones,
+      voice lines and chimes, including a line already being spoken.
+      Unmute restores sound.
+- [ ] A miss reads as encouraging, never "Wrong" or a red X.
+- [ ] All patient-visible text is readable at arm's length (18px or larger),
+      colour is never the only signal, and nothing flashes more than three
+      times a second.
+- [ ] With OS-level **reduce motion** on: the Baisakhi flash, spotlight glow
+      and particle bursts stop; the round still plays and scores identically.
+
+## Lifecycle
+
+- [ ] **Tab hidden:** switch to another tab or lock the phone mid-round — the
+      round pauses (the HUD shows paused) and resumes from exactly where it
+      froze, with no lost or doubled cue. Repeat several times quickly.
+- [ ] **Camera lost:** unplug or disable the camera mid-round — a clear
+      message "The camera stopped — check it and tap Retry." appears in amber
+      with a Retry button, the round is paused, and **no score is saved**.
+- [ ] Deny camera permission at the start: a friendly message and Retry, no
+      score saved.
+- [ ] Move out of frame for more than ~2 s: "Step back into view" appears on
+      an amber panel, and the round carries on when you return.
+- [ ] Start, back out and start again 20 times: no crash, no leak, no
+      lingering pause registration.
+- [ ] Double-tap Start: exactly one round runs.
+- [ ] The screen does not dim or lock during the 30-second round (Screen Wake
+      Lock) and is released when the round ends or you leave.
+
+## `?fun=0` and `?debug=1`
+
+- [ ] `?fun=0`: no spotlight, body map, streak dots, act banner, particles or
+      Mute button; the numbers reported are identical to a run with the fun
+      layer on (compare the same performance twice).
+- [ ] `?debug=1`: an overlay shows phase, kicks, streak, beats, called leg,
+      range %, ceilings 120/50/170 and the number of reps logged. In the
+      console, `window.__KRIYA_DIAG()` returns the per-rep log, calibration
+      log, seed, ceilings and (after the round) the raw data.
+- [ ] Record render fps during the round and pose fps with `?fun=0` vs on —
+      the difference should be small.
+
+## Scoring sanity
+
+- [ ] A flawless run reports 10/10 kickbacks, 2/2 dhol beats, 5/5 Baisakhi
+      Beat kicks (120 base + 50 bonus = 170 total).
+- [ ] Doing nothing for 30 s still completes the round and produces a report
+      with copy that points at framing, not blame.
+- [ ] The report's buttons read "Perform again ..." and "More activities".
+- [ ] The Bhangra Turban Pin is presented when at least one dhol beat is
+      earned, and "Your best so far" survives a page reload.

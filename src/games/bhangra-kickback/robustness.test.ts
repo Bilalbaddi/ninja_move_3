@@ -24,6 +24,7 @@ import { standingPose, type RawLandmark } from '@/lib/testing/pose-landmarks';
 import {
   makeActivityHarness, driveRound, cleanPerformerFrame, halfRangePose, sidewaysLiftPose,
   staticPose, scriptedTorsoLeanPerformer, scriptedOppositeLegPerformer,
+  scriptedSlowKickerPerformer, scriptedRealisticSpecialMomentPerformer, scriptedSmallCompensationPerformer,
   BASE_KICK_COUNT, BAISAKHI_KICK_COUNT, BAISAKHI_BEAT_START_MS,
 } from './test-helpers';
 import type { RawGameData } from './types';
@@ -53,7 +54,23 @@ const PROFILES: Profile[] = [
   // Every rep moves the leg the cue did NOT call — by construction, ANY
   // clean credit here is a wrong-side credit (addition 1).
   { name: 'opposite-leg-every-time', poseAt: scriptedOppositeLegPerformer() },
+  // G10: genuine profiles — must lose zero reps at none + light noise.
+  { name: 'slow-kicker', poseAt: scriptedSlowKickerPerformer() },
+  { name: 'realistic-special-moment', poseAt: scriptedRealisticSpecialMomentPerformer(800) },
+  { name: 'natural-small-compensation', poseAt: scriptedSmallCompensationPerformer() },
 ];
+
+// Expected [base clean, Baisakhi clean] for the genuine profiles at none + light
+// noise — identical to the pre-B1 engine's numbers (verified by running the
+// pre-fix activity.ts on the same traces: zero rep loss). The slow kicker only
+// performs the base round and is scripted to just barely make each window, so
+// 9/10 base and 0 Baisakhi (it rests from 0:20) is its measured baseline.
+const GENUINE_EXPECTED: Record<string, [number, number]> = {
+  'perfect': [BASE_KICK_COUNT, BAISAKHI_KICK_COUNT],
+  'slow-kicker': [BASE_KICK_COUNT - 1, 0],
+  'realistic-special-moment': [BASE_KICK_COUNT, BAISAKHI_KICK_COUNT],
+  'natural-small-compensation': [BASE_KICK_COUNT, BAISAKHI_KICK_COUNT],
+};
 
 type NoiseSpec = { name: string; wrap: (poseAt: (t: number) => RawLandmark[] | null) => (t: number) => RawLandmark[] | null };
 
@@ -89,6 +106,10 @@ const NOISE: NoiseSpec[] = [
   dropoutNoise(800),
   dropoutNoise(2000),
 ];
+
+// Measured wrong-side credits for 'opposite-leg-every-time': none except under
+// heavy jitter (2 reps pushed over threshold by noise alone).
+const HEAVY_WRONG_SIDE_EXPECTED = ['heavy-jitter:2'];
 
 interface Row {
   profile: string; noise: string;
@@ -130,21 +151,40 @@ describe('bhangra-kickback detection robustness report (Section 8.2 — reports 
     const badRows = rows.filter((r) => r.doubleCountOrSkip);
     expect(badRows).toEqual([]);
 
-    // Never a wrong-side credit under none/light/medium noise — the same
-    // red line used elsewhere in this report. Heavy jitter is excluded
-    // here deliberately: in the 'opposite-leg-every-time' profile the
-    // CALLED leg sits at rest (only the uncalled leg moves), so a heavy-
-    // jitter credit there is the ALREADY-DOCUMENTED "noise alone can push a
-    // resting leg over threshold" finding (same as does-nothing/half-range
-    // under heavy jitter above) surfacing under this profile's name too —
-    // not a distinct left/right-swap defect. Confirmed by construction: the
-    // per-rep log's `leg` field is always the CALLED leg (see the dedicated
-    // no-noise wrong-side test in activity.test.ts), so there is no code
-    // path here that could literally credit one side's landmarks to the
-    // other side's cue.
-    const wrongSideRows = rows.filter((r) =>
-      typeof r.wrongSideCredits === 'number' && r.wrongSideCredits > 0 && r.noise !== 'heavy-jitter');
-    expect(wrongSideRows).toEqual([]);
+    // Never a wrong-side credit under ANY noise level, heavy included (B7):
+    // assert the measured value for every noise column. Only heavy jitter
+    // credits anything, and only via noise alone on the (resting) called leg
+    // — the already-documented heavy-jitter noise floor, not a left/right swap.
+    const wrongSideRows = rows.filter((r) => typeof r.wrongSideCredits === 'number' && r.wrongSideCredits > 0);
+    expect(wrongSideRows.map((r) => `${r.noise}:${r.wrongSideCredits}`)).toEqual(HEAVY_WRONG_SIDE_EXPECTED);
+
+    // B1: the lean cheat scores 0 at none/light/medium (was 10/10 at every
+    // level). Heavy jitter (sigma = 17% of the thigh) is measured against the
+    // no-movement floor: activity.test.ts asserts exactly 0 for the lean at
+    // heavy for its seed; here (seed 1234) noise alone on a RESTING leg — the
+    // same effect that gives does-nothing 2/10 at heavy — gives the lean one
+    // rep, so it must never exceed that floor.
+    for (const r of rows.filter((x) => x.profile === 'torso-lean (compensation)' && /^(none|light|medium)/.test(x.noise))) {
+      expect(r.cleanKicksCompleted).toBe(0);
+      expect(r.baisakhiBeatKicksCompleted).toBe(0);
+    }
+    const heavyOf = (name: string) => rows.find((x) => x.profile === name && x.noise === 'heavy-jitter')!;
+    expect(heavyOf('torso-lean (compensation)').cleanKicksCompleted).toBe(1);
+    expect(heavyOf('does-nothing').cleanKicksCompleted).toBe(2);
+    expect(heavyOf('torso-lean (compensation)').cleanKicksCompleted)
+      .toBeLessThanOrEqual(heavyOf('does-nothing').cleanKicksCompleted);
+    for (const r of rows.filter((x) => x.profile === 'torso-lean (compensation)' && x.noise.startsWith('dropout'))) {
+      expect(r.cleanKicksCompleted).toBe(0);
+    }
+    for (const r of rows.filter((x) => x.profile === 'does-nothing' && /^(none|light|medium)/.test(x.noise))) {
+      expect(r.cleanKicksCompleted).toBe(0);
+    }
+
+    // G10: genuine profiles lose zero reps at none + light noise.
+    for (const r of rows.filter((x) => x.profile in GENUINE_EXPECTED && (x.noise === 'none' || x.noise === 'light-jitter'))) {
+      expect([r.profile, r.noise, r.cleanKicksCompleted, r.baisakhiBeatKicksCompleted])
+        .toEqual([r.profile, r.noise, ...GENUINE_EXPECTED[r.profile]]);
+    }
 
     // eslint-disable-next-line no-console
     console.log('\n[8.2] Detection robustness matrix (base round, /10; Baisakhi /5):');

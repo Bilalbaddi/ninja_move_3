@@ -20,8 +20,9 @@ import {
   sidewaysLiftPose, scriptedSlowKickerPerformer, scriptedTorsoLeanPerformer,
   scriptedOppositeLegPerformer, legForIndex,
   mirroredBaseSchedule, mirroredBaisakhiSchedule, restPose, fixtureCalibrationData,
-  BASE_KICK_COUNT, BAISAKHI_KICK_COUNT, BAISAKHI_BEAT_START_MS,
+  BASE_KICK_COUNT, BAISAKHI_KICK_COUNT, BAISAKHI_BEAT_START_MS, TEST_THIGH_LEN,
 } from './test-helpers';
+import { GAME } from './activity';
 import type { RawGameData } from './types';
 
 /** Extends immediately and stays extended forever (both legs) — used to
@@ -110,7 +111,8 @@ describe('bhangra-kickback rep state machine (Section 8.3)', () => {
     const raw = h.onComplete.mock.calls[0][0] as RawGameData;
     // "Just barely" by design (90% of the kick window, 80% of the lower
     // window) — expect most or all reps to still land clean.
-    expect(raw.cleanKicksCompleted).toBeGreaterThanOrEqual(BASE_KICK_COUNT - 1);
+    // Measured 9/10 (identical to the pre-B1 engine on the same trace).
+    expect(raw.cleanKicksCompleted).toBe(BASE_KICK_COUNT - 1);
   });
 
   // Addition 3: sweep realistic kick-and-lower total durations (half up,
@@ -135,43 +137,51 @@ describe('bhangra-kickback rep state machine (Section 8.3)', () => {
       return standingPose({ hipX: 0.5, hipY: 0.55, thighLen: 0.15, leftKneeBack: back, rightKneeBack: back });
     });
     const raw = h.onComplete.mock.calls[0][0] as RawGameData;
-    // Report, don't assume — this is exactly the achievable-count question
-    // Phase 0 flagged. Record it as a concrete number in the Phase 1 report.
-    expect(raw.baisakhiBeatKicksCompleted).toBeGreaterThanOrEqual(0);
-    expect(raw.baisakhiBeatKicksCompleted).toBeLessThanOrEqual(BAISAKHI_KICK_COUNT);
-    // eslint-disable-next-line no-console
-    console.log(`[8.3 sweep] realistic ${totalMs}ms Baisakhi performer: ${raw.baisakhiBeatKicksCompleted}/${BAISAKHI_KICK_COUNT} credited`);
+    // G12: asserted, not just logged. Measured 5/5 credited at 800, 900 and
+    // 1000ms — every realistic kick-and-lower duration fits the Baisakhi
+    // window (BAISAKHI_KICK_WINDOW_FIRST + BAISAKHI_LOWER_WINDOW_MS).
+    expect(raw.baisakhiBeatKicksCompleted).toBe(BAISAKHI_KICK_COUNT);
   });
 });
 
-describe('bhangra-kickback compensation-gap finding (Q6): torso lean vs real hip extension', () => {
+describe('bhangra-kickback compensation gate (B1): torso/hip-forward lean must score 0', () => {
   let clock: FakeClock;
   afterEach(() => { clock?.restore(); vi.restoreAllMocks(); });
 
-  it('CONFIRMED: leaning the hip forward with a planted knee scores as clean kickbacks (clean-trace baseline)', () => {
+  // BEFORE the B1 fix (extension read only hip.x - knee.x, so a planted knee
+  // with the hip pushed forward looked exactly like a kickback), lean-only
+  // clean kicks (of 10, seed 7): none 10 | light 10 | medium 10 | heavy 10.
+  // AFTER (a frame where the hip midpoint has travelled forward of the
+  // calibrated rest hip by more than GAME.LEAN_ALLOWANCE_K thigh-lengths MORE
+  // than the standing knee has cannot count as "reached", and holds the gate
+  // shut GAME.LEAN_HOLD_MS): 0 | 0 | 0 | 0, asserted below. Genuine traces
+  // (perfect, slow, Baisakhi special moment, small tilt) verified identical to
+  // the pre-fix engine at none/light/medium (repLog identical at none); at
+  // heavy jitter (sigma 17% of the thigh) a few genuine reps are lost to
+  // noise-flagged lean frames — see robustness.test.ts.
+  it.each(['none', 'light', 'medium', 'heavy'] as const)('hip-forward lean with a planted knee scores 0 clean kicks (%s noise)', (level) => {
     clock = installFakeClock(0);
     const h = makeActivityHarness();
-    driveRound(clock, h, scriptedTorsoLeanPerformer());
+    const perf = scriptedTorsoLeanPerformer();
+    const rand = seededRandom(7);
+    driveRound(clock, h, (t) => (level === 'none' ? perf(t) : applyJitter(perf(t), level as JitterLevel, rand)));
     const raw = h.onComplete.mock.calls[0][0] as RawGameData;
-    // eslint-disable-next-line no-console
-    console.log(`[Q6] torso-lean-only, no noise: ${raw.cleanKicksCompleted}/${BASE_KICK_COUNT} false-positive clean kicks`);
-    expect(raw.cleanKicksCompleted).toBeGreaterThan(0); // the bug: this should be 0 for a real gate
+    expect(raw.cleanKicksCompleted).toBe(0);
+    expect(raw.baisakhiBeatKicksCompleted).toBe(0);
   });
 
-  it.each(['light', 'medium', 'heavy'] as JitterLevel[])(
-    'quantified under %s jitter',
-    (level) => {
-      clock = installFakeClock(0);
-      const h = makeActivityHarness();
-      const perf = scriptedTorsoLeanPerformer();
-      const rand = seededRandom(7);
-      driveRound(clock, h, (t) => applyJitter(perf(t), level, rand));
-      const raw = h.onComplete.mock.calls[0][0] as RawGameData;
-      // eslint-disable-next-line no-console
-      console.log(`[Q6] torso-lean-only, ${level} jitter: ${raw.cleanKicksCompleted}/${BASE_KICK_COUNT} false-positive clean kicks`);
-      expect(raw.cleanKicksCompleted).toBeGreaterThanOrEqual(0); // recorded, not gated — see Phase 1 report table
-    },
-  );
+  it('a genuine kick with a natural small forward torso tilt (within the allowance) loses no reps', () => {
+    clock = installFakeClock(0);
+    const h = makeActivityHarness();
+    const tilt = GAME.LEAN_ALLOWANCE_K * 0.6 * TEST_THIGH_LEN;
+    driveRound(clock, h, (t) => {
+      const base = cleanPerformerFrame(t);
+      return base.map((l) => ({ ...l, x: l.x + tilt }));
+    });
+    const raw = h.onComplete.mock.calls[0][0] as RawGameData;
+    expect(raw.cleanKicksCompleted).toBe(BASE_KICK_COUNT);
+    expect(raw.baisakhiBeatKicksCompleted).toBe(BAISAKHI_KICK_COUNT);
+  });
 });
 
 describe('bhangra-kickback wrong-side credit (addition 1, using the new per-rep log)', () => {

@@ -14,10 +14,11 @@ vi.mock('./audio', () => ({
   speak: vi.fn(), cancelAllSpeech: vi.fn(), playCalibrationBeep: vi.fn(), playRisingTone: vi.fn(),
 }));
 
+import { speak } from './audio';
 import { createCalibrationEngine, type CalibrationCallbacks, type CalibrationEngine } from './calibration';
 import { createFakeCanvasContext } from '@/lib/testing/fake-canvas';
 import { installFakeClock, type FakeClock } from '@/lib/testing/fake-clock';
-import { applyJitter } from '@/lib/testing/noise';
+import { applyJitter, seededRandom } from '@/lib/testing/noise';
 import { standingPose, type RawLandmark } from '@/lib/testing/pose-landmarks';
 import { restPose, TEST_CANVAS, TEST_HIP_X, TEST_HIP_Y, TEST_THIGH_LEN } from './test-helpers';
 import type { CalibrationData, CheckItem } from './types';
@@ -158,25 +159,40 @@ describe('bhangra-kickback calibration', () => {
     expect(h.lastMessage()).toContain('hips, knees and ankles');
   });
 
-  it('C5: light and medium jitter still passes within a reasonable time', () => {
+  it('C5: light and medium jitter still calibrate within 5s, with a plausible baseline', () => {
     for (const level of ['light', 'medium'] as const) {
       clock = installFakeClock(0);
       const h = makeHarness();
       h.engine.start();
-      let completedAtMs: number | null = null;
-      const seeded = (seed: number) => {
-        let a = seed;
-        return () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return (a / 0x7fffffff); };
-      };
-      const rand = seeded(42);
-      runFrames(clock, 5000, 25, h.feed, (t) => {
-        if (completedAtMs === null && h.onComplete.mock.calls.length > 0) completedAtMs = t;
-        return applyJitter(restPose(), level, rand);
-      });
+      const rand = seededRandom(42);
+      runFrames(clock, 5000, 25, h.feed, () => applyJitter(restPose(), level, rand));
       expect(h.onComplete).toHaveBeenCalledTimes(1);
+      const cal = h.onComplete.mock.calls[0][0];
+      expect(Number.isFinite(cal.thighLen)).toBe(true);
+      expect(Math.abs(cal.thighLen - TEST_THIGH_LEN) / TEST_THIGH_LEN).toBeLessThan(0.25);
+      expect(Math.abs(cal.hipMid.x - TEST_HIP_X)).toBeLessThan(0.05);
       clock.restore();
       vi.restoreAllMocks();
     }
+  });
+
+  // G8: heavy jitter (sigma 0.025 = ~17% of the thigh) is NOT the same as
+  // light/medium — the honest observed behaviour, asserted: the steady-hold
+  // gate never sees 700ms of consecutive valid frames in 5s, so calibration
+  // keeps waiting on "Hold still…" (no crash, no garbage baseline, not timed
+  // out), and completes normally as soon as the noise stops.
+  it('C5 (heavy): heavy jitter keeps calibration waiting, never completes on a garbage baseline, and recovers when noise stops', () => {
+    clock = installFakeClock(0);
+    const h = makeHarness();
+    h.engine.start();
+    const rand = seededRandom(42);
+    expect(() => runFrames(clock, 5000, 25, h.feed, () => applyJitter(restPose(), 'heavy', rand))).not.toThrow();
+    expect(h.onComplete).not.toHaveBeenCalled();
+    expect(h.onTimeout).not.toHaveBeenCalled();
+    expect(h.onMessageUpdate.mock.calls.slice(-1)[0]?.[0]).toBe('Hold still…');
+    runFrames(clock, 1000, 25, h.feed, () => restPose());
+    expect(h.onComplete).toHaveBeenCalledTimes(1);
+    expect(h.onComplete.mock.calls[0][0].thighLen).toBeCloseTo(TEST_THIGH_LEN, 5);
   });
 
   it('C6: a 300ms dropout mid-hold never crashes and never completes with a garbage baseline', () => {
@@ -225,6 +241,8 @@ describe('bhangra-kickback calibration', () => {
     expect(h.onTimeout).toHaveBeenCalledTimes(1);
     expect(h.onComplete).not.toHaveBeenCalled();
     expect(h.isLooping()).toBe(false);
+    // The timeout tip text is encouraging and offers a way forward.
+    expect(speak).toHaveBeenCalledWith('Calibration timed out. Please try again.', 'high');
 
     // Retry: stop, then start fresh with a clean clock and confirm it can
     // still calibrate correctly (no leaked timeout/hold state).

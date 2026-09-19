@@ -332,3 +332,35 @@ export function driveRound(
     harness.feed(poseAt(t));
   }
 }
+
+/**
+ * G10: a realistic performer through the Baisakhi Beat — base round is the
+ * clean performer; during the Beat each rep is a `totalMs` kick-and-lower
+ * (half up, half down) starting at that rep's schedule time.
+ */
+export function scriptedRealisticSpecialMomentPerformer(totalMs = 800) {
+  const schedule = mirroredBaisakhiSchedule();
+  const half = totalMs / 2;
+  const target = kneeBackForExtension(EXTENSION_TARGET_K) * 1.3;
+  return (t: number): RawLandmark[] => {
+    if (t < BAISAKHI_BEAT_START_MS) return cleanPerformerFrame(t);
+    let idx = -1;
+    for (let i = schedule.length - 1; i >= 0; i--) if (t >= schedule[i].timeMs) { idx = i; break; }
+    if (idx === -1) return restPose();
+    const rel = t - schedule[idx].timeMs;
+    let back: number;
+    if (rel < half) back = target * (rel / half);
+    else if (rel < totalMs) back = target * (1 - (rel - half) / half);
+    else back = 0;
+    return standingPose({
+      hipX: TEST_HIP_X, hipY: TEST_HIP_Y, thighLen: TEST_THIGH_LEN, leftKneeBack: back, rightKneeBack: back,
+    });
+  };
+}
+
+/** G10: a genuine performer whose whole torso tilts forward a natural small
+ *  amount (well inside GAME.LEAN_ALLOWANCE_K) while kicking. */
+export function scriptedSmallCompensationPerformer() {
+  const tilt = GAME.LEAN_ALLOWANCE_K * 0.6 * TEST_THIGH_LEN;
+  return (t: number): RawLandmark[] => cleanPerformerFrame(t).map((l) => ({ ...l, x: l.x + tilt }));
+}
