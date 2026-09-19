@@ -21,7 +21,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createCalibrationEngine, type CalibrationEngine } from '@/games/bihu-boat-race/calibration';
 import {
-  createActivityEngine, GAME, REACHABLE_REEDS, _buildSchedule, roundTimerText, type ActivityEngine,
+  createActivityEngine, GAME, REACHABLE_REEDS, roundTimerText, type ActivityEngine,
 } from '@/games/bihu-boat-race/activity';
 import { BONUS_CEILING } from '@/games/bihu-boat-race/scoring';
 import { TEN_WORLDS_BASE_CEILING } from '@/lib/scoring/ten-worlds-spine';
@@ -42,13 +42,17 @@ import { ActBannerTracker, type ActBannerState } from '@/lib/fun/act-banner';
 import { ParticlePool } from '@/lib/fun/particles';
 import { AudioManager } from '@/lib/fun/audio-manager';
 import { recordRun, getTrophyShelf, type TrophyShelfRecord } from '@/lib/fun/trophy-shelf';
-import { pickCosmetics, type CosmeticPick, type SafeWindow } from '@/lib/fun/cosmetic-scheduler';
 import { SpotlightRenderer } from '@/lib/joint-focus/spotlight';
-import { rangeGaugePercent } from '@/lib/joint-focus/range-gauge';
+import { arcFillFrom, drawRangeArc } from '@/lib/joint-focus/range-arc';
+import { createWorldRuntime, type WorldRuntime } from '@/lib/fun/scene/world-runtime';
+import { isSceneEnabled } from '@/lib/fun/scene/scene-flag';
+import { WorldOverlay } from '@/components/games/shared/world/world-overlay';
+import { WorldEndScreen } from '@/components/games/shared/world/end-screen';
+import { useWorldUi } from '@/components/games/shared/world/use-world-ui';
 import { createOrbRuntime, type OrbRuntime } from '@/lib/joint-focus/orb-runtime';
 import { setOrbTonesMuted } from '@/lib/joint-focus/orb-tones';
 import { createBihuOrbRules, bihuOrbScale } from '@/config/games/bihu-boat-race.orbs';
-import { BODY_MAP_IDLE, type BodyMapState, type BodyRegion } from '@/lib/joint-focus/body-map';
+import { BODY_MAP_IDLE, bodyMapStateFor, type BodyMapState } from '@/lib/joint-focus/body-map';
 
 type Phase = 'init' | 'loading' | 'calib' | 'playing' | 'done';
 
@@ -59,69 +63,6 @@ const TOTAL_CEILING = TEN_WORLDS_BASE_CEILING + BONUS_CEILING;
 
 /** Only ever shown first-run-of-session (sessionStorage, try/catch). */
 const INTRO_SEEN_KEY = 'kriya:bihu-boat-race:intro-seen';
-
-/**
- * Windows in which a cosmetic surprise may appear: strictly BETWEEN cue
- * windows and never once the Final Stretch has begun. Derived from the real
- * schedule, so it can never drift into a cue.
- */
-const COSMETIC_SAFE_WINDOWS: SafeWindow[] = _buildSchedule()
-  .filter((cue) => !cue.isFinalStretch)
-  .map((cue, i, all) => ({
-    startMs: cue.timeMs + 400,
-    endMs: i + 1 < all.length ? all[i + 1].timeMs : GAME.FINAL_STRETCH_START_MS,
-  }))
-  .filter((w) => w.endMs - w.startMs > 400 && w.endMs <= GAME.FINAL_STRETCH_START_MS);
-
-/** How long one cosmetic stays on screen. */
-const COSMETIC_VISIBLE_MS = 1600;
-
-const COSMETIC_LABELS: Record<string, string> = {
-  'river-dolphin': 'A river dolphin surfaces downstream',
-  'egrets-taking-off': 'Egrets lift off from the far bank',
-  'ferry-crossing-far-behind': 'A ferry crosses far behind',
-  'tea-garden-hills': 'Tea-garden hills catch the light on the bank',
-  'fisherman-casting-net': 'A fisherman casts his net upriver',
-  'rhino-grazing-far-bank': 'A rhino grazes on the far bank',
-};
-
-const TROPHY_ICON_CAP = 6;
-
-/** A small oar: blade + shaft + handle. Shape carries the meaning; it is also
- *  named in text next to it. */
-function OarIcon({ size }: { size: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <line x1="5" y1="19" x2="17" y2="7" stroke="#E8B04B" strokeWidth="2.5" strokeLinecap="round" />
-      <ellipse cx="18.5" cy="5.5" rx="2.2" ry="4.2" transform="rotate(45 18.5 5.5)" fill="#E8B04B" stroke="#FFFFFF" strokeWidth="1" />
-      <circle cx="4.5" cy="19.5" r="2" fill="#FFFFFF" />
-    </svg>
-  );
-}
-
-/** Small front-view figure; working regions are filled AND outlined. */
-function BodyMapFigure({ regions }: { regions: BodyRegion[] }) {
-  const on = (r: BodyRegion) => regions.includes(r);
-  const part = (r: BodyRegion) => ({
-    fill: on(r) ? '#E8B04B' : 'rgba(255,255,255,0.18)',
-    stroke: on(r) ? '#FFFFFF' : 'rgba(255,255,255,0.5)',
-    strokeWidth: on(r) ? 2 : 1,
-  });
-  return (
-    <svg width="34" height="44" viewBox="0 0 34 44" role="img" aria-label={`Working: ${regions.join(', ')}`}>
-      <circle cx="17" cy="5" r="4" {...part('neck')} />
-      <rect x="11" y="11" width="12" height="15" rx="3" {...part('core')} />
-      <circle cx="9" cy="12" r="3.2" {...part('left-shoulder')} />
-      <circle cx="25" cy="12" r="3.2" {...part('right-shoulder')} />
-      <rect x="3" y="15" width="4" height="12" rx="2" {...part('left-arm')} />
-      <rect x="27" y="15" width="4" height="12" rx="2" {...part('right-arm')} />
-      <circle cx="13" cy="28" r="2.8" {...part('left-hip')} />
-      <circle cx="21" cy="28" r="2.8" {...part('right-hip')} />
-      <rect x="10.5" y="31" width="5" height="12" rx="2" {...part('left-leg')} />
-      <rect x="18.5" y="31" width="5" height="12" rx="2" {...part('right-leg')} />
-    </svg>
-  );
-}
 
 export interface GameLayerProps {
   age: number;
@@ -167,8 +108,12 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   const [muted, setMuted] = useState(false);
   const [bodyMapState, setBodyMapState] = useState<BodyMapState>(BODY_MAP_IDLE);
   const [endScreenExtra, setEndScreenExtra] = useState<{
-    shelf: TrophyShelfRecord; bihuOarEarned: boolean; reeds: number; cleanStrokes: number;
+    shelf: TrophyShelfRecord; bihuOarEarned: boolean; reeds: number; cleanStrokes: number; score: number; isNewBest: boolean;
   } | null>(null);
+  const worldUi = useWorldUi();
+  const [sceneEnabled] = useState(() => isSceneEnabled());
+  const pendingResultRef = useRef<GameResult | null>(null);
+  const deliveredRef = useRef(false);
 
   // ?debug=1 — the diagnostics overlay and window.__KRIYA_DIAG(). Read once.
   const [debugEnabled] = useState(() => {
@@ -188,12 +133,6 @@ export function GameLayer({ onComplete }: GameLayerProps) {
    *  and the seed is printed in the diagnostics dump so a session can be
    *  reproduced exactly. Never read by anything that scores. */
   const [cosmeticSeed] = useState(() => Math.floor(Math.random() * 1_000_000_000));
-  const [cosmetics] = useState<CosmeticPick[]>(() => pickCosmetics(
-    cosmeticSeed,
-    [...BIHU_BOAT_RACE_THEME.cosmeticsPool],
-    COSMETIC_SAFE_WINDOWS,
-    3,
-  ));
 
   const mutedRef = useRef(muted);
   useEffect(() => {
@@ -236,14 +175,13 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       reachableReeds: REACHABLE_REEDS,
       baseStrokeCount: GAME.BASE_STROKES,
       finalStretchStrokeCount: GAME.FINAL_STRETCH_STROKES,
-      cosmetics,
       calibrationLog: calibLogRef.current,
       // Live while playing (the engine's own read-only snapshot), else the last run's.
       repLog: activityRef.current?.getRawData().repLog ?? lastRawDataRef.current?.repLog ?? [],
       rawData: lastRawDataRef.current,
     });
     return () => { delete w.__KRIYA_DIAG; };
-  }, [cosmeticSeed, funEnabled, reducedMotion, phase, cosmetics]);
+  }, [cosmeticSeed, funEnabled, reducedMotion, phase]);
 
   useEffect(() => {
     let alive = true;
@@ -275,6 +213,21 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       actStartBoundariesMs: BIHU_BOAT_RACE_THEME.acts.map((a) => a.startMs),
     });
     const particles = new ParticlePool(48);
+    // The painted world: reacts to the same bus events, draws behind the spotlight/orbs/particles.
+    let world: WorldRuntime | null = null;
+    if (funEnabled) {
+      world = createWorldRuntime({
+        bus, scene: BIHU_BOAT_RACE_THEME.scene, particles,
+        reducedMotion: () => reducedMotionRef.current, sceneEnabled,
+        getJoint: () => {
+          const lm = lastLandmarksRef.current;
+          if (!lm) return null;
+          return { x: ((lm[15]?.x ?? 0) + (lm[16]?.x ?? 0)) / 2, y: ((lm[15]?.y ?? 0) + (lm[16]?.y ?? 0)) / 2 };
+        },
+        onCaption: worldUi.onCaption, onCollectArrive: worldUi.onCollectArrive,
+        cosmeticSeed,
+      });
+    }
     // Green orbs / red zone — built at calibration (needs the patient's scale) and only
     // when the fun layer is on. A picture of engine events, never a source of them.
     let orbRuntime: OrbRuntime | null = null;
@@ -355,6 +308,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.clearRect(0, 0, canvas.width, canvas.height);
+          world?.frame(ctx, canvas.width, canvas.height, performance.now());
           const activePhase = hudRef.current.activePhase;
           if (lm && activePhase) {
             // Side-on prone the two wrists (and the two elbows, and the two
@@ -384,28 +338,25 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               ctx.globalAlpha = (calm ? 1 : r.alpha) * (activePhase === 'pull' ? 0.6 : 1);
               ctx.beginPath();
               ctx.arc(cx, cy, Math.max(10, canvas.width * 0.025), 0, Math.PI * 2);
-              ctx.strokeStyle = '#7DE3FF';
+              ctx.strokeStyle = BIHU_BOAT_RACE_THEME.scene.spotlightColor;
               ctx.lineWidth = 3;
-              ctx.shadowColor = '#7DE3FF';
+              ctx.shadowColor = BIHU_BOAT_RACE_THEME.scene.spotlightColor;
               ctx.shadowBlur = calm ? 0 : 12; // reduced motion: no glow
               ctx.stroke();
               ctx.restore();
+            }
+            // The arc beside the working wrists — the engine's own live range fraction, unchanged.
+            const fill = arcFillFrom(hudRef.current.liveRangeFrac);
+            const ring = rendered[0];
+            if (fill !== null && ring) {
+              drawRangeArc(ctx, ring.x * canvas.width, ring.y * canvas.height, canvas.width * 0.045, fill,
+                BIHU_BOAT_RACE_THEME.scene.spotlightColor, ring.alpha, reducedMotionRef.current);
             }
           }
           if (orbRuntime) {
             const sample = lm ? { lm, atMs: lastLandmarksAtRef.current } : null;
             orbRuntime.frame(ctx, canvas.width, canvas.height, performance.now(), sample);
           }
-          if (!reducedMotionRef.current) particles.update(16);
-          particles.forEachActive((p) => {
-            ctx.save();
-            ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-            ctx.fillStyle = '#00E5CC';
-            ctx.beginPath();
-            ctx.arc(p.x * canvas.width, p.y * canvas.height, 3, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-          });
         }
       }
       animFrameId = requestAnimationFrame(funRenderLoop);
@@ -481,25 +432,29 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       const totalPoints = rawData.baseScore + rawData.bonusScore;
       const rawScore = Math.round(Math.min(100, Math.max(0, (totalPoints / TOTAL_CEILING) * 100)));
       setPhase('done');
-      if (funEnabled) {
-        const bihuOarEarned = rawData.riverReedsCollected >= BIHU_BOAT_RACE_THEME.bihuOarThreshold;
-        const extra = {
-          bihuOarEarned,
-          reeds: rawData.riverReedsCollected,
-          cleanStrokes: rawData.cleanStrokesCompleted,
-        };
-        try {
-          const shelf = recordRun(TROPHY_SHELF_GAME_ID, { score: rawScore, pinsEarnedThisRun: bihuOarEarned ? 1 : 0 });
-          setEndScreenExtra({ shelf, ...extra });
-        } catch {
-          setEndScreenExtra({ shelf: getTrophyShelf(TROPHY_SHELF_GAME_ID), ...extra });
-        }
-      }
-      onCompleteRef.current({
+      const result: GameResult = {
         rawScore,
         duration: GAME.DURATION_MS / 1000,
         rawData: rawData as unknown as Record<string, unknown>,
-      });
+      };
+      if (funEnabled) {
+        const bihuOarEarned = rawData.riverReedsCollected >= BIHU_BOAT_RACE_THEME.bihuOarThreshold;
+        const prevBest = getTrophyShelf(TROPHY_SHELF_GAME_ID).bestScore;
+        let shelf: TrophyShelfRecord;
+        try {
+          shelf = recordRun(TROPHY_SHELF_GAME_ID, { score: rawScore, pinsEarnedThisRun: bihuOarEarned ? 1 : 0 });
+        } catch {
+          shelf = getTrophyShelf(TROPHY_SHELF_GAME_ID);
+        }
+        setEndScreenExtra({
+          shelf, bihuOarEarned, reeds: rawData.riverReedsCollected, cleanStrokes: rawData.cleanStrokesCompleted,
+          score: rawScore, isNewBest: rawScore > prevBest,
+        });
+        // The end screen is shown first; the results card follows when it hands over.
+        pendingResultRef.current = result;
+        return;
+      }
+      onCompleteRef.current(result);
     }
 
     engines.calib = createCalibrationEngine({
@@ -545,7 +500,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
           }
         }
         engines.activity!.startGame(calData);
-        if (funEnabled) { animFrameId = requestAnimationFrame(funRenderLoop); }
+        if (funEnabled) { world?.start(performance.now()); animFrameId = requestAnimationFrame(funRenderLoop); }
       },
     }, bus);
 
@@ -658,30 +613,29 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       stopDetLoop();
       if (animFrameId !== null) { cancelAnimationFrame(animFrameId); animFrameId = null; }
       orbRuntime?.dispose();
+      world?.dispose();
       bus.removeAllListeners();
       if (stream) stream.getTracks().forEach(t => t.stop());
     };
   }, [funEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Hands the finished round to the parent (the results card) — once, after the end screen. */
+  function deliverResult(): void {
+    if (deliveredRef.current) return;
+    const r = pendingResultRef.current;
+    if (!r) return;
+    deliveredRef.current = true;
+    onCompleteRef.current(r);
+  }
+
   const showCalibOverlay = phase === 'init' || phase === 'loading' || phase === 'calib';
   const showHUD          = phase === 'playing';
   const currentAct = BIHU_BOAT_RACE_THEME.acts[actState.actIndex];
 
-  // Cosmetic surprises: purely presentational, driven off the HUD's own round
-  // clock, confined to COSMETIC_SAFE_WINDOWS (between cues, never in the
-  // Final Stretch) and drawn off-centre. Never read by anything that scores.
   const elapsedMs = GAME.DURATION_MS - hud.remainingMs;
-  const activeCosmetic = cosmetics.find(
-    (c) => elapsedMs >= c.atMs && elapsedMs < c.atMs + COSMETIC_VISIBLE_MS,
-  );
-
-  const gaugePercent = hud.liveRangeFrac === null ? null : rangeGaugePercent(hud.liveRangeFrac, 1);
-  const activeRegions: BodyRegion[] = hud.activePhase
-    ? [...BIHU_BOAT_RACE_THEME.jointMap[hud.activePhase].bodyRegions]
-    : bodyMapState.regions;
-  const bodyLabel = hud.activePhase
-    ? BIHU_BOAT_RACE_THEME.jointMap[hud.activePhase].bodyLabel
-    : bodyMapState.label;
+  const bodyMapShown: BodyMapState = hud.activePhase
+    ? bodyMapStateFor([...BIHU_BOAT_RACE_THEME.jointMap[hud.activePhase].bodyRegions], BIHU_BOAT_RACE_THEME.jointMap[hud.activePhase].bodyLabel)
+    : bodyMapState;
 
   return (
     <div className="relative w-full bg-black overflow-hidden" style={{ height: '100dvh' }}>
@@ -782,37 +736,18 @@ export function GameLayer({ onComplete }: GameLayerProps) {
                 </p>
               )}
 
-              {/* Mini body map — always visible, even when the arms leave
-                  the frame at full reach and the spotlight ring has faded.
-                  A small figure with the working regions filled AND ringed,
-                  plus the plain-language label (never colour alone). */}
-              <div
-                className="absolute z-20 flex items-center gap-2 rounded-lg bg-black/50 px-3 py-2 pointer-events-none"
-                style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', left: '16px' }}
-              >
-                <BodyMapFigure regions={activeRegions} />
-                <p className="text-[18px] font-semibold text-white">{bodyLabel}</p>
-              </div>
-
-              {/* Range gauge — how far the reach/pull has travelled toward the
-                  target, the SAME signal detection reads. A filled bar with a
-                  target tick, plus the percentage in text. */}
-              {gaugePercent !== null && (
-                <div
-                  className="absolute z-20 flex items-center gap-2 rounded-lg bg-black/50 px-3 py-1 pointer-events-none"
-                  style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', right: '16px' }}
-                >
-                  <div
-                    role="img"
-                    aria-label={`Reach ${Math.round(gaugePercent)} percent`}
-                    className="relative h-4 w-24 overflow-hidden rounded-full border-2 border-white/80 bg-white/10"
-                  >
-                    <div className="h-full bg-[#7DE3FF]" style={{ width: `${gaugePercent}%` }} />
-                    <div className="absolute right-0 top-0 h-full w-[3px] bg-white" />
-                  </div>
-                  <p className="text-[18px] font-semibold text-white">{Math.round(gaugePercent)}%</p>
-                </div>
-              )}
+              {/* The world's DOM pieces: body map (front + back), the rhythm meter charging toward
+                  the next river reed, the reed tally that pops, and the caption. The range arc is
+                  drawn on the fun canvas beside the working wrists. */}
+              <WorldOverlay
+                scene={BIHU_BOAT_RACE_THEME.scene}
+                bodyMap={bodyMapShown}
+                streak={{ progress: streakState.progress, window: BIHU_BOAT_RACE_THEME.streakWindow }}
+                streakLabel="Rhythm"
+                collect={{ count: worldUi.collectCount, max: REACHABLE_REEDS, popKey: worldUi.popKey }}
+                caption={worldUi.caption}
+                reducedMotion={reducedMotion}
+              />
 
               {/* Streak meter — charging toward the next river reed. Shape
                   AND fill, never colour alone. */}
@@ -850,18 +785,6 @@ export function GameLayer({ onComplete }: GameLayerProps) {
                 </p>
               )}
 
-              {/* Replay variety: 2-3 seeded cosmetic events per run, only in
-                  the gaps between cue windows, never during the Final
-                  Stretch, never at screen centre, never loud. */}
-              {activeCosmetic && (
-                <p
-                  className="absolute z-10 text-[18px] font-medium text-white/85 bg-black/40 rounded-lg px-3 py-1.5 pointer-events-none"
-                  style={{ top: `calc(${HUD_ROW2_TOP_CSS} + 92px)`, right: '16px', maxWidth: '58%' }}
-                >
-                  {COSMETIC_LABELS[activeCosmetic.cosmeticId] ?? activeCosmetic.cosmeticId}
-                </p>
-              )}
-
               {/* Mute toggle, always visible — silences everything. */}
               <button
                 type="button"
@@ -877,30 +800,16 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       )}
 
       {phase === 'done' && funEnabled && endScreenExtra && (
-        <div className="absolute inset-x-0 bottom-28 z-30 flex flex-col items-center gap-2 px-6 text-center">
-          <div className="flex max-w-sm flex-col items-center gap-2 rounded-xl bg-black/60 px-4 py-3">
-            {endScreenExtra.bihuOarEarned && (
-              <p className="flex items-center gap-2 text-[18px] font-black text-[color:var(--gold)]">
-                <OarIcon size={28} />
-                The Bihu Oar earned!
-              </p>
-            )}
-            <p className="text-[18px] text-white">
-              {endScreenExtra.reeds} river {endScreenExtra.reeds === 1 ? 'reed' : 'reeds'} ·{' '}
-              {endScreenExtra.cleanStrokes} clean {endScreenExtra.cleanStrokes === 1 ? 'stroke' : 'strokes'} in rhythm
-            </p>
-            <p className="text-[18px] text-white/90">Your best so far: {endScreenExtra.shelf.bestScore}</p>
-            {/* Trophy shelf: one oar icon per oar collected, plus the count. */}
-            <div className="flex items-center gap-1.5" aria-label={`Oars collected: ${endScreenExtra.shelf.pinsCollected}`}>
-              {Array.from({ length: Math.min(endScreenExtra.shelf.pinsCollected, TROPHY_ICON_CAP) }, (_, i) => (
-                <OarIcon key={i} size={26} />
-              ))}
-              <span className="text-[18px] text-white/90">
-                Oars collected: {endScreenExtra.shelf.pinsCollected}
-              </span>
-            </div>
-          </div>
-        </div>
+        <WorldEndScreen
+          scene={BIHU_BOAT_RACE_THEME.scene}
+          gameName={GAME_NAME}
+          haul={{ count: endScreenExtra.reeds, max: REACHABLE_REEDS }}
+          earned={endScreenExtra.bihuOarEarned ? BIHU_BOAT_RACE_THEME.earnedItem : null}
+          best={{ bestScore: endScreenExtra.shelf.bestScore, thisScore: endScreenExtra.score, isNewBest: endScreenExtra.isNewBest }}
+          reducedMotion={reducedMotion}
+          onPerformAgain={() => { if (typeof window !== 'undefined') window.location.reload(); }}
+          onContinue={deliverResult}
+        />
       )}
 
       {/* ?debug=1 — diagnostics overlay. Read-only; window.__KRIYA_DIAG()
@@ -922,7 +831,6 @@ rep phase  ${hud.activePhase ?? '-'}
 range      ${hud.liveRangeFrac === null ? '-' : `${Math.round(hud.liveRangeFrac * 100)}%`}
 final str. ${hud.finalStretchActive}
 ceilings   ${TEN_WORLDS_BASE_CEILING}/${BONUS_CEILING}/${TOTAL_CEILING}
-cosmetics  ${cosmetics.map((c) => `${c.cosmeticId}@${Math.round(c.atMs)}`).join(', ') || '-'}
 reps       ${lastRawDataRef.current?.repLog.length ?? 0} logged
 __KRIYA_DIAG() for the full dump`}
         </pre>

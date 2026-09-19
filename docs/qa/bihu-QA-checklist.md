@@ -190,3 +190,17 @@ already decided — they never change your score.
 - [ ] With reduced motion on, orbs do not pulse and no particles fly.
 - [ ] Open the game with `?fun=0`: no orbs, and the game's original round
       target still shows; scoring is identical.
+
+## World (Prompt E)
+
+Contact sheet: `docs/worlds/bihu-boat-race-contact-sheet/`. Real-browser gates: `docs/worlds/bihu-boat-race-verify.json`.
+
+- [ ] Does the world react to every rep? (burst at the wrists; your boat surges ahead of the rival on a clean stroke, the rival edges back on a miss and always catches up gently)
+- [ ] Can you tell the three acts apart without reading the banner? (grey morning mist, bright open water, warm race-finale light)
+- [ ] Does the Final Stretch feel bigger? (gold sky, finish-line bunting over the water, riverbank crowd)
+- [ ] Can you complete the whole activity with your eyes closed (lying face down)? Every cue, clean stroke, river reed, act change and Final Stretch start/end must be audible and distinct.
+- [ ] Does a river reed fly to the top-right tally, and does the tally pop once?
+- [ ] "Almost — keep rowing!" is the only reaction to a miss (no red, no cross, no buzzer).
+- [ ] The cosmetic surprises (dolphin, egrets, ferry, hills, fisherman, rhino) are drawn shapes, only between cues, never in the Final Stretch.
+- [ ] `?scene=0` removes the backdrop only; `?fun=0` removes everything; reduced motion keeps a visible fade per rep.
+- [ ] End screen: reeds count up, Bihu Oar shown when earned, "Your best so far", one large "Perform again".

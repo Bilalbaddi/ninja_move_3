@@ -10,6 +10,7 @@
  */
 import { GAME, REACHABLE_REEDS } from '@/games/bihu-boat-race/activity';
 import type { BodyRegion } from '@/lib/joint-focus/body-map';
+import { BIHU_SCENE } from './bihu-boat-race.scene';
 
 export interface BihuActDef {
   index: number;
@@ -72,6 +73,11 @@ export const BIHU_BOAT_RACE_THEME = {
 
   /** The Bihu Oar — earned in any run with at least 1 river reed. */
   bihuOarThreshold: 1,
+  /** The keepsake the end screen presents when the run earned it. */
+  earnedItem: { name: 'The Bihu Oar', spriteId: 'oar' },
+
+  /** The painted world: the Brahmaputra, the rival boat, the riverbank crowd, the Final Stretch. */
+  scene: BIHU_SCENE,
 
   /** Voice lines, few and non-overlapping. No assetUrl for any of these yet
    *  (no pre-recorded audio exists in this repo) — the asset map built in

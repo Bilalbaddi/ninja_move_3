@@ -1,0 +1,46 @@
+{
+  "slug": "bihu-boat-race",
+  "when": "2026-09-19T15:33:58.705Z",
+  "pixelAudit": {
+    "checked": 6957927,
+    "violations": []
+  },
+  "flash500": {
+    "maxReversalsPerSecond": 0,
+    "samples": 360
+  },
+  "flash250": {
+    "maxReversalsPerSecond": 0,
+    "samples": 241
+  },
+  "perf": {
+    "cpu1x": {
+      "before": {
+        "frames": 481,
+        "avgMs": 0.04146569641984674,
+        "p95Ms": 0.06000000238418579,
+        "maxMs": 0.12000000476837158
+      },
+      "after": {
+        "frames": 480,
+        "avgMs": 0.27353124987954897,
+        "p95Ms": 0.4299999922513962,
+        "maxMs": 1.2249999940395355
+      }
+    },
+    "cpu4x": {
+      "before": {
+        "frames": 481,
+        "avgMs": 0.13243243243862834,
+        "p95Ms": 0.20499999821186066,
+        "maxMs": 0.4300000071525574
+      },
+      "after": {
+        "frames": 200,
+        "avgMs": 0.8128499995172024,
+        "p95Ms": 1.2850000113248825,
+        "maxMs": 2.9649999886751175
+      }
+    }
+  }
+}

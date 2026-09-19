@@ -17,6 +17,7 @@ import type { SceneDescription } from '@/lib/fun/scene/types';
 import { BHANGRA_KICKBACK_THEME } from './bhangra-kickback.theme';
 import { ZANSKAR_ICE_CROSSING_THEME } from './zanskar-ice-crossing.theme';
 import { KABADDI_RAIDERS_HARYANA_THEME } from './kabaddi-raiders-haryana.theme';
+import { BIHU_BOAT_RACE_THEME } from './bihu-boat-race.theme';
 
 interface WorldEntry {
   slug: string;
@@ -38,6 +39,10 @@ const WORLDS: WorldEntry[] = [
   {
     slug: 'kabaddi-raiders-haryana', scene: KABADDI_RAIDERS_HARYANA_THEME.scene, cosmeticsPool: KABADDI_RAIDERS_HARYANA_THEME.cosmeticsPool,
     layerFile: 'kabaddi-raiders-haryana', spotlightWasHardCoded: true,
+  },
+  {
+    slug: 'bihu-boat-race', scene: BIHU_BOAT_RACE_THEME.scene, cosmeticsPool: BIHU_BOAT_RACE_THEME.cosmeticsPool,
+    layerFile: 'bihu-boat-race', spotlightWasHardCoded: true,
   },
 ];
 

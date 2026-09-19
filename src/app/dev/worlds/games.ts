@@ -7,6 +7,7 @@ import { BODY_MAP_IDLE, bodyMapStateFor, type BodyMapState } from '@/lib/joint-f
 import { BHANGRA_KICKBACK_THEME } from '@/config/games/bhangra-kickback.theme';
 import { ZANSKAR_ICE_CROSSING_THEME } from '@/config/games/zanskar-ice-crossing.theme';
 import { KABADDI_RAIDERS_HARYANA_THEME } from '@/config/games/kabaddi-raiders-haryana.theme';
+import { BIHU_BOAT_RACE_THEME } from '@/config/games/bihu-boat-race.theme';
 
 export interface HarnessGame {
   slug: string;
@@ -64,5 +65,18 @@ export const HARNESS_GAMES: Record<string, HarnessGame> = {
       return null;
     },
     actLabels: KABADDI_RAIDERS_HARYANA_THEME.acts.map((a) => a.label),
+  },
+  'bihu-boat-race': {
+    slug: 'bihu-boat-race', name: 'The Bihu Boat Race', scene: BIHU_BOAT_RACE_THEME.scene,
+    streakWindow: BIHU_BOAT_RACE_THEME.streakWindow, streakLabel: 'Rhythm', maxCollectibles: BIHU_BOAT_RACE_THEME.maxCollectibles,
+    tallyLabel: 'strokes', earned: BIHU_BOAT_RACE_THEME.earnedItem,
+    bodyMapFor: (name, p) => {
+      const j = BIHU_BOAT_RACE_THEME.jointMap;
+      if (name === 'cue') return bodyMapStateFor([...j.reach.bodyRegions], j.reach.bodyLabel);
+      if (name === 'repStage' && p.stage === 'pull') return bodyMapStateFor([...j.pull.bodyRegions], j.pull.bodyLabel);
+      if (name === 'specialEnd') return BODY_MAP_IDLE;
+      return null;
+    },
+    actLabels: BIHU_BOAT_RACE_THEME.acts.map((a) => a.label),
   },
 };
