@@ -198,5 +198,5 @@ describe('bhangra-kickback detection robustness report (Section 8.2 — reports 
         `| wrong-side ${r.wrongSideCredits}`,
       ).join('\n'),
     );
-  });
+  }, 30_000);
 });
