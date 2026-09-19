@@ -11,6 +11,7 @@
  */
 import { GAME, REACHABLE_DHOL_BEATS } from '@/games/bhangra-kickback/activity';
 import type { BodyRegion } from '@/lib/joint-focus/body-map';
+import { BHANGRA_SCENE } from './bhangra-kickback.scene';
 
 export interface BhangraActDef {
   index: number;
@@ -61,6 +62,11 @@ export const BHANGRA_KICKBACK_THEME = {
   /** Section 5.5 — earned in any run with at least 1 dhol beat (Q4, agreed
    *  after Phase 0). */
   turbanPinThreshold: 1,
+  /** The keepsake the end screen presents when the run earned it. */
+  earnedItem: { name: 'The Bhangra Turban Pin', spriteId: 'pin' },
+
+  /** The painted world: palettes, backdrop, the rows you dance forward through, the finale, cosmetics. */
+  scene: BHANGRA_SCENE,
 
   /** Section 5.7 — voice lines, few and non-overlapping. No assetUrl for
    *  any of these yet (Q5: no pre-recorded audio exists in this repo) — the

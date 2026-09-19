@@ -172,3 +172,17 @@ The orb is a picture of what the game already decided. It never scores.
       fade. Tap Mute: the red nudge tone is silent too.
 - [ ] `?fun=0`: no orb and no red band; the original kick marker is shown and
       the round scores exactly the same.
+
+## World (Prompt E)
+
+Contact sheet: `docs/worlds/bhangra-kickback-contact-sheet/`. Real-browser gates: `docs/worlds/bhangra-kickback-verify.json`.
+
+- [ ] Does the world react to every rep? (burst at the knee, the rows' dancers clap, you step forward a row every few clean kicks)
+- [ ] Can you tell the three acts apart without reading the banner? (gold morning, blue afternoon, purple lantern dusk)
+- [ ] Does the Baisakhi Beat feel bigger? (wheat-gold light, marigold petals drifting)
+- [ ] Does a collected dhol beat fly to the top-right tally, and does the tally pop once?
+- [ ] Is "Almost!" the only reaction to a missed kick (no red, no cross, no buzzer)?
+- [ ] With `?scene=0` is the backdrop gone but the bursts, ring and arc still there? With `?fun=0` is everything gone?
+- [ ] With prefers-reduced-motion on, does every clean kick still show an acknowledgement (a fade), with no drifting, no shake?
+- [ ] Is the range arc beside the working knee, filling as the leg extends, with a tick at full range?
+- [ ] End screen: haul counts up, Turban Pin shown when earned, "Your best so far", one large "Perform again".

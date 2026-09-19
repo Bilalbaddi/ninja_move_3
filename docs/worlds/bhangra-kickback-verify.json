@@ -1,0 +1,46 @@
+{
+  "slug": "bhangra-kickback",
+  "when": "2026-09-19T15:12:05.198Z",
+  "pixelAudit": {
+    "checked": 6957927,
+    "violations": []
+  },
+  "flash500": {
+    "maxReversalsPerSecond": 0,
+    "samples": 362
+  },
+  "flash250": {
+    "maxReversalsPerSecond": 0,
+    "samples": 241
+  },
+  "perf": {
+    "cpu1x": {
+      "before": {
+        "frames": 481,
+        "avgMs": 0.019802494783907075,
+        "p95Ms": 0.03500001132488251,
+        "maxMs": 0.8149999976158142
+      },
+      "after": {
+        "frames": 481,
+        "avgMs": 0.4496049896471218,
+        "p95Ms": 0.7199999988079071,
+        "maxMs": 1.1749999970197678
+      }
+    },
+    "cpu4x": {
+      "before": {
+        "frames": 481,
+        "avgMs": 0.05288981300877434,
+        "p95Ms": 0.1850000023841858,
+        "maxMs": 0.3999999910593033
+      },
+      "after": {
+        "frames": 182,
+        "avgMs": 1.4822802193217226,
+        "p95Ms": 2.209999993443489,
+        "maxMs": 6.334999993443489
+      }
+    }
+  }
+}

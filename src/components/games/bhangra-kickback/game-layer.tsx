@@ -45,12 +45,17 @@ import { ParticlePool } from '@/lib/fun/particles';
 import { AudioManager } from '@/lib/fun/audio-manager';
 import { recordRun, getTrophyShelf, type TrophyShelfRecord } from '@/lib/fun/trophy-shelf';
 import { SpotlightRenderer } from '@/lib/joint-focus/spotlight';
-import { rangeGaugePercent } from '@/lib/joint-focus/range-gauge';
+import { arcFillFrom, drawRangeArc } from '@/lib/joint-focus/range-arc';
 import { bodyMapStateFor, BODY_MAP_IDLE, type BodyMapState } from '@/lib/joint-focus/body-map';
 import { createOrbRuntime, type OrbRuntime } from '@/lib/joint-focus/orb-runtime';
 import { withPairsSwapped } from '@/lib/joint-focus/pair-identity';
 import { setOrbTonesMuted } from '@/lib/joint-focus/orb-tones';
 import { createBhangraOrbRules, bhangraOrbScale } from '@/config/games/bhangra-kickback.orbs';
+import { createWorldRuntime, type WorldRuntime } from '@/lib/fun/scene/world-runtime';
+import { isSceneEnabled } from '@/lib/fun/scene/scene-flag';
+import { WorldOverlay } from '@/components/games/shared/world/world-overlay';
+import { WorldEndScreen } from '@/components/games/shared/world/end-screen';
+import { useWorldUi } from '@/components/games/shared/world/use-world-ui';
 
 /** The left/right pairs the Bhangra engine reads — hips and knees. */
 const SWAP_PAIRS = [[23, 24], [25, 26]] as const;
@@ -101,7 +106,13 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   const [swayMessage, setSwayMessage] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
   const [bodyMapState, setBodyMapState] = useState<BodyMapState>(BODY_MAP_IDLE);
-  const [endScreenExtra, setEndScreenExtra] = useState<{ shelf: TrophyShelfRecord; pinEarned: boolean } | null>(null);
+  const [endScreenExtra, setEndScreenExtra] = useState<{
+    shelf: TrophyShelfRecord; pinEarned: boolean; haul: number; score: number; isNewBest: boolean;
+  } | null>(null);
+  const worldUi = useWorldUi();
+  const [sceneEnabled] = useState(() => isSceneEnabled());
+  const pendingResultRef = useRef<GameResult | null>(null);
+  const deliveredRef = useRef(false);
 
   // Tab-hidden auto-pause state, drives the HUD's paused flag.
   const [paused, setPaused] = useState(false);
@@ -213,6 +224,23 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     });
     const particles = new ParticlePool(48);
     const spotlight = new SpotlightRenderer();
+    // The painted world: reacts to the same bus events, draws behind the spotlight/orbs/particles.
+    let world: WorldRuntime | null = null;
+    if (funEnabled) {
+      world = createWorldRuntime({
+        bus, scene: BHANGRA_KICKBACK_THEME.scene, particles,
+        reducedMotion: () => reducedMotionRef.current, sceneEnabled,
+        getJoint: () => {
+          const lm = lastLandmarksRef.current; const leg = hudRef.current.activeLeg;
+          if (!lm || !leg) return null;
+          const view = withPairsSwapped(lm, SWAP_PAIRS, hudRef.current.kneesSwapped);
+          const k = view[leg === 'RIGHT' ? 26 : 25];
+          return k ? { x: k.x, y: k.y } : null;
+        },
+        onCaption: worldUi.onCaption, onCollectArrive: worldUi.onCollectArrive,
+        cosmeticSeed: cosmeticSeed,
+      });
+    }
     // Green orb / red band — built at calibration (it needs the patient's scale),
     // and only when the fun layer is on. A picture of engine events, never a source of them.
     let orbRuntime: OrbRuntime | null = null;
@@ -279,6 +307,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.clearRect(0, 0, canvas.width, canvas.height);
+          world?.frame(ctx, canvas.width, canvas.height, performance.now());
           const activeLeg = hudRef.current.activeLeg;
           // The engine's own knee assignment (it corrects a transient LEFT/RIGHT label swap).
           const swapped = hudRef.current.kneesSwapped;
@@ -299,14 +328,21 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               ctx.globalAlpha = r.alpha;
               ctx.beginPath();
               ctx.arc(cx, cy, Math.max(10, canvas.width * 0.02), 0, Math.PI * 2);
-              ctx.strokeStyle = '#00E5CC';
+              ctx.strokeStyle = BHANGRA_KICKBACK_THEME.scene.spotlightColor;
               ctx.lineWidth = 3;
               if (!reducedMotionRef.current) {
-                ctx.shadowColor = '#00E5CC';
+                ctx.shadowColor = BHANGRA_KICKBACK_THEME.scene.spotlightColor;
                 ctx.shadowBlur = 12;
               }
               ctx.stroke();
               ctx.restore();
+            }
+            // The arc beside the working knee — reads the engine's own live range fraction.
+            const fill = arcFillFrom(hudRef.current.liveRangeFrac);
+            const knee = rendered[rendered.length - 1];
+            if (fill !== null && knee) {
+              drawRangeArc(ctx, knee.x * canvas.width, knee.y * canvas.height, canvas.width * 0.045, fill,
+                BHANGRA_KICKBACK_THEME.scene.spotlightColor, knee.alpha, reducedMotionRef.current);
             }
           }
           if (orbRuntime) {
@@ -315,16 +351,6 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               : null;
             orbRuntime.frame(ctx, canvas.width, canvas.height, performance.now(), sample);
           }
-          if (!reducedMotionRef.current) particles.update(16);
-          if (!reducedMotionRef.current) particles.forEachActive((p) => {
-            ctx.save();
-            ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-            ctx.fillStyle = '#E8B04B';
-            ctx.beginPath();
-            ctx.arc(p.x * canvas.width, p.y * canvas.height, 3, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-          });
         }
       }
       animFrameId = requestAnimationFrame(funRenderLoop);
@@ -436,20 +462,26 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       const totalPoints = rawData.baseScore + rawData.bonusScore;
       const rawScore = Math.round(Math.min(100, Math.max(0, (totalPoints / TOTAL_CEILING) * 100)));
       setPhase('done');
-      if (funEnabled) {
-        const pinEarned = rawData.dholBeatsCollected >= BHANGRA_KICKBACK_THEME.turbanPinThreshold;
-        try {
-          const shelf = recordRun(TROPHY_SHELF_GAME_ID, { score: rawScore, pinsEarnedThisRun: pinEarned ? 1 : 0 });
-          setEndScreenExtra({ shelf, pinEarned });
-        } catch {
-          setEndScreenExtra({ shelf: getTrophyShelf(TROPHY_SHELF_GAME_ID), pinEarned });
-        }
-      }
-      onCompleteRef.current({
+      const result: GameResult = {
         rawScore,
         duration: GAME.DURATION_MS / 1000,
         rawData: rawData as unknown as Record<string, unknown>,
-      });
+      };
+      if (funEnabled) {
+        const pinEarned = rawData.dholBeatsCollected >= BHANGRA_KICKBACK_THEME.turbanPinThreshold;
+        const prevBest = getTrophyShelf(TROPHY_SHELF_GAME_ID).bestScore;
+        let shelf: TrophyShelfRecord;
+        try {
+          shelf = recordRun(TROPHY_SHELF_GAME_ID, { score: rawScore, pinsEarnedThisRun: pinEarned ? 1 : 0 });
+        } catch {
+          shelf = getTrophyShelf(TROPHY_SHELF_GAME_ID);
+        }
+        setEndScreenExtra({ shelf, pinEarned, haul: rawData.dholBeatsCollected, score: rawScore, isNewBest: rawScore > prevBest });
+        // The end screen is shown first; the results card follows when it hands over.
+        pendingResultRef.current = result;
+        return;
+      }
+      onCompleteRef.current(result);
     }
 
     engines.calib = createCalibrationEngine({
@@ -484,7 +516,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         }
         void acquireWakeLock();
         engines.activity!.startGame(calData);
-        if (funEnabled) { animFrameId = requestAnimationFrame(funRenderLoop); }
+        if (funEnabled) { world?.start(performance.now()); animFrameId = requestAnimationFrame(funRenderLoop); }
       },
     }, bus);
 
@@ -581,10 +613,20 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       stopDetLoop();
       if (animFrameId !== null) { cancelAnimationFrame(animFrameId); animFrameId = null; }
       orbRuntime?.dispose();
+      world?.dispose();
       bus.removeAllListeners();
       if (stream) stream.getTracks().forEach(t => t.stop());
     };
   }, [funEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Hands the finished round to the parent (the results card) — once, after the end screen. */
+  function deliverResult(): void {
+    if (deliveredRef.current) return;
+    const r = pendingResultRef.current;
+    if (!r) return;
+    deliveredRef.current = true;
+    onCompleteRef.current(r);
+  }
 
   const showCalibOverlay = phase === 'init' || phase === 'loading' || phase === 'calib';
   const showHUD = phase === 'playing';
@@ -716,43 +758,18 @@ export function GameLayer({ onComplete }: GameLayerProps) {
                 </p>
               )}
 
-              {/* Section 6 — mini body map, always visible even in poor framing. */}
-              <div
-                className="absolute z-20 rounded-lg bg-black/50 px-3 py-2 pointer-events-none"
-                style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', left: '16px' }}
-              >
-                <p className="text-[18px] font-semibold text-white">{bodyMapState.label}</p>
-              </div>
-
-              {/* Section 6 — range gauge readout (numeric; the ring itself is
-                  drawn on funCanvasRef, same coordinate transform as the game). */}
-              {hud.liveRangeFrac !== null && (
-                <div
-                  className="absolute z-20 rounded-lg bg-black/50 px-3 py-1 pointer-events-none"
-                  style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', right: '16px' }}
-                >
-                  <p className="text-[18px] font-semibold text-white">
-                    {Math.round(rangeGaugePercent(hud.liveRangeFrac, 1) ?? 0)}%
-                  </p>
-                </div>
-              )}
-
-              {/* Section 5.3 — streak meter dots. */}
-              <div
-                className="absolute z-20 flex items-center gap-1.5 pointer-events-none"
-                style={{ top: `calc(${HUD_ROW2_TOP_CSS} + 40px)`, left: '16px' }}
-              >
-                {Array.from({ length: BHANGRA_KICKBACK_THEME.streakWindow }, (_, i) => (
-                  <span
-                    key={i}
-                    className="block rounded-full"
-                    style={{
-                      width: 8, height: 8,
-                      background: i < streakState.progress ? '#22C55E' : 'rgba(255,255,255,0.25)',
-                    }}
-                  />
-                ))}
-              </div>
+              {/* The world's DOM pieces: body map (front + back), charging streak meter,
+                  collect tally that pops, and the short encouraging caption. The range
+                  arc itself is drawn on the fun canvas beside the working knee. */}
+              <WorldOverlay
+                scene={BHANGRA_KICKBACK_THEME.scene}
+                bodyMap={bodyMapState}
+                streak={{ progress: streakState.progress, window: BHANGRA_KICKBACK_THEME.streakWindow }}
+                streakLabel="Streak"
+                collect={{ count: worldUi.collectCount, max: REACHABLE_DHOL_BEATS, popKey: worldUi.popKey }}
+                caption={worldUi.caption}
+                reducedMotion={reducedMotion}
+              />
 
               {/* Section 5.8 — sway reminder: display only, throttled by the
                   engine's own 8s emit gate, never a score input. */}
@@ -779,15 +796,16 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       )}
 
       {phase === 'done' && funEnabled && endScreenExtra && (
-        <div className="absolute inset-x-4 bottom-28 z-30 flex flex-col items-center gap-1 rounded-xl bg-black/70 px-4 py-3 text-center pointer-events-none">
-          {endScreenExtra.pinEarned && (
-            <p className="text-[18px] font-black text-[color:var(--gold)]">The Bhangra Turban Pin earned!</p>
-          )}
-          <p className="text-[18px] text-white/80">
-            Best so far: {endScreenExtra.shelf.bestScore} · Pins collected: {endScreenExtra.shelf.pinsCollected}
-          </p>
-          <p className="text-[18px] text-white/80">Perform again to beat your best.</p>
-        </div>
+        <WorldEndScreen
+          scene={BHANGRA_KICKBACK_THEME.scene}
+          gameName={GAME_NAME}
+          haul={{ count: endScreenExtra.haul, max: REACHABLE_DHOL_BEATS }}
+          earned={endScreenExtra.pinEarned ? BHANGRA_KICKBACK_THEME.earnedItem : null}
+          best={{ bestScore: endScreenExtra.shelf.bestScore, thisScore: endScreenExtra.score, isNewBest: endScreenExtra.isNewBest }}
+          reducedMotion={reducedMotion}
+          onPerformAgain={() => { if (typeof window !== 'undefined') window.location.reload(); }}
+          onContinue={deliverResult}
+        />
       )}
 
       {/* ?debug=1 — diagnostics overlay (exempt from the 18px rule). Read-only;

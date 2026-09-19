@@ -164,8 +164,9 @@ describe('G6: patient-visible copy and sizes', () => {
     expect(cfg).not.toMatch(/\b(play|played|playing|games?)\b/i);
   });
 
-  it('the end screen prompts a retry with Perform again wording', () => {
-    expect(layerSrc).toContain('Perform again to beat your best.');
+  it('the end screen is the shared world end screen, with "Perform again" wording', () => {
+    expect(layerSrc).toContain('<WorldEndScreen');
+    expect(read('../../components/games/shared/world/end-screen.tsx')).toContain('Perform again');
   });
 });
 

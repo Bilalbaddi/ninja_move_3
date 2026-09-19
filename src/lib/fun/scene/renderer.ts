@@ -409,6 +409,7 @@ export class SceneRenderer {
     ctx.save();
     // 1. Atmosphere — bands only.
     ctx.clip(this.bandPath);
+    if (this.atmosphereOn) {
     for (let pi = 0; pi < this.passCount; pi++) {
       const ps = this.passes[pi];
       for (let i = 0; i < this.desc.backdrop.length; i++) {
@@ -421,6 +422,7 @@ export class SceneRenderer {
     ctx.globalAlpha = ATMOSPHERE_MAX_ALPHA * 0.8;
     ctx.fillStyle = this.vignette as CanvasGradient;
     ctx.fillRect(0, 0, this.w, this.h);
+    }
     ctx.restore();
 
     // 2. Elements — safe cells only.
@@ -701,6 +703,9 @@ export class SceneRenderer {
     void n;
     this.ambientSeeded = true;
   }
+
+  /** Audit hook: false skips the atmosphere so a pixel test can see the elements alone. */
+  atmosphereOn = true;
 
   /** Finale blend 0..1 is set by the runtime through `ambientLevel`. */
   ambientLevel = 0;
