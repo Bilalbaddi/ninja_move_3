@@ -72,7 +72,7 @@ export const kabaddiRaidersHaryanaConfig: GameConfig = {
       'When the glowing marker lights up above your knees, curl your hips to bring your knees up to meet it.',
       'Keep your shoulders flat on the floor — using your upper body to rock and assist the curl means the tuck won\'t score.',
       'Lower your knees back down with control before the next marker appears.',
-      'Five clean tucks in a row earns a raid point — two raid points are on offer in this round.',
+      'Three clean tucks in a row earns a raid point — three raid points are on offer in this round.',
       'At 0:20, the match clock winds down for the Final Raid — 6 rapid tucks in 8 seconds, each worth extra.',
     ],
     safetyNotice: 'Avoid if you have active pain. Consult a physician first. This is a floor-based activity — a mat is recommended; position your camera to see you from the side, not head-on.',
@@ -87,7 +87,7 @@ export const kabaddiRaidersHaryanaConfig: GameConfig = {
     { image: '/games/kabaddi-raiders-haryana/step-1.png', text: 'Lie on your back with your full body visible — camera angled to see you from the side.' },
     { image: '/games/kabaddi-raiders-haryana/step-2.png', text: 'When the glowing marker lights up above your knees, curl your hips to bring your knees up to meet it.' },
     { image: '/games/kabaddi-raiders-haryana/step-2.png', text: 'Keep your shoulders flat on the floor — rocking your upper body to assist won\'t score the tuck.' },
-    { image: '/games/kabaddi-raiders-haryana/step-3.png', text: 'Lower your knees back down with control. Five clean tucks in a row earns a raid point.' },
+    { image: '/games/kabaddi-raiders-haryana/step-3.png', text: 'Lower your knees back down with control. Three clean tucks in a row earns a raid point.' },
     { image: '/games/kabaddi-raiders-haryana/step-3.png', text: 'At 0:20, the Final Raid asks for 6 rapid tucks in 8 seconds, each worth extra.' },
   ],
 

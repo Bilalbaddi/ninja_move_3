@@ -21,3 +21,17 @@ describe('R2: the easier range (Kabaddi)', () => {
     expect(Math.abs(after - before)).toBeLessThan(0.005);
   });
 });
+
+describe('R3: a collectible that is earnable (Kabaddi)', () => {
+  it('STREAK_WINDOW is 3, so floor(10 / 3) = 3 raid points are earnable', () => {
+    expect(GAME.STREAK_WINDOW).toBe(3);
+    expect(REACHABLE_RAID_POINTS).toBe(3);
+  });
+
+  it('ceilings: base 120, bonus 3 x 5 + 6 x 8 = 63, total 183 — derived, and pinned here', () => {
+    expect(TEN_WORLDS_BASE_CEILING).toBe(GAME.BASE_TUCK_COUNT * GAME.PTS_BASE);
+    expect(BONUS_CEILING).toBe(REACHABLE_RAID_POINTS * GAME.PTS_RAID_POINT + GAME.FINAL_RAID_TUCK_COUNT * GAME.PTS_FINAL_RAID);
+    expect([TEN_WORLDS_BASE_CEILING, BONUS_CEILING, TEN_WORLDS_BASE_CEILING + BONUS_CEILING]).toEqual([120, 63, 183]);
+    expect(REP_OPPORTUNITIES_TOTAL).toBe(16);
+  });
+});

@@ -16,13 +16,11 @@ export { REACHABLE_RAID_POINTS };
  * (asserted against a full simulation in scoring.test.ts).
  *
  * REACHABLE_RAID_POINTS x PTS_RAID_POINT + FINAL_RAID_TUCK_COUNT x PTS_FINAL_RAID
- * (4 x 5 + 8 x 8 = 84 at the spec's rep budget; total 120 + 84 = 204).
+ * (3 x 5 + 6 x 8 = 63 at the current rep budget; total 120 + 63 = 183).
  *
  * Nothing here is typed in: every ceiling follows the constants, so a change to a
- * rep count moves the ceiling with it (the earlier cut of BASE_TUCK_COUNT to 8
- * and FINAL_RAID_TUCK_COUNT to 5 gave 45 / 165 — a different scale from the other
- * four games' muscle mood; restoring the counts restores the spec's scale). See
- * REACHABLE_RAID_POINTS's doc comment in activity.ts.
+ * rep count moves the ceiling with it. See REACHABLE_RAID_POINTS's doc comment in
+ * activity.ts.
  */
 export const BONUS_CEILING =
   REACHABLE_RAID_POINTS * GAME.PTS_RAID_POINT + GAME.FINAL_RAID_TUCK_COUNT * GAME.PTS_FINAL_RAID;

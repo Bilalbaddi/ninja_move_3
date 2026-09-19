@@ -49,7 +49,7 @@ export const GAME = {
   // (2.1 / 1.7 / 1.3 s between cues) can hold. Its "20 x 6 = 120" scoring line cannot
   // be met at any pace a patient can move, so the timing wins and PTS_BASE follows.
   BASE_TUCK_COUNT: 10,
-  STREAK_WINDOW: 5,
+  STREAK_WINDOW: 3,
   MAX_RAID_POINTS: 4,
   // 6 rapid tucks over the 8 s Final Raid, one every ~1.3 s.
   FINAL_RAID_TUCK_COUNT: 6,

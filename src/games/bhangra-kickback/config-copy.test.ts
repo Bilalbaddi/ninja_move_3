@@ -7,6 +7,7 @@ import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import { GAME, REACHABLE_DHOL_BEATS, REP_OPPORTUNITIES_TOTAL } from './activity';
+import { BASE_CEILING, BONUS_CEILING, TOTAL_CEILING } from './scoring';
 import { bhangraKickbackConfig } from '@/config/games/bhangra-kickback.config';
 
 // The config's optional sections are all populated for this game.
@@ -20,6 +21,10 @@ const WORDS: Record<number, string> = {
   1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 10: 'ten',
 };
 const words = (n: number) => [String(n), WORDS[n]].filter(Boolean);
+// Every ceiling the game has ever had or has now: the derived ones and the earlier hand-typed
+// ones (204 / 84 spec, 170 / 180 / 60 older cuts). None may appear as a literal in the report
+// adapter or the game layer, which must read the constants.
+const CEILING_LITERALS = Array.from(new Set([BASE_CEILING, BONUS_CEILING, TOTAL_CEILING, 84, 204, 170, 180, 60]));
 const BEAT_SECONDS = (GAME.BAISAKHI_BEAT_END_MS - GAME.BAISAKHI_BEAT_START_MS) / 1000;
 const BEAT_AT = `0:${GAME.BAISAKHI_BEAT_START_MS / 1000}`;
 
@@ -43,7 +48,7 @@ describe('bhangra-kickback config copy matches the exported constants', () => {
     expect(cfg.isotropySetup!.levelCard.storyLine.toLowerCase()).toContain(`${WORDS[GAME.BASE_KICK_COUNT]} kickbacks`);
   });
 
-  it('the dhol-beat wording is derived: five clean kicks in a row, up to REACHABLE_DHOL_BEATS in the first BASE_KICK_COUNT kicks', () => {
+  it('the dhol-beat wording is derived: STREAK_WINDOW clean kicks in a row, up to REACHABLE_DHOL_BEATS in the first BASE_KICK_COUNT kicks', () => {
     expect(REACHABLE_DHOL_BEATS).toBe(Math.floor(GAME.BASE_KICK_COUNT / GAME.STREAK_WINDOW));
     const steps = cfg.detailedInstructions.quickSteps.join(' ');
     expect(steps).toContain(`${WORDS[GAME.STREAK_WINDOW]} clean kicks in a row`.replace(/^./, (c) => c.toUpperCase()));
@@ -90,13 +95,16 @@ describe('bhangra-kickback config copy matches the exported constants', () => {
     expect(checked).toBeGreaterThan(8);
   });
 
-  it('the report adapter and the game layer carry no typed-in rep counts or ceilings (they read the constants)', () => {
+  it('the report adapter and the game layer carry no typed-in rep counts or ceilings of any kind (they read the constants)', () => {
     const adapter = fs.readFileSync(path.resolve(__dirname, '../../components/games/bhangra-kickback/report-adapter.ts'), 'utf-8');
     const layer = fs.readFileSync(path.resolve(__dirname, '../../components/games/bhangra-kickback/game-layer.tsx'), 'utf-8');
     for (const src of [adapter, layer]) {
       expect(src).not.toMatch(/\b\d+\s*(?:clean |rapid )?(?:kicks?|kickbacks?)\b/i);
       expect(src).not.toMatch(/\b\d+\s*\/\s*\d+\s*(?:kicks?|kickbacks?)\b/i);
-      expect(src).not.toMatch(/\b(?:84|204)\b/);
+      // No hard-coded ceiling of ANY kind: not the derived figures, not any earlier one, and not a
+      // literal divisor in a score-percentage expression.
+      for (const n of CEILING_LITERALS) expect(src).not.toMatch(new RegExp(`\b${n}\b`));
+      expect(src).not.toMatch(/\/\s*\d{2,3}\s*\)\s*\*\s*100/);
     }
     expect(adapter).toContain('REP_OPPORTUNITIES_TOTAL');
     expect(adapter).toContain('GAME.BAISAKHI_KICK_COUNT');

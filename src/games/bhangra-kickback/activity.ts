@@ -84,7 +84,7 @@ export const GAME = {
   // (2.1 / 1.7 / 1.3 s between cues) can hold. Its "20 x 6 = 120" scoring line cannot
   // be met at any pace a patient can move, so the timing wins and PTS_BASE follows.
   BASE_KICK_COUNT: 10,
-  STREAK_WINDOW: 5,
+  STREAK_WINDOW: 3,
   MAX_BEATS: 4,
   // 6 rapid kickbacks over the 8 s Baisakhi Beat, one every ~1.3 s.
   BAISAKHI_KICK_COUNT: 6,

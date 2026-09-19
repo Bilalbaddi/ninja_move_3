@@ -7,6 +7,8 @@ import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import { GAME, REACHABLE_RAID_POINTS } from './activity';
+import { BONUS_CEILING } from './scoring';
+import { TEN_WORLDS_BASE_CEILING } from '@/lib/scoring/ten-worlds-spine';
 import { kabaddiRaidersHaryanaConfig } from '@/config/games/kabaddi-raiders-haryana.config';
 
 // The config's optional sections are all populated for this game.
@@ -19,6 +21,12 @@ const SOURCE = fs.readFileSync(
 const WORDS: Record<number, string> = {
   1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 10: 'ten',
 };
+// Every ceiling the game has ever had or has now: the derived ones and the earlier hand-typed
+// ones (204 / 84 spec, 165 / 45 the 8-rep cut, 180 / 170 older cuts, 60). None may appear as a
+// literal in the report adapter or the game layer, which must read the constants.
+const CEILING_LITERALS = Array.from(new Set([
+  TEN_WORLDS_BASE_CEILING, BONUS_CEILING, TEN_WORLDS_BASE_CEILING + BONUS_CEILING, 84, 204, 165, 45, 180, 170, 60,
+]));
 const FINAL_RAID_SECONDS = (GAME.FINAL_RAID_END_MS - GAME.FINAL_RAID_START_MS) / 1000;
 const FINAL_RAID_AT = `0:${GAME.FINAL_RAID_START_MS / 1000}`;
 
@@ -42,7 +50,7 @@ describe('kabaddi-raiders-haryana config copy matches the exported constants', (
     expect(cfg.isotropySetup!.levelCard.storyLine.toLowerCase()).toContain(`${WORDS[GAME.BASE_TUCK_COUNT]} tucks`);
   });
 
-  it('the five-in-a-row streak is GAME.STREAK_WINDOW', () => {
+  it('the N-in-a-row streak is GAME.STREAK_WINDOW', () => {
     const phrase = `${WORDS[GAME.STREAK_WINDOW]} clean tucks in a row`;
     expect(cfg.detailedInstructions.quickSteps.join(' ').toLowerCase()).toContain(phrase);
     expect(cfg.instructions.map((i) => i.text).join(' ').toLowerCase()).toContain(phrase);
@@ -100,13 +108,16 @@ describe('kabaddi-raiders-haryana config copy matches the exported constants', (
     expect(checked).toBeGreaterThan(10);
   });
 
-  it('the report adapter and the game layer carry no typed-in rep counts (they read the constants)', () => {
+  it('the report adapter and the game layer carry no typed-in rep counts or ceilings of any kind (they read the constants)', () => {
     const adapter = fs.readFileSync(path.resolve(__dirname, '../../components/games/kabaddi-raiders-haryana/report-adapter.ts'), 'utf-8');
     const layer = fs.readFileSync(path.resolve(__dirname, '../../components/games/kabaddi-raiders-haryana/game-layer.tsx'), 'utf-8');
     for (const src of [adapter, layer]) {
       expect(src).not.toMatch(/\b\d+\s*(?:clean |rapid )?tucks?\b/i);
       expect(src).not.toMatch(/\b\d+\s*\/\s*\d+\s*tucks?\b/i);
-      expect(src).not.toMatch(/\b(?:84|204)\b/);
+      // No hard-coded ceiling of ANY kind: not the derived figures, not any earlier one, and not a
+      // literal divisor in a score-percentage expression.
+      for (const n of CEILING_LITERALS) expect(src).not.toMatch(new RegExp(`\b${n}\b`));
+      expect(src).not.toMatch(/\/\s*\d{2,3}\s*\)\s*\*\s*100/);
     }
     expect(adapter).toContain('REP_OPPORTUNITIES_TOTAL');
     expect(adapter).toContain('GAME.FINAL_RAID_TUCK_COUNT');
