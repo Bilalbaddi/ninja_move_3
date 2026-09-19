@@ -25,7 +25,7 @@ import {
   makeActivityHarness, driveRound, cleanPerformerFrame, halfRangePose, sidewaysLiftPose,
   staticPose, scriptedTorsoLeanPerformer, scriptedOppositeLegPerformer,
   scriptedSlowKickerPerformer, scriptedRealisticSpecialMomentPerformer, scriptedSmallCompensationPerformer,
-  BASE_KICK_COUNT, BAISAKHI_KICK_COUNT, BAISAKHI_BEAT_START_MS,
+  BASE_KICK_COUNT, BAISAKHI_KICK_COUNT, BAISAKHI_BEAT_START_MS, CLEAN_KICK_PERIOD_MS,
 } from './test-helpers';
 import type { RawGameData } from './types';
 
@@ -33,7 +33,7 @@ type Profile = { name: string; poseAt: (t: number) => RawLandmark[] | null };
 
 function singleLeftLegOnly(t: number): RawLandmark[] {
   if (t >= BAISAKHI_BEAT_START_MS) return staticPose();
-  const half = 40;
+  const half = CLEAN_KICK_PERIOD_MS / 2;
   const extended = Math.floor(t / half) % 2 === 0;
   const back = extended ? 0.35 * 0.15 * 1.6 : 0;
   return standingPose({ hipX: 0.5, hipY: 0.55, thighLen: 0.15, leftKneeBack: back, rightKneeBack: 0 });
@@ -107,9 +107,10 @@ const NOISE: NoiseSpec[] = [
   dropoutNoise(2000),
 ];
 
-// Measured wrong-side credits for 'opposite-leg-every-time': none except under
-// heavy jitter (2 reps pushed over threshold by noise alone).
-const HEAVY_WRONG_SIDE_EXPECTED = ['heavy-jitter:2'];
+// Measured wrong-side credits for 'opposite-leg-every-time': none at ANY noise level, heavy
+// included — the sustained-crossing rule (GAME.KICK_CONFIRM_MS) rejects the single-sample noise
+// excursions that used to push 2 reps over the threshold at heavy jitter.
+const HEAVY_WRONG_SIDE_EXPECTED: string[] = [];
 
 interface Row {
   profile: string; noise: string;
@@ -169,8 +170,8 @@ describe('bhangra-kickback detection robustness report (Section 8.2 — reports 
       expect(r.baisakhiBeatKicksCompleted).toBe(0);
     }
     const heavyOf = (name: string) => rows.find((x) => x.profile === name && x.noise === 'heavy-jitter')!;
-    expect(heavyOf('torso-lean (compensation)').cleanKicksCompleted).toBe(1);
-    expect(heavyOf('does-nothing').cleanKicksCompleted).toBe(2);
+    expect(heavyOf('torso-lean (compensation)').cleanKicksCompleted).toBe(0);
+    expect(heavyOf('does-nothing').cleanKicksCompleted).toBe(0);
     expect(heavyOf('torso-lean (compensation)').cleanKicksCompleted)
       .toBeLessThanOrEqual(heavyOf('does-nothing').cleanKicksCompleted);
     for (const r of rows.filter((x) => x.profile === 'torso-lean (compensation)' && x.noise.startsWith('dropout'))) {

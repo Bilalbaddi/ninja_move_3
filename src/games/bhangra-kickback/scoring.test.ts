@@ -30,7 +30,7 @@ import {
   makeActivityHarness, driveRound, cleanPerformerFrame, scriptedBasePerformer,
   staticPose,
   BASE_KICK_COUNT, STREAK_WINDOW, MAX_BEATS, BAISAKHI_KICK_COUNT,
-  PTS_BASE, PTS_BEAT, PTS_BAISAKHI,
+  PTS_BASE, PTS_BEAT, PTS_BAISAKHI, CLEAN_KICK_PERIOD_MS,
 } from './test-helpers';
 import type { RawGameData } from './types';
 
@@ -227,7 +227,7 @@ describe('bhangra-kickback scoring behaviour (S2-S11)', () => {
 
 function singleLeftLegPerformer(elapsedMs: number) {
   if (elapsedMs >= 20000) return staticPose();
-  const half = 40;
+  const half = CLEAN_KICK_PERIOD_MS / 2;
   const extended = Math.floor(elapsedMs / half) % 2 === 0;
   const back = extended ? 0.35 * 0.15 * 1.6 : 0;
   return standingPose({ hipX: 0.5, hipY: 0.55, thighLen: 0.15, leftKneeBack: back, rightKneeBack: 0 });

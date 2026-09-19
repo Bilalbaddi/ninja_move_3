@@ -30,6 +30,14 @@ export const TEST_THIGH_LEN = 0.15;
  *  hand-computed knee offsets below free of an aspect-correction factor. */
 export const TEST_CANVAS = { w: 100, h: 100 };
 
+/** Period of the synthetic "clean rep" square wave the scripted performers use:
+ *  100 ms up, 100 ms down. A kick has to stay past the marker for KICK_CONFIRM_MS
+ *  to count (one sample above the marker is indistinguishable from a tracking
+ *  spike), so the driver holds it a human-plausible ~100 ms rather than the
+ *  40 ms burst (a 12.5 Hz "kick") the drivers used before the sustained-crossing
+ *  fix. */
+export const CLEAN_KICK_PERIOD_MS = 200;
+
 /** CalibrationData matching `restPose()`'s geometry exactly, as if
  *  calibration.ts's `_calibSuccess` had just run against it. */
 export function fixtureCalibrationData(overrides: Partial<CalibrationData> = {}): CalibrationData {
@@ -161,7 +169,7 @@ export function scriptedBasePerformer(missIndices: Set<number> = new Set()) {
     }
     if (idx === -1) return restPose();
     if (missIndices.has(idx)) return restPose();
-    return cleanPerformerFrame(elapsedMs - schedule[idx].timeMs, 80);
+    return cleanPerformerFrame(elapsedMs - schedule[idx].timeMs, CLEAN_KICK_PERIOD_MS);
   };
 }
 

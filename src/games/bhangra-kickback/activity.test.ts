@@ -20,7 +20,7 @@ import {
   sidewaysLiftPose, scriptedSlowKickerPerformer, scriptedTorsoLeanPerformer,
   scriptedOppositeLegPerformer, legForIndex,
   mirroredBaseSchedule, mirroredBaisakhiSchedule, restPose, fixtureCalibrationData,
-  BASE_KICK_COUNT, BAISAKHI_KICK_COUNT, BAISAKHI_BEAT_START_MS, TEST_THIGH_LEN,
+  BASE_KICK_COUNT, BAISAKHI_KICK_COUNT, BAISAKHI_BEAT_START_MS, TEST_THIGH_LEN, CLEAN_KICK_PERIOD_MS,
 } from './test-helpers';
 import { GAME } from './activity';
 import type { RawGameData } from './types';
@@ -61,7 +61,7 @@ describe('bhangra-kickback rep state machine (Section 8.3)', () => {
     // rep's window (see S6) — restated here as a state-machine invariant.
     clock = installFakeClock(0);
     const h = makeActivityHarness();
-    driveRound(clock, h, (t) => cleanPerformerFrame(t, 80));
+    driveRound(clock, h, (t) => cleanPerformerFrame(t, CLEAN_KICK_PERIOD_MS));
     const raw = h.onComplete.mock.calls[0][0] as RawGameData;
     expect(raw.cleanKicksCompleted).toBeLessThanOrEqual(BASE_KICK_COUNT);
     expect(raw.cleanKicksCompleted).toBe(BASE_KICK_COUNT); // every rep scores exactly once
@@ -76,7 +76,7 @@ describe('bhangra-kickback rep state machine (Section 8.3)', () => {
       // Extend+lower BEFORE the first cue exists — there is no ActiveKick
       // yet for this to attach to.
       if (t < firstCueAt) return cleanPerformerFrame(t, 60);
-      if (t < BAISAKHI_BEAT_START_MS) return cleanPerformerFrame(t - firstCueAt, 80);
+      if (t < BAISAKHI_BEAT_START_MS) return cleanPerformerFrame(t - firstCueAt, CLEAN_KICK_PERIOD_MS);
       return restPose();
     });
     const raw = h.onComplete.mock.calls[0][0] as RawGameData;

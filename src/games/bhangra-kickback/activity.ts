@@ -124,6 +124,18 @@ export const GAME = {
   // A frame flagged as a lean keeps the KICK gate shut this long, so a
   // rapid lean/relax rhythm (or one noisy frame) cannot sneak a 'reach' in.
   LEAN_HOLD_MS: 250,
+  // SUSTAINED CROSSING: the kick signal must sit at or past the marker for this
+  // long, on consecutive frames the camera could actually see, before the KICK
+  // counts (two pose samples at the 30fps the detection loop aims for, one at
+  // the 12fps floor it degrades to — never a hold the patient has to think
+  // about). A single noisy sample can no longer credit a rep. Same value and
+  // rule as kabaddi-raiders-haryana's RISE_CONFIRM_MS.
+  KICK_CONFIRM_MS: 60,
+  // The lean gate is sustained for the same reason: a hip that is genuinely
+  // pushed forward stays forward for far longer than this; one jittery sample
+  // of the (noisy, two-landmark) lean measure must not shut the KICK gate on a
+  // patient who is kicking properly.
+  LEAN_CONFIRM_MS: 60,
   SWAY_MIN_INTERVAL_MS: 8000,
 };
 
@@ -147,6 +159,10 @@ interface ActiveKick {
   cueElapsedMs: number;
   peakExtension: number;
   reachedAtMs?: number;
+  // When the signal FIRST crossed the marker in the current unbroken run of
+  // sighted frames, or null if it is not currently across. See
+  // GAME.KICK_CONFIRM_MS.
+  reachedSinceMs: number | null;
 }
 
 export function _buildBaseSchedule(): ScheduledKick[] {
@@ -265,6 +281,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   let longestWindowMissRun = 0;
 
   let leanHoldUntilMs = -Infinity;
+  let leanSinceMs: number | null = null;
+  let leanEma = 0;
+  let leanEvalMs = -1;
+  let leanLeg: 'LEFT' | 'RIGHT' | null = null;
   let lastResolveMs = -9999;
   let isPoseLost = false;
 
@@ -311,6 +331,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
 
     lastResolveMs = -9999;
     leanHoldUntilMs = -Infinity;
+    leanSinceMs = null;
+    leanEma = 0; leanEvalMs = -1; leanLeg = null;
     isPoseLost = false;
     repLog = [];
     lastSwayEmitMs = -Infinity;
@@ -377,10 +399,33 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     const midX = (roles.leftHip.x + roles.rightHip.x) / 2;
     const stand = leg === 'RIGHT' ? roles.leftKnee : roles.rightKnee;
     const k = (aspect * cal!.facingSign) / cal!.thighLen;
-    const hipFwd = (midX - cal!.hipMid.x) * k;
-    const standFwd = Math.max(0, (stand.x - cal!.hipMid.x) * k);
-    if (hipFwd - standFwd > GAME.LEAN_ALLOWANCE_K) leanHoldUntilMs = now + GAME.LEAN_HOLD_MS;
-    return now < leanHoldUntilMs;
+    // The lean measure is the difference of two independently jittery landmark
+    // readings, so it is noisier than either; it is smoothed once more (same
+    // time constant as the limbs) before it is compared, and evaluated once per
+    // frame no matter how many times the frame's code asks.
+    if (now !== leanEvalMs) {
+      const hipFwd = (midX - cal!.hipMid.x) * k;
+      const standFwd = Math.max(0, (stand.x - cal!.hipMid.x) * k);
+      const raw = hipFwd - standFwd;
+      const a = leanEvalMs < 0 || leanLeg !== leg ? 1 : emaAlpha(GAME.EMA_LIMB, now - leanEvalMs);
+      leanEma = a * raw + (1 - a) * leanEma;
+      leanLeg = leg;
+      leanEvalMs = now;
+      if (leanEma > GAME.LEAN_ALLOWANCE_K) {
+        // Sustained: only a lean that persists across consecutive frames for
+        // LEAN_CONFIRM_MS shuts the gate.
+        if (leanSinceMs === null) leanSinceMs = now;
+        if (now - leanSinceMs >= GAME.LEAN_CONFIRM_MS) leanHoldUntilMs = now + GAME.LEAN_HOLD_MS;
+      } else {
+        leanSinceMs = null;
+      }
+    }
+    // Two tiers. SOFT: any frame whose (smoothed) lean is over the allowance is
+    // simply not a valid "across" frame — one noisy sample costs that frame and
+    // restarts the sustained-crossing run, nothing more. HARD: a lean that
+    // persists for LEAN_CONFIRM_MS latches the gate shut for LEAN_HOLD_MS, so a
+    // rapid lean/relax rhythm cannot sneak a 'reach' in between flagged frames.
+    return leanEma > GAME.LEAN_ALLOWANCE_K || now < leanHoldUntilMs;
   }
 
   // Live hip-relative target position for the glowing mark, in raw
@@ -398,7 +443,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     const leg = _legForIndex(idx);
     activeBase = {
       idx, leg, startMs: now, deadlineMs: now + s.windowMs, phase: 'KICK', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false,
-      cueElapsedMs: now - startTime, peakExtension: 0,
+      cueElapsedMs: now - startTime, peakExtension: 0, reachedSinceMs: null,
     };
     sfxMarkAppear();
     eventBus?.emit('cue', { cueId: `base-${idx}`, calledSide: leg, windowMs: s.windowMs });
@@ -425,6 +470,55 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     eventBus?.emit('repMissed', { cueId: `base-${a.idx}`, reason: faultReason });
   }
 
+  type StepResult =
+    | { kind: 'reached' }
+    | { kind: 'clean' }
+    | { kind: 'fault'; reason: RepFaultReason }
+    | null;
+
+  // One frame of one active rep, shared by the base round and the Baisakhi
+  // Beat: the two differ only in their LOWER window, so the detection is
+  // written once. It mutates only the rep's own phase/diagnostic fields;
+  // scoring side effects stay with the caller.
+  function _step(a: ActiveKick, roles: RuntimeRoles | null, aspect: number, now: number, lowerWindowMs: number): StepResult {
+    if (!roles) {
+      // No usable landmarks is not evidence the marker is still being held.
+      a.reachedSinceMs = null;
+      const deadline = a.phase === 'KICK' ? a.deadlineMs : a.lowerDeadlineMs;
+      return now >= deadline ? { kind: 'fault', reason: 'no-landmarks-timeout' } : null;
+    }
+
+    const { hip, knee } = _legLandmarks(roles, a.leg);
+    const extension = _extension(hip, knee, aspect);
+    const leaning = a.phase === 'KICK' && _leaning(roles, a.leg, aspect, now);
+    if (!leaning) a.peakExtension = Math.max(a.peakExtension, extension);
+
+    if (a.phase === 'KICK') {
+      const across = !leaning && extension >= GAME.EXTENSION_TARGET_K;
+      if (across) {
+        if (a.reachedSinceMs === null) a.reachedSinceMs = now;
+        if (now - a.reachedSinceMs >= GAME.KICK_CONFIRM_MS) {
+          a.phase = 'LOWER';
+          a.phaseStartMs = now;
+          a.lowerDeadlineMs = now + lowerWindowMs;
+          a.reachedAtMs = now - startTime;
+          return { kind: 'reached' };
+        }
+      } else {
+        a.reachedSinceMs = null;
+      }
+      // A crossing that BEGAN inside the window is given the few ms it needs to
+      // be confirmed, rather than being cut off by the deadline mid-run.
+      const crossingUnderway = a.reachedSinceMs !== null && a.reachedSinceMs < a.deadlineMs;
+      if (now >= a.deadlineMs && !crossingUnderway) return { kind: 'fault', reason: 'kick-timeout' };
+      return null;
+    }
+
+    if (Math.abs(extension) <= GAME.EXTENSION_LOWER_TOL_K) return { kind: 'clean' };
+    if (now >= a.lowerDeadlineMs) return { kind: 'fault', reason: 'lower-timeout' };
+    return null;
+  }
+
   function _processBase(roles: RuntimeRoles | null, aspect: number, now: number, elapsed: number) {
     if (!cal) return;
     while (baseIdx < baseSchedule.length && baseSchedule[baseIdx].timeMs <= elapsed) {
@@ -439,32 +533,9 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     }
     const a = activeBase;
     if (!a || a.resolved) return;
-    if (!roles) {
-      const deadline = a.phase === 'KICK' ? a.deadlineMs : a.lowerDeadlineMs;
-      if (now >= deadline) _resolveBaseFault(a, now, 'no-landmarks-timeout');
-      return;
-    }
-
-    const { hip, knee } = _legLandmarks(roles, a.leg);
-    const extension = _extension(hip, knee, aspect);
-    const leaning = a.phase === 'KICK' && _leaning(roles, a.leg, aspect, now);
-    if (!leaning) a.peakExtension = Math.max(a.peakExtension, extension);
-
-    if (a.phase === 'KICK') {
-      const reached = !leaning && extension >= GAME.EXTENSION_TARGET_K;
-      if (reached) {
-        a.phase = 'LOWER';
-        a.phaseStartMs = now;
-        a.lowerDeadlineMs = now + GAME.LOWER_WINDOW_MS;
-        a.reachedAtMs = now - startTime;
-        return;
-      }
-      if (now >= a.deadlineMs) { _resolveBaseFault(a, now, 'kick-timeout'); return; }
-    } else {
-      const lowered = Math.abs(extension) <= GAME.EXTENSION_LOWER_TOL_K;
-      if (lowered) { _resolveBaseClean(a, now); return; }
-      if (now >= a.lowerDeadlineMs) { _resolveBaseFault(a, now, 'lower-timeout'); return; }
-    }
+    const r = _step(a, roles, aspect, now, GAME.LOWER_WINDOW_MS);
+    if (r?.kind === 'clean') _resolveBaseClean(a, now);
+    else if (r?.kind === 'fault') _resolveBaseFault(a, now, r.reason);
   }
 
   function _activateBaisakhi(idx: number, now: number) {
@@ -472,11 +543,26 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     const leg = _legForIndex(GAME.BASE_KICK_COUNT + idx);
     activeBaisakhi = {
       idx, leg, startMs: now, deadlineMs: now + s.windowMs, phase: 'KICK', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false,
-      cueElapsedMs: now - startTime, peakExtension: 0,
+      cueElapsedMs: now - startTime, peakExtension: 0, reachedSinceMs: null,
     };
     sfxMarkAppear();
     eventBus?.emit('cue', { cueId: `baisakhi-${idx}`, calledSide: leg, windowMs: s.windowMs });
     eventBus?.emit('sideCalled', { side: leg });
+  }
+
+  function _resolveBaisakhiClean(a: ActiveKick, now: number) {
+    baisakhiBeatKicksCompleted++;
+    sfxKickScored();
+    lastResolveMs = now;
+    a.resolved = true;
+    _logRep('baisakhi', a, now, 'clean');
+    eventBus?.emit('repScored', { cueId: `baisakhi-${a.idx}`, peakValue: a.peakExtension });
+  }
+
+  function _resolveBaisakhiFault(a: ActiveKick, now: number, reason: RepFaultReason) {
+    a.resolved = true;
+    _logRep('baisakhi', a, now, 'fault', reason);
+    eventBus?.emit('repMissed', { cueId: `baisakhi-${a.idx}`, reason });
   }
 
   function _processBaisakhi(roles: RuntimeRoles | null, aspect: number, now: number, elapsed: number) {
@@ -490,63 +576,20 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
           const { hip, knee } = _legLandmarks(roles, activeBaisakhi.leg);
           const ext = _extension(hip, knee, aspect);
           activeBaisakhi.peakExtension = Math.max(activeBaisakhi.peakExtension, ext);
-          if (Math.abs(ext) <= GAME.EXTENSION_LOWER_TOL_K) {
-            baisakhiBeatKicksCompleted++;
-            sfxKickScored();
-            lastResolveMs = now;
-            _logRep('baisakhi', activeBaisakhi, now, 'clean');
-            eventBus?.emit('repScored', { cueId: `baisakhi-${activeBaisakhi.idx}`, peakValue: activeBaisakhi.peakExtension });
-          } else {
-            _logRep('baisakhi', activeBaisakhi, now, 'fault', 'lower-timeout');
-            eventBus?.emit('repMissed', { cueId: `baisakhi-${activeBaisakhi.idx}`, reason: 'lower-timeout' });
-          }
+          if (Math.abs(ext) <= GAME.EXTENSION_LOWER_TOL_K) _resolveBaisakhiClean(activeBaisakhi, now);
+          else _resolveBaisakhiFault(activeBaisakhi, now, 'lower-timeout');
         } else {
-          const reason = activeBaisakhi.phase === 'LOWER' ? 'no-landmarks-timeout' : 'preempted-kick';
-          _logRep('baisakhi', activeBaisakhi, now, 'fault', reason);
-          eventBus?.emit('repMissed', { cueId: `baisakhi-${activeBaisakhi.idx}`, reason });
+          _resolveBaisakhiFault(activeBaisakhi, now, activeBaisakhi.phase === 'LOWER' ? 'no-landmarks-timeout' : 'preempted-kick');
         }
-        activeBaisakhi.resolved = true;
       }
       _activateBaisakhi(baisakhiIdx, now);
       baisakhiIdx++;
     }
     const a = activeBaisakhi;
-    if (a && !a.resolved && roles) {
-      const { hip, knee } = _legLandmarks(roles, a.leg);
-      const extension = _extension(hip, knee, aspect);
-      const leaning = a.phase === 'KICK' && _leaning(roles, a.leg, aspect, now);
-      if (!leaning) a.peakExtension = Math.max(a.peakExtension, extension);
-      if (a.phase === 'KICK') {
-        const reached = !leaning && extension >= GAME.EXTENSION_TARGET_K;
-        if (reached) {
-          a.phase = 'LOWER';
-          a.phaseStartMs = now;
-          a.lowerDeadlineMs = now + GAME.BAISAKHI_LOWER_WINDOW_MS;
-          a.reachedAtMs = now - startTime;
-        } else if (now >= a.deadlineMs) {
-          a.resolved = true;
-          _logRep('baisakhi', a, now, 'fault', 'kick-timeout');
-          eventBus?.emit('repMissed', { cueId: `baisakhi-${a.idx}`, reason: 'kick-timeout' });
-        }
-      } else {
-        const lowered = Math.abs(extension) <= GAME.EXTENSION_LOWER_TOL_K;
-        if (lowered) {
-          baisakhiBeatKicksCompleted++;
-          sfxKickScored();
-          lastResolveMs = now;
-          a.resolved = true;
-          _logRep('baisakhi', a, now, 'clean');
-          eventBus?.emit('repScored', { cueId: `baisakhi-${a.idx}`, peakValue: a.peakExtension });
-        } else if (now >= a.lowerDeadlineMs) {
-          a.resolved = true;
-          _logRep('baisakhi', a, now, 'fault', 'lower-timeout');
-          eventBus?.emit('repMissed', { cueId: `baisakhi-${a.idx}`, reason: 'lower-timeout' });
-        }
-      }
-    } else if (a && !a.resolved && now >= (a.phase === 'KICK' ? a.deadlineMs : a.lowerDeadlineMs)) {
-      a.resolved = true;
-      _logRep('baisakhi', a, now, 'fault', 'no-landmarks-timeout');
-      eventBus?.emit('repMissed', { cueId: `baisakhi-${a.idx}`, reason: 'no-landmarks-timeout' });
+    if (a && !a.resolved) {
+      const r = _step(a, roles, aspect, now, GAME.BAISAKHI_LOWER_WINDOW_MS);
+      if (r?.kind === 'clean') _resolveBaisakhiClean(a, now);
+      else if (r?.kind === 'fault') _resolveBaisakhiFault(a, now, r.reason);
     }
     if (baisakhiIdx >= baisakhiSchedule.length && (!activeBaisakhi || activeBaisakhi.resolved)) {
       mode = 'idle';
