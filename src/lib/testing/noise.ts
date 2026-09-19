@@ -29,7 +29,7 @@ function gaussian(rand: () => number): number {
 
 export type JitterLevel = 'light' | 'medium' | 'heavy';
 
-const JITTER_SIGMA: Record<JitterLevel, number> = {
+export const JITTER_SIGMA: Record<JitterLevel, number> = {
   light: 0.003,
   medium: 0.010,
   heavy: 0.025,
