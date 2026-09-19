@@ -578,13 +578,13 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     // cannot lose or double a cue.
     function onVisibilityChange() {
       if (!engines.activity) return;
-      if (document.hidden) { engines.activity.pause(); recorderRef.current?.event('pause'); }
+      if (document.hidden) engines.activity.pause();
       else {
         engines.activity.resume();
-        recorderRef.current?.event('resume');
         // The browser drops the wake lock when the tab is hidden.
         if (wakeLockWanted) void acquireWakeLock();
       }
+      recorderRef.current?.event(document.hidden ? 'pause' : 'resume');
     }
     document.addEventListener('visibilitychange', onVisibilityChange);
 
@@ -929,8 +929,8 @@ __KRIYA_DIAG() for the full dump`}
           <button
             type="button"
             onClick={() => { if (sessionRef.current) downloadSession(sessionRef.current); }}
-            className="absolute z-40 rounded bg-black/75 px-3 py-2 text-[14px] font-semibold text-[#7CFFB2]"
-            style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', left: '8px' }}
+            className="absolute z-40 rounded bg-black/75 px-3 py-2 font-semibold text-[#7CFFB2]"
+            style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', left: '8px', fontSize: 14 }}
           >
             Download session ({sessionRef.current.frames.length} frames)
           </button>

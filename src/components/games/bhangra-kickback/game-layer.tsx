@@ -382,8 +382,8 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       const onEnded = () => {
         if (!alive) return;
         engines.activity?.pause();
-        recorderRef.current?.event('pause');
         setCameraError('The camera stopped — check it and tap Retry.');
+        recorderRef.current?.event('pause');
       };
       track.addEventListener('ended', onEnded);
       trackEndedCleanup = () => track.removeEventListener('ended', onEnded);
@@ -450,8 +450,8 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         activityStarted = true;
         setPhase('playing');
         if (funEnabled) speak('Let\'s dance!', 'normal');
-        void acquireWakeLock();
         recorderRef.current?.begin(calData, { base: _buildBaseSchedule(), baisakhi: _buildBaisakhiSchedule() });
+        void acquireWakeLock();
         engines.activity!.startGame(calData);
         if (funEnabled) { animFrameId = requestAnimationFrame(funRenderLoop); }
       },
@@ -778,8 +778,8 @@ __KRIYA_DIAG() for the full dump`}
           <button
             type="button"
             onClick={() => { if (sessionRef.current) downloadSession(sessionRef.current); }}
-            className="absolute z-40 rounded bg-black/75 px-3 py-2 text-[14px] font-semibold text-[#7CFFB2]"
-            style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', left: '8px' }}
+            className="absolute z-40 rounded bg-black/75 px-3 py-2 font-semibold text-[#7CFFB2]"
+            style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', left: '8px', fontSize: 14 }}
           >
             Download session ({sessionRef.current.frames.length} frames)
           </button>
