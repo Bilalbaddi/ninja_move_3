@@ -16,7 +16,13 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { createCalibrationEngine, type CalibrationEngine } from '@/games/bhangra-kickback/calibration';
-import { createActivityEngine, GAME, REACHABLE_DHOL_BEATS, type ActivityEngine } from '@/games/bhangra-kickback/activity';
+import {
+  createActivityEngine, GAME, REACHABLE_DHOL_BEATS, _buildBaseSchedule, _buildBaisakhiSchedule,
+  type ActivityEngine,
+} from '@/games/bhangra-kickback/activity';
+import {
+  SessionRecorder, downloadSession, countCheck, type RecordedSession,
+} from '@/lib/game/session-recorder';
 import { cancelAllSpeech, speak, setMuted as setAudioMuted } from '@/games/bhangra-kickback/audio';
 import { setReducedMotion as setUiReducedMotion } from '@/games/bhangra-kickback/ui';
 import { BONUS_CEILING, TOTAL_CEILING } from '@/games/bhangra-kickback/scoring';
@@ -124,6 +130,12 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   // Read-only diagnostics — never read back by any scoring/detection decision.
   const lastRawDataRef = useRef<RawGameData | null>(null);
   const liveRepLogRef = useRef<(() => RawGameData['repLog']) | null>(null);
+  // ?debug=1 only: the raw landmark stream of the round, buffered in memory
+  // and written out once at the end (see lib/game/session-recorder.ts). A
+  // disabled recorder is inert, so a normal session records nothing.
+  const recorderRef = useRef<SessionRecorder | null>(null);
+  if (recorderRef.current === null) recorderRef.current = new SessionRecorder('bhangra-kickback', debugEnabled);
+  const sessionRef = useRef<RecordedSession | null>(null);
   const calibLogRef = useRef<{ atMs: number; message: string }[]>([]);
 
   // Read fresh each frame by the fun-layer's own rAF loop below — kept out
@@ -148,8 +160,13 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       repLog: lastRawDataRef.current?.repLog ?? liveRepLogRef.current?.() ?? [],
       rawData: lastRawDataRef.current,
     });
-    return () => { delete w.__KRIYA_DIAG; };
-  }, [cosmeticSeed, funEnabled, reducedMotion, phase]);
+    // ?debug=1 — the recorded session (available once the round has ended).
+    if (debugEnabled) {
+      w.__KRIYA_SESSION = () => sessionRef.current;
+      w.__KRIYA_DOWNLOAD_SESSION = () => (sessionRef.current ? downloadSession(sessionRef.current) : false);
+    }
+    return () => { delete w.__KRIYA_DIAG; delete w.__KRIYA_SESSION; delete w.__KRIYA_DOWNLOAD_SESSION; };
+  }, [cosmeticSeed, funEnabled, reducedMotion, phase, debugEnabled]);
 
   useEffect(() => {
     let alive = true;
@@ -317,7 +334,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       if (!poseLandmarker || !video || video.readyState < 2) {
-        frameCallback?.(null, ctx, canvas.width, canvas.height);
+        deliver(null, ctx, canvas.width, canvas.height);
         lastDetectionTime = now;
         return;
       }
@@ -327,11 +344,19 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         let fresh = false;
         if (result?.landmarks?.length > 0) { lastLandmarks = result.landmarks[0]; fresh = true; }
         lastLandmarksRef.current = fresh ? lastLandmarks : null; // read-only, for the fun-layer rAF loop only
-        frameCallback?.(fresh ? lastLandmarks : null, ctx, canvas.width, canvas.height);
+        deliver(fresh ? lastLandmarks : null, ctx, canvas.width, canvas.height);
       } catch {
-        frameCallback?.(null, ctx, canvas.width, canvas.height);
+        deliver(null, ctx, canvas.width, canvas.height);
       }
       lastDetectionTime = now;
+    }
+
+    // Hands one detection sample to the engine's frame handler. The recorder
+    // (debug only; inert otherwise) sees the same sample first, purely to
+    // buffer it — it never touches engine state.
+    function deliver(lm: NormalizedLandmark[] | null, ctx: CanvasRenderingContext2D, w: number, h: number) {
+      recorderRef.current?.frame(lm, w, h);
+      frameCallback?.(lm, ctx, w, h);
     }
 
     function startDetLoop(cb: FrameCallback) {
@@ -357,6 +382,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       const onEnded = () => {
         if (!alive) return;
         engines.activity?.pause();
+        recorderRef.current?.event('pause');
         setCameraError('The camera stopped — check it and tap Retry.');
       };
       track.addEventListener('ended', onEnded);
@@ -369,6 +395,13 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       void releaseWakeLock();
       detachTrackListener();
       lastRawDataRef.current = rawData; // read-only, for window.__KRIYA_DIAG()
+      if (debugEnabled) {
+        // Write the buffered stream out once, now — never while playing.
+        const rec = recorderRef.current;
+        rec?.end();
+        sessionRef.current = rec?.toSession(rawData) ?? null;
+        if (sessionRef.current) downloadSession(sessionRef.current);
+      }
       if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
       cancelAllSpeech();
       // rawScore: percentage of the ACTUAL reachable ceiling for the store,
@@ -418,6 +451,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         setPhase('playing');
         if (funEnabled) speak('Let\'s dance!', 'normal');
         void acquireWakeLock();
+        recorderRef.current?.begin(calData, { base: _buildBaseSchedule(), baisakhi: _buildBaisakhiSchedule() });
         engines.activity!.startGame(calData);
         if (funEnabled) { animFrameId = requestAnimationFrame(funRenderLoop); }
       },
@@ -436,8 +470,8 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     // idempotent pause()/resume(), so a fast tab switch cannot lose a cue.
     function onVisibilityChange() {
       if (!engines.activity) return;
-      if (document.hidden) { engines.activity.pause(); setPaused(true); }
-      else { engines.activity.resume(); setPaused(false); }
+      if (document.hidden) { engines.activity.pause(); recorderRef.current?.event('pause'); setPaused(true); }
+      else { engines.activity.resume(); recorderRef.current?.event('resume'); setPaused(false); }
     }
     document.addEventListener('visibilitychange', onVisibilityChange);
 
@@ -522,6 +556,10 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   const showCalibOverlay = phase === 'init' || phase === 'loading' || phase === 'calib';
   const showHUD = phase === 'playing';
   const currentAct = BHANGRA_KICKBACK_THEME.acts[actState.actIndex];
+  // ?debug=1 "count check": read from the per-rep log — the same log the score
+  // is built from — so a person doing the activity sees, cue by cue, whether
+  // the rep they just did was credited.
+  const check = debugEnabled ? countCheck(lastRawDataRef.current?.repLog ?? liveRepLogRef.current?.() ?? []) : null;
 
   return (
     <div className="relative w-full bg-black overflow-hidden" style={{ height: '100dvh' }}>
@@ -714,11 +752,14 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       {/* ?debug=1 — diagnostics overlay (exempt from the 18px rule). Read-only;
           window.__KRIYA_DIAG() returns the same data plus the full logs. */}
       {debugEnabled && (
+        <>
         <pre
           className="absolute z-40 rounded bg-black/75 px-2 py-1.5 text-[11px] leading-tight text-[#7CFFB2] pointer-events-none"
           style={{ top: 'calc(56px + env(safe-area-inset-top, 0px))', left: '8px', maxWidth: '62%' }}
         >
-{`phase      ${phase}
+{`cue #      ${check?.cueNumber ?? 1}   credited ${check?.credited ?? 0}   missed ${check?.faulted ?? 0}
+last rep   ${check?.last ?? '-'}
+phase      ${phase}
 fun        ${funEnabled ? 'on' : 'off (?fun=0)'}
 seed       ${cosmeticSeed}
 reduced    ${reducedMotion}
@@ -733,6 +774,17 @@ ceilings   ${TEN_WORLDS_BASE_CEILING}/${BONUS_CEILING}/${TOTAL_CEILING}
 reps       ${lastRawDataRef.current?.repLog.length ?? 0} logged
 __KRIYA_DIAG() for the full dump`}
         </pre>
+        {phase === 'done' && sessionRef.current && (
+          <button
+            type="button"
+            onClick={() => { if (sessionRef.current) downloadSession(sessionRef.current); }}
+            className="absolute z-40 rounded bg-black/75 px-3 py-2 text-[14px] font-semibold text-[#7CFFB2]"
+            style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', left: '8px' }}
+          >
+            Download session ({sessionRef.current.frames.length} frames)
+          </button>
+        )}
+        </>
       )}
 
       {poseLost && (
