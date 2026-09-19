@@ -38,6 +38,9 @@ export interface GameEventMap {
    *  the decision the engine already makes; the red indicator is a picture of it
    *  and never computes one of its own. */
   compensation: { kind: string; active: boolean };
+  /** A decoy cue passed and the patient correctly held still. Emitted beside the existing
+   *  repScored for that decoy; only the world layer listens (the champion looks surprised). */
+  decoyIgnored: { cueId: string };
 }
 
 export type GameEventName = keyof GameEventMap;
