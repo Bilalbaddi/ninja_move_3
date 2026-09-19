@@ -25,6 +25,7 @@ const h = vi.hoisted(() => ({
   acquireWakeLock: vi.fn(() => Promise.resolve()),
   releaseWakeLock: vi.fn(() => Promise.resolve()),
   setMuted: vi.fn(),
+  overlayProps: null as null | { showTimeout?: boolean; timeoutMessage?: string; onRetry?: () => void },
 }));
 
 vi.mock('@/games/kabaddi-raiders-haryana/calibration', () => ({
@@ -41,7 +42,12 @@ vi.mock('@/games/kabaddi-raiders-haryana/audio', () => ({
   speak: vi.fn(), cancelAllSpeech: vi.fn(), setMuted: h.setMuted,
 }));
 vi.mock('@/lib/game/wake-lock', () => ({ acquireWakeLock: h.acquireWakeLock, releaseWakeLock: h.releaseWakeLock }));
-vi.mock('@/components/games/shared/calibration-overlay-iso', () => ({ CalibrationOverlay: () => <div data-testid="calib-overlay" /> }));
+vi.mock('@/components/games/shared/calibration-overlay-iso', () => ({
+  CalibrationOverlay: (p: { showTimeout?: boolean; timeoutMessage?: string; onRetry?: () => void }) => {
+    h.overlayProps = p;
+    return <div data-testid="calib-overlay" />;
+  },
+}));
 vi.mock('@/components/games/shared/activity-hud', () => ({ default: () => <div data-testid="hud" /> }));
 vi.mock('@mediapipe/tasks-vision', () => ({
   FilesetResolver: { forVisionTasks: () => Promise.resolve({}) },
@@ -160,6 +166,20 @@ describe('kabaddi-raiders-haryana GameLayer', () => {
 
     await unmount();
     expect(tracks[0].listeners).toBe(0);
+  });
+
+  it('a calibration that times out shows the setup tip and a Retry that reloads the page', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    await mount();
+    expect(h.overlayProps?.showTimeout).toBeFalsy();
+    await act(async () => { h.calibCallbacks!.onTimeout(); });
+    expect(h.overlayProps?.showTimeout).toBe(true);
+    expect(h.overlayProps?.timeoutMessage).toContain('Put the phone on the floor');
+    expect(typeof h.overlayProps?.onRetry).toBe('function');
+    h.overlayProps!.onRetry!();
+    expect(reload).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 
   it('G5: 20x mount/unmount leaves no document listeners, track listeners, or rAF callbacks behind', async () => {

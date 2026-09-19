@@ -183,20 +183,23 @@ describe('kabaddi-raiders-haryana calibration', () => {
     }
   });
 
-  it('C5b: heavy jitter (deliberate worst case) never crashes, never yields a garbage baseline, and never ends stuck mid-hold', () => {
+  it('C5b: heavy jitter (deliberate worst case) never crashes and now RESOLVES, with a sound baseline', () => {
     clock = installFakeClock(0);
     const h = makeHarness();
     h.engine.start();
     const rand = seededRandom(42);
     expect(() => runFrames(clock, 8000, 25, h.feed, () => applyJitter(restSupinePose(), 'heavy', rand))).not.toThrow();
-    // PINNED OUTCOME (seeded, deterministic; a deliberate worst case — 0.025
-    // of frame height, well above a typical home setup): calibration REFUSES
-    // to lock in a jittery baseline within 8s rather than store garbage, keeps
-    // its loop alive so the patient can keep trying, and has not timed out.
-    expect(h.onComplete).not.toHaveBeenCalled();
-    expect(h.isLooping()).toBe(true);
+    // Was PINNED as a refusal ("REFUSES to lock in a jittery baseline within 8s… has not
+    // timed out") — i.e. the patient sat on a resetting progress bar for the full 30 s.
+    // The checks now read smoothed landmarks, a hold survives a brief failing stretch, and
+    // the baseline is the mean over the hold window, so a noisy camera calibrates promptly
+    // — and to a baseline within a few percent of the true geometry, not a lucky frame.
+    expect(h.onComplete).toHaveBeenCalledTimes(1);
     expect(h.onTimeout).not.toHaveBeenCalled();
-    expect(h.lastMessage().length).toBeGreaterThan(0);
+    expect(h.isLooping()).toBe(false);
+    const data = h.onComplete.mock.calls[0][0];
+    expect(Math.abs(data.thighLen - TEST_THIGH_LEN) / TEST_THIGH_LEN).toBeLessThan(0.1);
+    expect(Math.abs(data.torsoLen - TEST_TORSO_LEN) / TEST_TORSO_LEN).toBeLessThan(0.1);
     clock.restore();
   });
 

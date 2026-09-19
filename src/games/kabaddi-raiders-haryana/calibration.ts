@@ -12,6 +12,7 @@ import { drawSkeleton, drawSupineGhost, drawCalibrationInstruction } from './ui'
 import { playCalibrationBeep, playRisingTone, speak } from './audio';
 import type { NormalizedLandmark, CalibrationData, CheckItem, FrameCallback, LandmarkRoles, JointCheckItem } from './types';
 import type { GameEventBus } from '@/lib/fun/event-bus';
+import { HoldTracker, PointAverager, PointSmoother, type Pt } from '@/lib/game/calibration-hold';
 
 const GAME = {
   VIS_MIN: 0.4,
@@ -39,6 +40,18 @@ const KNEES_BENT_MIN_RAD = Math.asin(GAME.LOWER_TOL_K);
 
 const CONFIRM_DURATION = 700;
 const TIMEOUT_DURATION = 30000;
+// How long the checks may keep failing before a hold under way is abandoned. A
+// noisy camera fails a marginal check on the odd frame; that must cost one
+// frame, not the whole hold (see lib/game/calibration-hold.ts). A pose that is
+// genuinely wrong fails for far longer than this and still resets.
+const FAIL_GRACE_MS = 250;
+// If the detection loop stops delivering frames at all (a stalled camera, a
+// backgrounded tab), the per-frame timeout can never run. This wall-clock
+// backstop fires just after it would have, so calibration ALWAYS resolves:
+// completes, or times out to the setup tip and Retry.
+const BACKSTOP_SLACK_MS = 1500;
+
+type RoleKey = 'ls' | 'rs' | 'lh' | 'rh' | 'lk' | 'rk' | 'la' | 'ra';
 
 export interface CalibrationCallbacks {
   startDetectionLoop: (cb: FrameCallback) => void;
@@ -146,9 +159,42 @@ function _missingJointNames(lm: NormalizedLandmark[] | null): string[] {
 export function createCalibrationEngine(callbacks: CalibrationCallbacks, eventBus?: GameEventBus): CalibrationEngine {
   let calibrating      = false;
   let calibStartTime   = 0;
-  let holdStartTime    = 0;
   let isHolding        = false;
   let risingTonePlayed = false;
+  let backstopTimer: ReturnType<typeof setTimeout> | null = null;
+
+  // Noise tolerance: smoothed landmarks for the checks, a hold that survives a
+  // brief failing stretch, and baselines averaged over the hold window.
+  const smoother = new PointSmoother<RoleKey>();
+  const averager = new PointAverager<RoleKey>();
+  const hold = new HoldTracker(CONFIRM_DURATION, FAIL_GRACE_MS);
+
+  function _clearBackstop() {
+    if (backstopTimer !== null) { clearTimeout(backstopTimer); backstopTimer = null; }
+  }
+  function _resolveTimeout() {
+    if (!calibrating) return;
+    calibrating = false;
+    _clearBackstop();
+    callbacks.stopDetectionLoop();
+    callbacks.onTimeout();
+    speak('Calibration timed out. Please try again.', 'high');
+  }
+  function _resetHold() {
+    hold.reset(); averager.reset();
+    isHolding = false; risingTonePlayed = false;
+  }
+
+  const pts = (r: LandmarkRoles): Record<RoleKey, Pt> => ({
+    ls: r.leftShoulder, rs: r.rightShoulder, lh: r.leftHip, rh: r.rightHip,
+    lk: r.leftKnee, rk: r.rightKnee, la: r.leftAnkle, ra: r.rightAnkle,
+  });
+  const withPts = (r: LandmarkRoles, q: Record<RoleKey, Pt>): LandmarkRoles => ({
+    leftShoulder: { ...r.leftShoulder, ...q.ls }, rightShoulder: { ...r.rightShoulder, ...q.rs },
+    leftHip: { ...r.leftHip, ...q.lh }, rightHip: { ...r.rightHip, ...q.rh },
+    leftKnee: { ...r.leftKnee, ...q.lk }, rightKnee: { ...r.rightKnee, ...q.rk },
+    leftAnkle: { ...r.leftAnkle, ...q.la }, rightAnkle: { ...r.rightAnkle, ...q.ra },
+  });
 
   function _onFrame(landmarks: NormalizedLandmark[] | null, ctx: CanvasRenderingContext2D, w: number, h: number): void {
     if (!calibrating) return;
@@ -159,13 +205,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks, eventBu
     callbacks.onTimerUpdate((elapsed / 1000).toFixed(0) + 's / 30s');
     drawSupineGhost(ctx, w, h);
 
-    if (elapsed > TIMEOUT_DURATION) {
-      calibrating = false;
-      callbacks.stopDetectionLoop();
-      callbacks.onTimeout();
-      speak('Calibration timed out. Please try again.', 'high');
-      return;
-    }
+    if (elapsed > TIMEOUT_DURATION) { _resolveTimeout(); return; }
 
     if (!landmarks) {
       drawCalibrationInstruction(ctx, w, h, 'Step back — camera cannot see you, side-on');
@@ -175,17 +215,22 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks, eventBu
         { label: 'Lying flat on your back, relaxed', pass: false },
         { label: 'Knees bent, feet on the floor',    pass: false },
       ]);
-      callbacks.onProgressUpdate(0);
-      eventBus?.emit('calibrationProgress', { fraction: 0 });
       callbacks.onJointChecklistUpdate?.(_jointChecklist(null));
-      holdStartTime = 0; isHolding = false; risingTonePlayed = false;
+      const st = hold.update(now, false);
+      if (st.broke) { averager.reset(); isHolding = false; risingTonePlayed = false; }
+      callbacks.onProgressUpdate(st.frac);
+      eventBus?.emit('calibrationProgress', { fraction: st.frac });
       return;
     }
 
     drawSkeleton(landmarks, ctx, w, h);
 
-    const roles = _getRoles(landmarks);
-    const bodyVisible = !!roles;
+    const rawRoles = _getRoles(landmarks);
+    const bodyVisible = !!rawRoles;
+    // The checks (and the baselines) see time-smoothed positions. A frame whose
+    // gated joints are not visible is not smoothed in; it simply fails the check.
+    const smoothed = rawRoles ? smoother.update(now, pts(rawRoles)) : null;
+    const roles = rawRoles && smoothed ? withPts(rawRoles, smoothed) : null;
 
     let lyingFlat = false;
     let kneesBent = false;
@@ -240,9 +285,11 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks, eventBu
     ]);
     callbacks.onJointChecklistUpdate?.(_jointChecklist(landmarks));
 
-    if (allPassed && roles) {
+    const st = hold.update(now, allPassed && !!roles);
+    if (st.broke) { averager.reset(); isHolding = false; risingTonePlayed = false; }
+    if (allPassed && smoothed) averager.add(smoothed);
+    if (hold.holding) {
       if (!isHolding) {
-        holdStartTime    = now;
         isHolding        = true;
         risingTonePlayed = false;
       }
@@ -250,14 +297,13 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks, eventBu
         playRisingTone(CONFIRM_DURATION);
         risingTonePlayed = true;
       }
-      const frac = Math.min(1, (now - holdStartTime) / CONFIRM_DURATION);
-      callbacks.onProgressUpdate(frac);
-      eventBus?.emit('calibrationProgress', { fraction: frac });
-      if (now - holdStartTime >= CONFIRM_DURATION) {
-        _calibSuccess(roles, aspect);
+      callbacks.onProgressUpdate(st.frac);
+      eventBus?.emit('calibrationProgress', { fraction: st.frac });
+      if (st.done && roles && smoothed) {
+        // Baselines are the MEAN over the hold window, not this one frame.
+        _calibSuccess(withPts(roles, averager.mean(smoothed)), aspect);
       }
     } else {
-      holdStartTime    = 0;
       isHolding        = false;
       risingTonePlayed = false;
       callbacks.onProgressUpdate(0);
@@ -267,6 +313,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks, eventBu
 
   function _calibSuccess(roles: LandmarkRoles, aspect: number): void {
     calibrating = false;
+    _clearBackstop();
     callbacks.stopDetectionLoop();
 
     const shoulderMid = {
@@ -325,9 +372,10 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks, eventBu
     start(): void {
       calibrating      = true;
       calibStartTime   = performance.now();
-      holdStartTime    = 0;
-      isHolding        = false;
-      risingTonePlayed = false;
+      smoother.reset();
+      _resetHold();
+      _clearBackstop();
+      backstopTimer = setTimeout(_resolveTimeout, TIMEOUT_DURATION + BACKSTOP_SLACK_MS);
 
       const msg = 'Lie on your back, side-on to the camera, full body in frame, legs relaxed';
       callbacks.onMessageUpdate(msg);
@@ -341,6 +389,7 @@ export function createCalibrationEngine(callbacks: CalibrationCallbacks, eventBu
 
     stop(): void {
       calibrating = false;
+      _clearBackstop();
       callbacks.stopDetectionLoop();
     },
   };
