@@ -24,7 +24,7 @@ import {
 import {
   SessionRecorder, downloadSession, countCheck, type RecordedSession,
 } from '@/lib/game/session-recorder';
-import { cancelAllSpeech, speak, setMuted as setAudioMuted } from '@/games/bhangra-kickback/audio';
+import { cancelAllSpeech, speak, setMuted as setAudioMuted, preloadAudioAssets, sfxActChange } from '@/games/bhangra-kickback/audio';
 import { setReducedMotion as setUiReducedMotion } from '@/games/bhangra-kickback/ui';
 import { BONUS_CEILING, TOTAL_CEILING } from '@/games/bhangra-kickback/scoring';
 import { TEN_WORLDS_BASE_CEILING } from '@/lib/scoring/ten-worlds-spine';
@@ -271,7 +271,10 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       bus.on('phaseChanged', (p) => {
         const next = acts.update(p.phaseIndex * 10000);
         setActState(next);
-        if (next.showBanner) audioManager.play(BHANGRA_KICKBACK_THEME.voiceLineKeys.actChange);
+        if (next.showBanner) {
+          sfxActChange(); // a distinct sting for the act change, then the voice line
+          audioManager.play(BHANGRA_KICKBACK_THEME.voiceLineKeys.actChange);
+        }
       });
       bus.on('repScored', () => {
         streakMeter.onClean(); // the burst itself now bursts from the orb (orb-runtime.ts)
@@ -287,7 +290,10 @@ export function GameLayer({ onComplete }: GameLayerProps) {
           BHANGRA_KICKBACK_THEME.jointMap[p.side].bodyLabel,
         ));
       });
-      bus.on('specialEnd', () => { setBodyMapState(BODY_MAP_IDLE); });
+      bus.on('specialEnd', () => {
+        setBodyMapState(BODY_MAP_IDLE);
+        speak('The beat settles. Well kicked!', 'normal'); // pre-recorded line: the special moment has ended
+      });
       bus.on('swayWarning', () => {
         audioManager.play(BHANGRA_KICKBACK_THEME.voiceLineKeys.swayReminder);
         setSwayMessage('Hold your chair for balance');
@@ -602,6 +608,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       }
     }
 
+    preloadAudioAssets(); // the real audio files load during calibration
     init();
     return () => {
       alive = false;

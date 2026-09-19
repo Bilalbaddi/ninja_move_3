@@ -70,7 +70,8 @@ describe('zanskar-ice-crossing config copy is tied to the engine constants (G9)'
   it('patient-visible copy says "activity"/"perform", not "game"/"play" (paths excluded)', () => {
     expect(CONFIG_TEXT).not.toMatch(/\bgames?\b/i);
     expect(CONFIG_TEXT).not.toMatch(/\bplay(ed|ing)?\b/i);
-    const theme = JSON.stringify(ZANSKAR_ICE_CROSSING_THEME);
+    // Asset URLs (/games/<slug>/audio/...) are paths, not patient-visible copy.
+    const theme = JSON.stringify(ZANSKAR_ICE_CROSSING_THEME).replace(/\/games\/[A-Za-z0-9\-\/._]+/g, '');
     expect(theme).not.toMatch(/\bgames?\b/i);
   });
 });

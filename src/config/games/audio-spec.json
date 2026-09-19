@@ -1,0 +1,113 @@
+{
+  "bhangra-kickback": {
+    "base": "/games/bhangra-kickback/audio/",
+    "sfx": {
+      "cue": { "file": "cue.mp3" },
+      "scored": { "file": "scored.mp3" },
+      "fault": { "file": "fault.mp3" },
+      "collect": { "file": "collect.mp3" },
+      "special": { "file": "special.mp3" },
+      "complete": { "file": "complete.mp3" },
+      "act": { "file": "act.mp3" }
+    },
+    "voice": {
+      "start": { "file": "voice-start.mp3", "text": "The dhol is calling. Kick your bent leg back to the mark, side-on, then lower it with control." },
+      "letsDance": { "file": "voice-lets-dance.mp3", "text": "Let's dance!" },
+      "actChange": { "file": "voice-act-change.mp3", "text": "A new part of the practice begins." },
+      "sway": { "file": "voice-sway.mp3", "text": "Hold your chair for balance." },
+      "special": { "file": "voice-special.mp3", "text": "The dhol builds! Kick back fast — the Baisakhi Beat is here!" },
+      "specialEnd": { "file": "voice-special-end.mp3", "text": "The beat settles. Well kicked!" },
+      "complete": { "file": "voice-complete.mp3", "text": "The dhol settles. A clean kickback, sharp and true." }
+    }
+  },
+  "zanskar-ice-crossing": {
+    "base": "/games/zanskar-ice-crossing/audio/",
+    "sfx": {
+      "cue": { "file": "cue.mp3" },
+      "scored": { "file": "scored.mp3" },
+      "fault": { "file": "fault.mp3" },
+      "collect": { "file": "collect.mp3" },
+      "special": { "file": "special.mp3" },
+      "complete": { "file": "complete.mp3" },
+      "act": { "file": "act.mp3" }
+    },
+    "voice": {
+      "start": { "file": "voice-start.mp3", "text": "Hips raised, knees marching. Lift toward the mark, every time." },
+      "letsCross": { "file": "voice-lets-cross.mp3", "text": "Lift your hips — let's cross the ice." },
+      "actChange": { "file": "voice-act-change.mp3", "text": "The light changes on the ice." },
+      "liftHips": { "file": "voice-lift-hips.mp3", "text": "Lift your hips" },
+      "left": { "file": "voice-left.mp3", "text": "Left" },
+      "right": { "file": "voice-right.mp3", "text": "Right" },
+      "special": { "file": "voice-special.mp3", "text": "The wind picks up across the ice. March fast, hips held high." },
+      "specialEnd": { "file": "voice-special-end.mp3", "text": "The wind eases. First light on the gorge." },
+      "complete": { "file": "voice-complete.mp3", "text": "The crossing is done. Steady hips, steady warmth." }
+    }
+  },
+  "kabaddi-raiders-haryana": {
+    "base": "/games/kabaddi-raiders-haryana/audio/",
+    "sfx": {
+      "cue": { "file": "cue.mp3" },
+      "scored": { "file": "scored.mp3" },
+      "fault": { "file": "fault.mp3" },
+      "collect": { "file": "collect.mp3" },
+      "special": { "file": "special.mp3" },
+      "complete": { "file": "complete.mp3" },
+      "act": { "file": "act.mp3" }
+    },
+    "voice": {
+      "start": { "file": "voice-start.mp3", "text": "The raid begins. Curl your knees up to the marker, then lower with control — keep your shoulders down." },
+      "shoulders": { "file": "voice-shoulders.mp3", "text": "Keep your shoulders down" },
+      "gentleBack": { "file": "voice-gentle-back.mp3", "text": "Keep your lower back gentle on the mat. Raid!" },
+      "actChange": { "file": "voice-act-change.mp3", "text": "The floodlights come on over the ground." },
+      "raidPoint": { "file": "voice-raid-point.mp3", "text": "Raid point!" },
+      "lowerSlowly": { "file": "voice-lower-slowly.mp3", "text": "Lower slowly" },
+      "special": { "file": "voice-special.mp3", "text": "The clock winds down! Tuck fast — the Final Raid is here!" },
+      "specialEnd": { "file": "voice-special-end.mp3", "text": "Back over the line — the crowd is up." },
+      "complete": { "file": "voice-complete.mp3", "text": "The raid is complete. A clean tuck, tight and true." }
+    }
+  },
+  "bihu-boat-race": {
+    "base": "/games/bihu-boat-race/audio/",
+    "sfx": {
+      "cue": { "file": "cue.mp3" },
+      "scored": { "file": "scored.mp3" },
+      "fault": { "file": "fault.mp3" },
+      "collect": { "file": "collect.mp3" },
+      "special": { "file": "special.mp3" },
+      "complete": { "file": "complete.mp3" },
+      "act": { "file": "act.mp3" }
+    },
+    "voice": {
+      "start": { "file": "voice-start.mp3", "text": "The race begins. Reach forward with straight arms, then pull your elbows back to your hips." },
+      "gentle": { "file": "voice-gentle.mp3", "text": "Lie face down with the camera at your side, and move gently. Stop if you feel any pain." },
+      "actChange": { "file": "voice-act-change.mp3", "text": "The river widens ahead." },
+      "reed": { "file": "voice-reed.mp3", "text": "A river reed, tied onto the cord!" },
+      "special": { "file": "voice-special.mp3", "text": "Final stretch! Pull for the line!" },
+      "specialEnd": { "file": "voice-special-end.mp3", "text": "Across the line — the crew is cheering." },
+      "complete": { "file": "voice-complete.mp3", "text": "The race is won. Let the boat show your strength." }
+    }
+  },
+  "nagada-duel": {
+    "base": "/games/nagada-duel/audio/",
+    "sfx": {
+      "cueLow": { "file": "cue-low.mp3" },
+      "cueHigh": { "file": "cue-high.mp3" },
+      "cueDecoy": { "file": "cue-decoy.mp3" },
+      "scored": { "file": "scored.mp3" },
+      "fault": { "file": "fault.mp3" },
+      "collect": { "file": "collect.mp3" },
+      "special": { "file": "special.mp3" },
+      "complete": { "file": "complete.mp3" },
+      "act": { "file": "act.mp3" }
+    },
+    "voice": {
+      "start": { "file": "voice-start.mp3", "text": "The duel begins. Low beat, drop to your forearms. High beat, push up to your hands." },
+      "actChange": { "file": "voice-act-change.mp3", "text": "The crowd stirs." },
+      "hint": { "file": "voice-hint.mp3", "text": "Answer clean and fast, and the fire throws a spark." },
+      "ember": { "file": "voice-ember.mp3", "text": "A spark, into the jar!" },
+      "special": { "file": "voice-special.mp3", "text": "Chingari Toofan!" },
+      "specialEnd": { "file": "voice-special-end.mp3", "text": "The storm passes — the champion nods." },
+      "complete": { "file": "voice-complete.mp3", "text": "The duel is over. Let the fire show your reflexes." }
+    }
+  }
+}

@@ -10,6 +10,7 @@
  */
 import { GAME, REACHABLE_REEDS } from '@/games/bihu-boat-race/activity';
 import type { BodyRegion } from '@/lib/joint-focus/body-map';
+import { AUDIO_SPECS } from './audio-manifests';
 import { BIHU_SCENE } from './bihu-boat-race.scene';
 
 export interface BihuActDef {
@@ -77,6 +78,9 @@ export const BIHU_BOAT_RACE_THEME = {
   earnedItem: { name: 'The Bihu Oar', spriteId: 'oar' },
 
   /** The painted world: the Brahmaputra, the rival boat, the riverbank crowd, the Final Stretch. */
+  /** The audio asset map: real files for every cue, rep, collectible, special moment and voice line. */
+  audio: AUDIO_SPECS['bihu-boat-race'],
+
   scene: BIHU_SCENE,
 
   /** Voice lines, few and non-overlapping. No assetUrl for any of these yet

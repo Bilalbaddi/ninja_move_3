@@ -25,7 +25,7 @@ import {
 } from '@/games/bihu-boat-race/activity';
 import { BONUS_CEILING } from '@/games/bihu-boat-race/scoring';
 import { TEN_WORLDS_BASE_CEILING } from '@/lib/scoring/ten-worlds-spine';
-import { cancelAllSpeech, speak, setMuted as setAudioMuted } from '@/games/bihu-boat-race/audio';
+import { cancelAllSpeech, speak, setMuted as setAudioMuted, preloadAudioAssets, sfxActChange } from '@/games/bihu-boat-race/audio';
 import { acquireWakeLock, releaseWakeLock } from '@/lib/game/wake-lock';
 import type {
   RawGameData, FrameCallback, CalibrationUIState, HUDState, JointCheckItem, NormalizedLandmark,
@@ -262,7 +262,10 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       bus.on('phaseChanged', (p) => {
         const next = acts.update(p.phaseIndex * 10000);
         setActState(next);
-        if (next.showBanner) audioManager.play(BIHU_BOAT_RACE_THEME.voiceLineKeys.actChange);
+        if (next.showBanner) {
+          sfxActChange(); // a distinct sting for the act change, then the voice line
+          audioManager.play(BIHU_BOAT_RACE_THEME.voiceLineKeys.actChange);
+        }
       });
       bus.on('cue', () => {
         // The oar-handle ring lights up on wrists+shoulders (reach) or
@@ -599,6 +602,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       }
     }
 
+    preloadAudioAssets(); // the real audio files load during calibration
     init();
     return () => {
       alive = false;

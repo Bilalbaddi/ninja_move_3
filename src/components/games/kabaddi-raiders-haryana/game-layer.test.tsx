@@ -39,7 +39,7 @@ vi.mock('@/games/kabaddi-raiders-haryana/activity', async () => {
   };
 });
 vi.mock('@/games/kabaddi-raiders-haryana/audio', () => ({
-  speak: vi.fn(), cancelAllSpeech: vi.fn(), setMuted: h.setMuted,
+  speak: vi.fn(), cancelAllSpeech: vi.fn(), setMuted: h.setMuted, preloadAudioAssets: vi.fn(), sfxActChange: vi.fn(),
 }));
 vi.mock('@/lib/game/wake-lock', () => ({ acquireWakeLock: h.acquireWakeLock, releaseWakeLock: h.releaseWakeLock }));
 vi.mock('@/components/games/shared/calibration-overlay-iso', () => ({

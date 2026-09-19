@@ -11,6 +11,7 @@
  */
 import { GAME, REACHABLE_DHOL_BEATS } from '@/games/bhangra-kickback/activity';
 import type { BodyRegion } from '@/lib/joint-focus/body-map';
+import { AUDIO_SPECS } from './audio-manifests';
 import { BHANGRA_SCENE } from './bhangra-kickback.scene';
 
 export interface BhangraActDef {
@@ -66,6 +67,9 @@ export const BHANGRA_KICKBACK_THEME = {
   earnedItem: { name: 'The Bhangra Turban Pin', spriteId: 'pin' },
 
   /** The painted world: palettes, backdrop, the rows you dance forward through, the finale, cosmetics. */
+  /** The audio asset map: real files for every cue, rep, collectible, special moment and voice line. */
+  audio: AUDIO_SPECS['bhangra-kickback'],
+
   scene: BHANGRA_SCENE,
 
   /** Section 5.7 — voice lines, few and non-overlapping. No assetUrl for

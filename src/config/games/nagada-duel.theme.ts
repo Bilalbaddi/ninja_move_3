@@ -10,6 +10,7 @@
  */
 import { GAME, REACHABLE_EMBERS } from '@/games/nagada-duel/activity';
 import type { BodyRegion } from '@/lib/joint-focus/body-map';
+import { AUDIO_SPECS } from './audio-manifests';
 import { NAGADA_SCENE } from './nagada-duel.scene';
 
 export interface NagadaActDef {
@@ -80,6 +81,9 @@ export const NAGADA_DUEL_THEME = {
   spotlightHigh: '#9CD9FF',
 
   /** The painted world: dunes, fort wall, the fire tug-of-war, the champion, the Spark Storm. */
+  /** The audio asset map: real files for every cue, rep, collectible, special moment and voice line. */
+  audio: AUDIO_SPECS['nagada-duel'],
+
   scene: NAGADA_SCENE,
 
   /** Voice lines, few and non-overlapping. No assetUrl for any of these yet

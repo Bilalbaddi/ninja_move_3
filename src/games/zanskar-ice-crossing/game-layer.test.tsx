@@ -28,6 +28,7 @@ vi.mock('@/games/zanskar-ice-crossing/audio', () => ({
   sfxMarkAppear: vi.fn(), sfxMarchScored: vi.fn(), sfxHipSagFault: vi.fn(),
   sfxCrystalCollected: vi.fn(), sfxFrozenCrossingStart: vi.fn(), playCompleteChime: vi.fn(),
   speak: vi.fn(), cancelAllSpeech: vi.fn(), playCalibrationBeep: vi.fn(), playRisingTone: vi.fn(),
+  preloadAudioAssets: vi.fn(), sfxActChange: vi.fn(),
   setMuted: audioSpies.setMuted, isMuted: vi.fn(() => false),
 }));
 

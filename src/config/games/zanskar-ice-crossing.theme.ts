@@ -11,6 +11,7 @@
  */
 import { GAME } from '@/games/zanskar-ice-crossing/activity';
 import type { BodyRegion } from '@/lib/joint-focus/body-map';
+import { AUDIO_SPECS } from './audio-manifests';
 import { ZANSKAR_SCENE } from './zanskar-ice-crossing.scene';
 
 export interface ZanskarActDef {
@@ -73,6 +74,9 @@ export const ZANSKAR_ICE_CROSSING_THEME = {
   earnedItem: { name: 'The Chadar Scarf', spriteId: 'scarf' },
 
   /** The painted world: frozen gorge, creeping frost, warmth, first light. */
+  /** The audio asset map: real files for every cue, rep, collectible, special moment and voice line. */
+  audio: AUDIO_SPECS['zanskar-ice-crossing'],
+
   scene: ZANSKAR_SCENE,
 
   /** Voice lines, few and non-overlapping. No assetUrl for any of these yet

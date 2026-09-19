@@ -1,6 +1,9 @@
 // audio.ts — Web Audio + SpeechSynthesis for The Zanskar Ice Crossing
-// Synthesized tones only — no audio files anywhere in this repo.
+// Real audio files (public/games/<slug>/audio/) with synthesized tones + live speech as the fallback.
 // State-change / event-edge only — never called raw inside the detection loop.
+
+import { AssetAudio } from '@/lib/fun/asset-audio';
+import { AUDIO_SPECS } from '@/config/games/audio-manifests';
 
 let audioCtx: AudioContext | null = null;
 
@@ -8,6 +11,23 @@ let audioCtx: AudioContext | null = null;
 // produce (every sfx*, tone, chime and speech), not just the sounds the game
 // layer's own handlers happen to guard.
 let muted = false;
+
+// Real audio files (public/games/<slug>/audio/) for every cue, rep, collectible, special moment and
+// pre-recorded voice line. A missing or failed file falls back to the synth / live speech below.
+const assets = new AssetAudio({ spec: AUDIO_SPECS['zanskar-ice-crossing'], isMuted: () => muted });
+
+/** Called during calibration: fetch the audio files so the first cue is never late. */
+export function preloadAudioAssets(): void {
+  if (typeof window !== 'undefined') assets.preload();
+}
+
+/** A soft two-note sting when the act changes — distinct from every cue and rep sound. */
+export function sfxActChange(): void {
+  assets.playSfx('act', () => {
+    playTone(660, 90, 'sine', 0.16);
+    setTimeout(() => playTone(880, 140, 'sine', 0.14), 90);
+  });
+}
 
 export function isMuted(): boolean {
   return muted;
@@ -54,35 +74,45 @@ function playTone(freq: number, durationMs: number, type: OscillatorType = 'sine
 
 // A new mark lights above a knee — a bright, rhythmic cue.
 export function sfxMarkAppear(): void {
-  playTone(540, 70, 'sine', 0.16);
-  setTimeout(() => playTone(680, 90, 'sine', 0.12), 60);
+  assets.playSfx('cue', () => {
+    playTone(540, 70, 'sine', 0.16);
+    setTimeout(() => playTone(680, 90, 'sine', 0.12), 60);
+  });
 }
 
 // A clean march scored — a satisfied, grounded thump.
 export function sfxMarchScored(): void {
-  playTone(300, 90, 'triangle', 0.26);
-  setTimeout(() => playTone(420, 110, 'sine', 0.22), 90);
+  assets.playSfx('scored', () => {
+    playTone(300, 90, 'triangle', 0.26);
+    setTimeout(() => playTone(420, 110, 'sine', 0.22), 90);
+  });
 }
 
 // The hips sagged below the bridge line — a dull, disapproving thud.
 export function sfxHipSagFault(): void {
-  playTone(220, 130, 'square', 0.14);
-  setTimeout(() => playTone(160, 160, 'square', 0.1), 100);
+  assets.playSfx('fault', () => {
+    playTone(220, 130, 'square', 0.14);
+    setTimeout(() => playTone(160, 160, 'square', 0.1), 100);
+  });
 }
 
 // An ice crystal caught the light — bright, crisp chime.
 export function sfxCrystalCollected(): void {
-  playTone(880, 70, 'sine', 0.24);
-  setTimeout(() => playTone(1100, 80, 'sine', 0.22), 70);
-  setTimeout(() => playTone(1400, 150, 'sine', 0.22), 140);
+  assets.playSfx('collect', () => {
+    playTone(880, 70, 'sine', 0.24);
+    setTimeout(() => playTone(1100, 80, 'sine', 0.22), 70);
+    setTimeout(() => playTone(1400, 150, 'sine', 0.22), 140);
+  });
 }
 
 // The wind picks up across the ice — a dramatic, rising fanfare.
 export function sfxFrozenCrossingStart(): void {
-  playTone(140, 240, 'sawtooth', 0.28);
-  setTimeout(() => playTone(180, 240, 'sawtooth', 0.26), 200);
-  setTimeout(() => playTone(220, 300, 'sawtooth', 0.24), 420);
-  setTimeout(() => playTone(320, 260, 'sawtooth', 0.22), 700);
+  assets.playSfx('special', () => {
+    playTone(140, 240, 'sawtooth', 0.28);
+    setTimeout(() => playTone(180, 240, 'sawtooth', 0.26), 200);
+    setTimeout(() => playTone(220, 300, 'sawtooth', 0.24), 420);
+    setTimeout(() => playTone(320, 260, 'sawtooth', 0.22), 700);
+  });
 }
 
 // Calibration confirm beep
@@ -113,9 +143,11 @@ export function playRisingTone(durationMs = 500): void {
 
 // Game complete chime
 export function playCompleteChime(): void {
-  playTone(800, 100, 'sine', 0.3);
-  setTimeout(() => playTone(1000, 100, 'sine', 0.3), 120);
-  setTimeout(() => playTone(1300, 200, 'sine', 0.3), 250);
+  assets.playSfx('complete', () => {
+    playTone(800, 100, 'sine', 0.3);
+    setTimeout(() => playTone(1000, 100, 'sine', 0.3), 120);
+    setTimeout(() => playTone(1300, 200, 'sine', 0.3), 250);
+  });
 }
 
 // ============================================================
@@ -128,6 +160,8 @@ let safetyTimeoutId: ReturnType<typeof setTimeout> | null = null;
 const hasSpeech                 = typeof window !== 'undefined' && 'speechSynthesis' in window;
 
 export function speak(text: string, priority: 'high' | 'normal' = 'normal'): void {
+  // A sentence that has a pre-recorded file plays that file (never overlapping another voice line).
+  if (!muted && assets.playVoiceText(text, priority)) return;
   if (!hasSpeech || muted) return;
   if (priority === 'high') {
     window.speechSynthesis.cancel();
@@ -145,6 +179,7 @@ export function speak(text: string, priority: 'high' | 'normal' = 'normal'): voi
 }
 
 export function cancelAllSpeech(): void {
+  assets.stopVoice();
   if (hasSpeech) window.speechSynthesis.cancel();
   if (safetyTimeoutId) clearTimeout(safetyTimeoutId);
   speechQueue      = [];

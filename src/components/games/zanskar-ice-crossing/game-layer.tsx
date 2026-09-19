@@ -23,7 +23,7 @@ import { createCalibrationEngine, type CalibrationEngine } from '@/games/zanskar
 import {
   createActivityEngine, GAME, REACHABLE_FROZEN_MARCHES, type ActivityEngine,
 } from '@/games/zanskar-ice-crossing/activity';
-import { cancelAllSpeech, speak, setMuted as setAudioMuted } from '@/games/zanskar-ice-crossing/audio';
+import { cancelAllSpeech, speak, setMuted as setAudioMuted, preloadAudioAssets, sfxActChange } from '@/games/zanskar-ice-crossing/audio';
 import { TEN_WORLDS_BASE_CEILING } from '@/lib/scoring/ten-worlds-spine';
 import { BONUS_CEILING, REACHABLE_CRYSTALS } from '@/games/zanskar-ice-crossing/scoring';
 import { acquireWakeLock, releaseWakeLock } from '@/lib/game/wake-lock';
@@ -262,7 +262,10 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       bus.on('phaseChanged', (p) => {
         const next = acts.update(p.phaseIndex * 10000);
         setActState(next);
-        if (next.showBanner) audioManager.play(ZANSKAR_ICE_CROSSING_THEME.voiceLineKeys.actChange);
+        if (next.showBanner) {
+          sfxActChange(); // a distinct sting for the act change, then the voice line
+          audioManager.play(ZANSKAR_ICE_CROSSING_THEME.voiceLineKeys.actChange);
+        }
       });
       bus.on('repScored', () => {
         streakMeter.onClean(); // the burst itself now bursts from the orb (orb-runtime.ts)
@@ -295,7 +298,10 @@ export function GameLayer({ onComplete }: GameLayerProps) {
           speak(p.side === 'LEFT' ? 'Left' : 'Right', 'normal');
         }
       });
-      bus.on('specialEnd', () => { setBodyMapState(BODY_MAP_IDLE); });
+      bus.on('specialEnd', () => {
+        setBodyMapState(BODY_MAP_IDLE);
+        speak('The wind eases. First light on the gorge.', 'normal'); // pre-recorded line: the special moment has ended
+      });
       bus.on('specialStart', () => {
         setBodyMapState(BODY_MAP_IDLE);
       });
@@ -582,6 +588,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       }
     }
 
+    preloadAudioAssets(); // the real audio files load during calibration
     init();
     return () => {
       alive = false;

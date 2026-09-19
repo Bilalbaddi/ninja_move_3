@@ -10,6 +10,7 @@
  */
 import { GAME, REACHABLE_RAID_POINTS } from '@/games/kabaddi-raiders-haryana/activity';
 import type { BodyRegion } from '@/lib/joint-focus/body-map';
+import { AUDIO_SPECS } from './audio-manifests';
 import { KABADDI_SCENE } from './kabaddi-raiders-haryana.scene';
 
 export interface KabaddiActDef {
@@ -76,6 +77,9 @@ export const KABADDI_RAIDERS_HARYANA_THEME = {
   earnedItem: { name: 'The Raider’s Kambal', spriteId: 'kambal' },
 
   /** The painted world: floodlit mud pitch, the defender line, the crowd, the Final Raid. */
+  /** The audio asset map: real files for every cue, rep, collectible, special moment and voice line. */
+  audio: AUDIO_SPECS['kabaddi-raiders-haryana'],
+
   scene: KABADDI_SCENE,
 
   /** Voice lines, few and non-overlapping. No assetUrl for any of these yet
