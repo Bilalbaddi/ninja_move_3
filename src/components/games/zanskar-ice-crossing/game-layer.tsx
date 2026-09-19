@@ -44,6 +44,9 @@ import { AudioManager } from '@/lib/fun/audio-manager';
 import { recordRun, getTrophyShelf, type TrophyShelfRecord } from '@/lib/fun/trophy-shelf';
 import { SpotlightRenderer } from '@/lib/joint-focus/spotlight';
 import { rangeGaugePercent } from '@/lib/joint-focus/range-gauge';
+import { createOrbRuntime, type OrbRuntime } from '@/lib/joint-focus/orb-runtime';
+import { setOrbTonesMuted } from '@/lib/joint-focus/orb-tones';
+import { createZanskarOrbRules, zanskarOrbScale } from '@/config/games/zanskar-ice-crossing.orbs';
 import { bodyMapStateFor, BODY_MAP_IDLE, type BodyMapState, type BodyRegion } from '@/lib/joint-focus/body-map';
 
 type Phase = 'init' | 'loading' | 'calib' | 'playing' | 'done';
@@ -192,11 +195,15 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   const [runSeed] = useState(() => Math.floor(Math.random() * 1_000_000_000));
 
   const mutedRef = useRef(muted);
-  useEffect(() => { mutedRef.current = muted; setAudioMuted(muted); }, [muted]);
+  useEffect(() => { mutedRef.current = muted; setAudioMuted(muted); setOrbTonesMuted(muted); }, [muted]);
+  // Never leak the module-level orb mute flag into the next mount.
+  useEffect(() => () => setOrbTonesMuted(false), []);
 
   const hudRef = useRef(hud);
   useEffect(() => { hudRef.current = hud; }, [hud]);
   const lastLandmarksRef = useRef<NormalizedLandmark[] | null>(null);
+  // When the newest pose sample was taken — the orb layer refuses to draw from a sample > 500 ms old.
+  const lastLandmarksAtRef = useRef(0);
   const reducedMotionRef = useRef(reducedMotion);
   useEffect(() => { reducedMotionRef.current = reducedMotion; }, [reducedMotion]);
 
@@ -257,6 +264,9 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     });
     const particles = new ParticlePool(48);
     const spotlight = new SpotlightRenderer();
+    // Green orb / red hip line — built at calibration (it needs the patient's scale),
+    // and only when the fun layer is on. A picture of engine events, never a source of them.
+    let orbRuntime: OrbRuntime | null = null;
     // Every sound Section 5 asks for that already has a direct call in
     // audio.ts (mark-appear, march scored, hip-sag fault, crystal collected,
     // Frozen Crossing start, complete chime) keeps firing from there
@@ -290,10 +300,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         if (next.showBanner) audioManager.play(ZANSKAR_ICE_CROSSING_THEME.voiceLineKeys.actChange);
       });
       bus.on('repScored', () => {
-        streakMeter.onClean();
-        if (!reducedMotionRef.current) {
-          particles.spawn({ x: 0.5, y: 0.5, vx: 0, vy: -30, lifeMs: 700, kind: 'warm-pulse' });
-        }
+        streakMeter.onClean(); // the burst itself now bursts from the orb (orb-runtime.ts)
       });
       bus.on('repMissed', (p) => {
         streakMeter.onMiss();
@@ -367,6 +374,10 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               ctx.restore();
             }
           }
+          if (orbRuntime) {
+            const sample = lm ? { lm, atMs: lastLandmarksAtRef.current } : null;
+            orbRuntime.frame(ctx, canvas.width, canvas.height, performance.now(), sample);
+          }
           if (!reducedMotionRef.current) particles.update(16);
           particles.forEachActive((p) => {
             ctx.save();
@@ -420,6 +431,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         let fresh = false;
         if (result?.landmarks?.length > 0) { lastLandmarks = result.landmarks[0]; fresh = true; }
         lastLandmarksRef.current = fresh ? lastLandmarks : null;
+        if (fresh) lastLandmarksAtRef.current = now;
         frameCallback?.(fresh ? lastLandmarks : null, ctx, canvas.width, canvas.height);
       } catch {
         frameCallback?.(null, ctx, canvas.width, canvas.height);
@@ -489,6 +501,12 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         if (!alive || roundStarted) return; // G4 — start exactly once
         roundStarted = true;
         setPhase('playing');
+        if (funEnabled) {
+          orbRuntime = createOrbRuntime({
+            bus, rules: createZanskarOrbRules(calData), scale: zanskarOrbScale(calData),
+            reducedMotion: () => reducedMotionRef.current, isMuted: () => mutedRef.current, particles,
+          });
+        }
         void acquireWakeLock();
         if (funEnabled) speak('Lift your hips — let\'s cross the ice.', 'normal');
         engines.activity!.startGame(calData);
@@ -502,6 +520,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       onHUDUpdate: hudState => { if (alive) setHud(hudState); },
       onPoseLost:  lost     => { if (alive) setPoseLost(lost); },
       onComplete:  rawData  => { if (alive) finishGame(rawData); },
+      orbsActive: funEnabled, // the orb layer draws the hip line + knee target
     }, bus);
 
     // Tab-hidden auto-pause — THIS game's own layer only (never the shared
@@ -599,6 +618,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       engines.activity?.stop();
       stopDetLoop();
       if (animFrameId !== null) { cancelAnimationFrame(animFrameId); animFrameId = null; }
+      orbRuntime?.dispose();
       bus.removeAllListeners();
       if (stream) stream.getTracks().forEach(t => t.stop());
     };

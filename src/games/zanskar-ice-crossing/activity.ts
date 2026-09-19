@@ -267,6 +267,10 @@ export interface ActivityCallbacks {
   onHUDUpdate: (hud: HUDState) => void;
   onPoseLost:  (lost: boolean) => void;
   onComplete:  (rawData: RawGameData) => void;
+  /** Display-only: the Joint Focus orb layer draws the hip line and the knee
+   *  target, so the engine's own drawHipLine / drawKneeMark are not drawn a
+   *  second time. Never read by any decision. */
+  orbsActive?: boolean;
 }
 
 export interface ActivityEngine extends PausableActivity {
@@ -337,6 +341,15 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     return side === 'left' ? { march: l, plant: r } : { march: r, plant: l };
   }
 
+  // Display-only: last emitted state of each compensation signal, so the bus
+  // only hears EDGES. Written and read only by _signal below.
+  const signalState: Record<string, boolean> = {};
+  function _signal(kind: string, active: boolean) {
+    if ((signalState[kind] ?? false) === active) return;
+    signalState[kind] = active;
+    eventBus?.emit('compensation', { kind, active });
+  }
+
   function _resetState() {
     angleSamples = [];
     baseSchedule = _buildBaseSchedule();
@@ -356,6 +369,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     isPoseLost = false;
     repLog = [];
     hipLineDownDisplay = false;
+    _signal('hip-drop', false);
     lastPhaseIndex = -1;
   }
 
@@ -608,6 +622,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       if (!hipLineDownDisplay && hipMidY > downAt) hipLineDownDisplay = true;
       else if (hipLineDownDisplay && hipMidY <= clearAt) hipLineDownDisplay = false;
     }
+    // Read-only picture of the display decision above, for the orb layer's red line.
+    _signal('hip-drop', hipLineDownDisplay);
 
     if (!frozenTriggered && elapsed >= GAME.FROZEN_START_MS) {
       frozenTriggered = true;
@@ -635,12 +651,20 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     const liftFrac = active?.lifting ? Math.min(1, (now - active.liftStartMs) / requiredMs) : 0;
     const faultFlashAlpha = Math.max(0, 1 - (now - lastFaultMs) / GAME.FAULT_FLASH_MS);
 
-    drawHipLine(ctx, w, h, cal.targetHipY, cal.shoulderMidX, cal.shoulderW * 1.3, frozenTriggered && !frozenEnded, faultFlashAlpha);
+    if (!callbacks.orbsActive) {
+      drawHipLine(ctx, w, h, cal.targetHipY, cal.shoulderMidX, cal.shoulderW * 1.3, frozenTriggered && !frozenEnded, faultFlashAlpha);
+    } else if (faultFlashAlpha > 0) {
+      // The orb layer draws the line itself; keep the engine's brief fault flash.
+      ctx.save();
+      ctx.fillStyle = `rgba(239,68,68,${faultFlashAlpha * 0.25})`;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    }
 
     if (roles && active && !active.resolved) {
       const kneeX = active.side === 'left' ? roles.leftKnee.x : roles.rightKnee.x;
       const kneeY = active.side === 'left' ? roles.leftKnee.y : roles.rightKnee.y;
-      drawKneeMark(ctx, w, h, kneeX, kneeY, liftFrac, frozenTriggered && !frozenEnded);
+      if (!callbacks.orbsActive) drawKneeMark(ctx, w, h, kneeX, kneeY, liftFrac, frozenTriggered && !frozenEnded);
     }
 
     drawCrystalHUD(ctx, w, iceCrystalsCollected, GAME.MAX_CRYSTALS);

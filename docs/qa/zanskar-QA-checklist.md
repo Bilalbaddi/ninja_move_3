@@ -99,3 +99,14 @@ bent, feet planted, mat or soft flooring recommended.
   coincidence, not from the trick itself. Two tuning attempts did not
   eliminate this without adding unjustified extra lift-threshold margin;
   logged as an open item rather than force-gated.
+
+## Orb feedback (green march orb + hip line)
+
+- [ ] Does the green orb sit above the called (marching) knee, at about the height the knee has to lift to?
+- [ ] Does the label name your own called side (Left knee up / Right knee up), on the correct side of the mirrored screen?
+- [ ] Does the orb burst (checkmark + "Good march") only on a march that counts, and never on a missed or faulted one?
+- [ ] Does the hip line stay blue and solid while your hips are up, and turn red (dashed, with "Lift your hips back to the line") when you drop your hips on purpose?
+- [ ] Does it turn blue again when you lift back up, without flickering when your hips hover at the line?
+- [ ] Does the green orb disappear while the line is red, and come back once the line is blue?
+- [ ] Is the orb and the line readable at arm's length on a phone (size, contrast, word size)?
+- [ ] With `?fun=0`: no orbs, and the original hip line and knee ring are shown as before.

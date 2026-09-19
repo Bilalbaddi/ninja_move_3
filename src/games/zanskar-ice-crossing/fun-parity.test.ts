@@ -21,12 +21,14 @@ import { ActBannerTracker } from '@/lib/fun/act-banner';
 import { ParticlePool } from '@/lib/fun/particles';
 import { AudioManager, type AudioPlayerHandle } from '@/lib/fun/audio-manager';
 import { recordRun } from '@/lib/fun/trophy-shelf';
+import { OrbController, wireOrbs } from '@/lib/joint-focus/orbs';
+import { createZanskarOrbRules, zanskarOrbScale } from '@/config/games/zanskar-ice-crossing.orbs';
 import { applyJitter, seededRandom } from '@/lib/testing/noise';
 import {
   scriptedSlowMarcherPerformer, naturalTiltPerformer, realisticFrozenCrossingPerformer, slowWholeRoundPerformer,
   driveRound, cleanPerformerFrame, halfLiftPose, footSlidePose,
   staticBridgePose, scriptedPelvisRockPerformer, scriptedOppositeSidePerformer, makeActivityHarness,
-  FROZEN_START_MS,
+  FROZEN_START_MS, fixtureCalibrationData,
 } from './test-helpers';
 import type { RawGameData } from './types';
 
@@ -70,6 +72,10 @@ function wireRealFunLayer(bus: GameEventBus): void {
     },
     createPlayer: () => fakePlayer,
   });
+
+  // The green-orb / hip-line layer, wired through the same wireOrbs the game layer uses.
+  const orbCal = fixtureCalibrationData();
+  wireOrbs(bus, new OrbController({ rules: createZanskarOrbRules(orbCal), scale: zanskarOrbScale(orbCal) }));
 
   bus.on('cue', () => { acts.update(0); });
   bus.on('repScored', () => {
