@@ -117,8 +117,13 @@ export function auditCases(): AuditCase[] {
   cases.push(fromShapes('pose rate 12 fps, +-30% timing', (k) => normalShape(k), { noise: { fps: 12, timingJitter: 0.3 } }));
   // ── Tracking dropout ──
   // Rep 5's whole crossing and peak are hidden (its rise begins at the first shape offset).
+  // (Long enough to hide the whole crossing however slow the cue's own rep is: the rest of
+  // the rise, the hold, and the part of the lowering that is still past the target.)
   cases.push(fromShapes('800ms dropout mid-rep (rep 5)', (k) => normalShape(k), {
-    noise: { dropouts: [{ startMs: CUE_TIMES[4] + normalShape(4).offsetMs + 0.4 * normalShape(4).riseMs, durationMs: 800 }] },
+    noise: { dropouts: [{
+      startMs: CUE_TIMES[4] + normalShape(4).offsetMs + 0.4 * normalShape(4).riseMs,
+      durationMs: Math.max(800, 0.6 * normalShape(4).riseMs + normalShape(4).holdMs + 0.5 * normalShape(4).lowerMs),
+    }] },
   }));
   cases.push(fromShapes('800ms dropout mid-rep, Baisakhi (rep 12)', (k) => normalShape(k), {
     noise: { dropouts: [{ startMs: CUE_TIMES[11] + 250, durationMs: 800 }] },

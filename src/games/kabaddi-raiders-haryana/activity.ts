@@ -2,11 +2,10 @@
 // knee-to-chest travel detection with a shoulder-grounded gate, streak
 // tracking, and the unconditional Final Raid.
 //
-// 30-second round. A hard counter of BASE_TUCK_COUNT (20) base tuck
-// opportunities is scheduled across [0.5s, 18.5s] in the build spec's §4.5
-// three-phase cadence (2.1s / 1.7s / 1.3s as relative gap sizes — see
-// lib/game/cue-cadence.ts). The count is the game's promise and is never cut to
-// make a rep's lowering fit between cues: a cue's window is only the time to
+// 30-second round. A hard counter of BASE_TUCK_COUNT (10) base tuck
+// opportunities is scheduled from 0.5 s in three phases of real gaps (2.4 s / 2.0 s
+// / 1.7 s — see lib/game/cue-cadence.ts), the last one ahead of 0:20. The spec's
+// own cadence only holds about this many cues; a cue's window is only the time to
 // REACH the marker, and a rep that reached it keeps its own lower window while
 // the next cue is live (see the trailing rep below).
 //
@@ -38,7 +37,7 @@ import {
 } from '@/lib/game/pause-contract';
 import { emaAlpha } from '@/lib/game/smoothing';
 import { RestGate } from '@/lib/game/rest-gate';
-import { buildThreePhaseCues } from '@/lib/game/cue-cadence';
+import { buildWalkedCues } from '@/lib/game/cue-cadence';
 import { SignalNoise, adaptiveConfirmMs } from '@/lib/game/signal-noise';
 import type { GameEventBus } from '@/lib/fun/event-bus';
 
@@ -46,16 +45,17 @@ export const GAME = {
   DURATION_MS: 30000,
   FINAL_RAID_START_MS: 20000,
   FINAL_RAID_END_MS: 28000,
-  // The spec's ~20. Never derived from how long a rep takes: the lower window is
-  // decoupled from cue spacing (see _buildBaseSchedule and the trailing rep).
-  BASE_TUCK_COUNT: 20,
+  // 10 cues in the 20 s before the Final Raid: the count the spec's own cadence
+  // (2.1 / 1.7 / 1.3 s between cues) can hold. Its "20 x 6 = 120" scoring line cannot
+  // be met at any pace a patient can move, so the timing wins and PTS_BASE follows.
+  BASE_TUCK_COUNT: 10,
   STREAK_WINDOW: 5,
   MAX_RAID_POINTS: 4,
-  // The spec's 8 rapid tucks over the 8 s Final Raid, one a second.
-  FINAL_RAID_TUCK_COUNT: 8,
-  // 120 / BASE_TUCK_COUNT(20) — keeps the Ten Worlds base ceiling at exactly
+  // 6 rapid tucks over the 8 s Final Raid, one every ~1.3 s.
+  FINAL_RAID_TUCK_COUNT: 6,
+  // 120 / BASE_TUCK_COUNT(10) — keeps the Ten Worlds base ceiling at exactly
   // 120 on a perfect run.
-  PTS_BASE: 6,
+  PTS_BASE: 12,
   PTS_RAID_POINT: 5,
   PTS_FINAL_RAID: 8,
   VIS_MIN: 0.4,
@@ -63,10 +63,13 @@ export const GAME = {
   // A window that has all but run out (within a frame or two) when the next cue lands
   // counts as having timed out, not as pre-empted. Diagnostic label only.
   WINDOW_END_SLACK_MS: 100,
-  // The spec's three-phase pace, in seconds between cues: 2.1 / 1.7 / 1.3. Used
-  // as the relative gap of each phase (20 cues cannot sit that far apart before
-  // 0:20 — see lib/game/cue-cadence.ts).
-  CADENCE_MS: [2100, 1700, 1300] as const,
+  // Real seconds between cues, in three phases: 2.4 s for cues before 0:10, 2.0 s
+  // from 0:10, 1.7 s from LAST_STRETCH_START_MS on. A rep costs about 0.5 s to reach
+  // plus up to 1.6 s to lower with control, so 1.7 s is the floor; the walk is
+  // stopped by BASE_TUCK_COUNT, not scaled to fit (lib/game/cue-cadence.ts).
+  CADENCE_MS: [2400, 2000, 1700] as const,
+  MIDDLE_PHASE_START_MS: 10000,
+  LAST_STRETCH_START_MS: 12000,
   // How long a rep that reached the marker has to come back to rest — from the
   // moment it reached, so it already includes the natural pause at the top of a
   // reverse crunch (the old separate HOLD_GRACE_MS is folded into it). Sized for a
@@ -116,8 +119,8 @@ export const GAME = {
  * A raid point is awarded once per STREAK_WINDOW clean tucks in a row, and
  * only the BASE round feeds that streak (the Final Raid deliberately does
  * not). With BASE_TUCK_COUNT reps in the base round, a flawless run can
- * therefore complete floor(BASE_TUCK_COUNT / STREAK_WINDOW) windows (4 at the
- * spec's 20 base reps, which is MAX_RAID_POINTS).
+ * therefore complete floor(BASE_TUCK_COUNT / STREAK_WINDOW) windows (3 at 10
+ * base reps).
  *
  * MAX_RAID_POINTS stays as the engine's hard cap, but every ceiling, HUD tally
  * and report stat is derived from THIS number, so a patient is never shown a
@@ -184,12 +187,15 @@ interface ActiveTuck {
  * in time — never the rep they just did, and never a cue for everyone else.
  */
 export function _buildBaseSchedule(): ScheduledTuck[] {
-  return buildThreePhaseCues({
+  return buildWalkedCues({
     count: GAME.BASE_TUCK_COUNT,
     startMs: 500,
-    endMs: GAME.FINAL_RAID_START_MS - 1500,
     handoverMs: GAME.FINAL_RAID_START_MS,
-    phaseGapsMs: GAME.CADENCE_MS,
+    phases: [
+      { fromMs: 0, gapMs: GAME.CADENCE_MS[0] },
+      { fromMs: GAME.MIDDLE_PHASE_START_MS, gapMs: GAME.CADENCE_MS[1] },
+      { fromMs: GAME.LAST_STRETCH_START_MS, gapMs: GAME.CADENCE_MS[2] },
+    ],
     maxWindowMs: GAME.RISE_WINDOW_FIRST,
   });
 }
@@ -302,9 +308,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
 
   // A rep that reached the marker and was still lowering when the next cue (or
   // the 0:20 Final Raid start) fell. It is NOT force-resolved: it finishes on
-  // its own full lower window, judged on its merits, alongside the new cue — this
-  // is the NORMAL path, not the exception, because cues come faster than a
-  // controlled lowering. At most one at a time: when a newer rep reaches the
+  // its own full lower window, judged on its merits, alongside the new cue — a
+  // safety net now that cues are spaced for a controlled lowering. At most one at a time: when a newer rep reaches the
   // marker while it is still open, it resolves on the spot (see
   // _settleTrailingOnReach).
   let trailing: { rep: ActiveTuck; mode: 'base' | 'final-raid' } | null = null;

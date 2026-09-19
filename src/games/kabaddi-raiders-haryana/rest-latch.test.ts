@@ -35,13 +35,15 @@ describe('rest latch (Kabaddi)', () => {
   });
 
   it('a rep that cannot start because the knees never came down logs not-returned-to-rest, never a silent rise-timeout', () => {
-    // Knees are up before the first cue and stay up through the first three cues.
-    const held = (k: number) => (k === 0 ? { ...normalShape(k), offsetMs: -400, holdMs: 6000 } : k <= 2 ? null : normalShape(k));
+    // Knees are up before the first cue and stay up through the first three cues
+    // (held until the third cue's whole window has closed, whatever the cadence).
+    const heldMs = CUE_TIMES[3] - CUE_TIMES[0] + 400;
+    const held = (k: number) => (k === 0 ? { ...normalShape(k), offsetMs: -400, holdMs: heldMs } : k <= 2 ? null : normalShape(k));
     const { raw, huds } = run(0, held);
     const log = raw!.repLog;
     const named = log.filter((r) => r.faultReason === 'not-returned-to-rest');
     expect(named.length).toBeGreaterThan(0);
-    expect(log.some((r) => r.faultReason === 'rise-timeout' && r.cueElapsedMs < 6000)).toBe(false);
+    expect(log.some((r) => r.faultReason === 'rise-timeout' && r.cueElapsedMs < heldMs)).toBe(false);
     // The patient is told, kindly, and it never reaches the score.
     expect((huds as unknown as HUDState[]).some((h) => h.restHint)).toBe(true);
   });

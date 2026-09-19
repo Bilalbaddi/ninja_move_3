@@ -170,13 +170,11 @@ describe('G6: patient-visible copy and sizes', () => {
 });
 
 describe('B2/G9: ceilings and copy derive from the constants', () => {
-  it('BONUS_CEILING is derived from the reachable constants (4 beats x 5 + 8 kicks x 8 = 84)', () => {
+  it('BONUS_CEILING is derived from the reachable constants (beats x PTS_BEAT + Baisakhi kicks x PTS_BAISAKHI)', () => {
     expect(REACHABLE_DHOL_BEATS).toBe(Math.floor(GAME.BASE_KICK_COUNT / GAME.STREAK_WINDOW));
     expect(BASE_CEILING).toBe(TEN_WORLDS_BASE_CEILING);
-    expect(BASE_CEILING).toBe(120);
     expect(BONUS_CEILING).toBe(REACHABLE_DHOL_BEATS * GAME.PTS_BEAT + GAME.BAISAKHI_KICK_COUNT * GAME.PTS_BAISAKHI);
-    expect(BONUS_CEILING).toBe(84);
-    expect(TOTAL_CEILING).toBe(204);
+    expect(TOTAL_CEILING).toBe(BASE_CEILING + BONUS_CEILING);
   });
 
   it('report-adapter has no stale numeric literals for counts (/10, /4, /5)', () => {

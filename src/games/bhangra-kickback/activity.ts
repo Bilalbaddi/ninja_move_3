@@ -23,20 +23,20 @@
 //
 // §3 — a rep used to be force-faulted the instant the next scheduled kick
 // came due. A rep that reached the top now keeps its own full lower window while
-// the next cue is live (the trailing rep — the NORMAL path, since cues come
-// faster than a controlled lowering), judged on its merits. That decouples the
-// lower window from the cue spacing, so the spacing only has to cover the KICK
-// window and the counts are the spec's: BASE_KICK_COUNT 20 in the spec's
-// three-phase cadence (lib/game/cue-cadence.ts), BAISAKHI_KICK_COUNT 8 at one a
-// second (mirrors kabaddi-raiders-haryana/activity.ts).
+// the next cue is live (the trailing rep — now a safety net rather than the normal
+// path, since the cues are spaced for a controlled lowering), judged on its merits.
+// That decouples the lower window from the cue spacing, so the spacing only has to
+// cover the KICK window. Counts: BASE_KICK_COUNT 10 at real gaps of 2.4 / 2.0 / 1.7 s
+// (lib/game/cue-cadence.ts), BAISAKHI_KICK_COUNT 6 over the 8 s beat (mirrors
+// kabaddi-raiders-haryana/activity.ts).
 //
 // §5 — leg alternation is derived from the schedule index (_legForIndex),
 // not a mutable counter shared across the base round and the Baisakhi Beat,
 // so a dropped-frame double-activation can no longer desync which leg the
 // marker is on from which leg the schedule intends.
 //
-// 30-second round. A hard counter of BASE_KICK_COUNT (20) base kickback
-// opportunities is scheduled across [0.5s, 18.5s]. Each kickback is a
+// 30-second round. A hard counter of BASE_KICK_COUNT (10) base kickback
+// opportunities is scheduled from 0.5 s, the last one ahead of 0:20. Each kickback is a
 // two-part gate: KICK — the target leg (alternating side-to-side) drives
 // backward, read as hip extension — to meet the glowing mark, then LOWER —
 // the knee returns close under the hip with control. Only completing both
@@ -71,7 +71,7 @@ import {
 } from '@/lib/game/pause-contract';
 import { emaAlpha } from '@/lib/game/smoothing';
 import { RestGate } from '@/lib/game/rest-gate';
-import { buildThreePhaseCues } from '@/lib/game/cue-cadence';
+import { buildWalkedCues } from '@/lib/game/cue-cadence';
 import { SignalNoise, adaptiveConfirmMs } from '@/lib/game/signal-noise';
 import { PairIdentity } from '@/lib/joint-focus/pair-identity';
 import type { GameEventBus } from '@/lib/fun/event-bus';
@@ -80,16 +80,17 @@ export const GAME = {
   DURATION_MS: 30000,
   BAISAKHI_BEAT_START_MS: 20000,
   BAISAKHI_BEAT_END_MS: 28000,
-  // The spec's ~20. Never derived from how long a rep takes: the lower window is
-  // decoupled from cue spacing (see _buildBaseSchedule and the trailing rep).
-  BASE_KICK_COUNT: 20,
+  // 10 cues in the 20 s before the special moment: the count the spec's own cadence
+  // (2.1 / 1.7 / 1.3 s between cues) can hold. Its "20 x 6 = 120" scoring line cannot
+  // be met at any pace a patient can move, so the timing wins and PTS_BASE follows.
+  BASE_KICK_COUNT: 10,
   STREAK_WINDOW: 5,
   MAX_BEATS: 4,
-  // The spec's 8 rapid kickbacks over the 8 s Baisakhi Beat, one a second.
-  BAISAKHI_KICK_COUNT: 8,
-  // 120 / BASE_KICK_COUNT(20) — keeps the Ten Worlds base ceiling at exactly
+  // 6 rapid kickbacks over the 8 s Baisakhi Beat, one every ~1.3 s.
+  BAISAKHI_KICK_COUNT: 6,
+  // 120 / BASE_KICK_COUNT(10) — keeps the Ten Worlds base ceiling at exactly
   // 120 on a perfect run.
-  PTS_BASE: 6,
+  PTS_BASE: 12,
   PTS_BEAT: 5,
   PTS_BAISAKHI: 8,
   VIS_MIN: 0.4,
@@ -97,10 +98,13 @@ export const GAME = {
   // A window that has all but run out (within a frame or two) when the next cue lands
   // counts as having timed out, not as pre-empted. Diagnostic label only.
   WINDOW_END_SLACK_MS: 100,
-  // The spec's three-phase pace, in seconds between cues: 2.1 / 1.7 / 1.3. Used
-  // as the relative gap of each phase (20 cues cannot sit that far apart before
-  // 0:20 — see lib/game/cue-cadence.ts).
-  CADENCE_MS: [2100, 1700, 1300] as const,
+  // Real seconds between cues, in three phases: 2.4 s for cues before 0:10, 2.0 s
+  // from 0:10, 1.7 s from LAST_STRETCH_START_MS on. A rep costs about 0.5 s to reach
+  // plus up to 1.6 s to lower with control, so 1.7 s is the floor; the walk is
+  // stopped by BASE_KICK_COUNT, not scaled to fit (lib/game/cue-cadence.ts).
+  CADENCE_MS: [2400, 2000, 1700] as const,
+  MIDDLE_PHASE_START_MS: 10000,
+  LAST_STRETCH_START_MS: 12000,
   // How long a rep that reached the top has to come back to rest, from the moment it
   // reached. Sized for a 40-70 year old lowering "with control": 900 ms was a tempo
   // test they failed while doing the rep right.
@@ -178,7 +182,7 @@ export const GAME = {
 };
 
 /** A dhol beat needs STREAK_WINDOW consecutive clean base kicks, so only
- *  floor(BASE_KICK_COUNT / STREAK_WINDOW) can ever be earned (4 at 20 base kicks). */
+ *  floor(BASE_KICK_COUNT / STREAK_WINDOW) can ever be earned (3 at 10 base kicks). */
 export const REACHABLE_DHOL_BEATS = Math.min(GAME.MAX_BEATS, Math.floor(GAME.BASE_KICK_COUNT / GAME.STREAK_WINDOW));
 
 /** Every rep the game OFFERS: the base kicks plus the Baisakhi Beat's. The one
@@ -233,12 +237,15 @@ interface ActiveKick {
  * time — never the rep they just did, and never a cue for everyone else.
  */
 export function _buildBaseSchedule(): ScheduledKick[] {
-  return buildThreePhaseCues({
+  return buildWalkedCues({
     count: GAME.BASE_KICK_COUNT,
     startMs: 500,
-    endMs: GAME.BAISAKHI_BEAT_START_MS - 1500,
     handoverMs: GAME.BAISAKHI_BEAT_START_MS,
-    phaseGapsMs: GAME.CADENCE_MS,
+    phases: [
+      { fromMs: 0, gapMs: GAME.CADENCE_MS[0] },
+      { fromMs: GAME.MIDDLE_PHASE_START_MS, gapMs: GAME.CADENCE_MS[1] },
+      { fromMs: GAME.LAST_STRETCH_START_MS, gapMs: GAME.CADENCE_MS[2] },
+    ],
     maxWindowMs: GAME.KICK_WINDOW_FIRST,
   });
 }
@@ -344,8 +351,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   // A rep that reached the top and was still lowering when the next cue (or the
   // 0:20 Baisakhi start) fell. It is NOT force-resolved: it finishes on its own
   // full lower window, judged on its merits, alongside the new cue — this is the
-  // NORMAL path, not the exception, because cues come faster than a controlled
-  // lowering. At most one at a time: when a newer rep reaches the top while it is
+  // safety net now that cues are spaced for a controlled lowering. At most one at a time: when a newer rep reaches the top while it is
   // still open, it resolves on the spot (see _settleTrailingOnReach).
   let trailing: { rep: ActiveKick; mode: 'base' | 'baisakhi' } | null = null;
   // Has this leg come back to rest since it last crossed the marker? A new rep

@@ -114,12 +114,12 @@ describe('performed vs credited — acceptance (Kabaddi)', () => {
     }
   }, 120_000);
 
-  it('D4: the lower windows are 1600 ms (base) and 1100 ms (special), HOLD_GRACE_MS is folded away, and the cue budget is the spec’s', () => {
+  it('D4: the lower windows are 1600 ms (base) and 1100 ms (special), HOLD_GRACE_MS is folded away, and the cue budget is the rebalanced one (Prompt D-bis: 10 + 6)', () => {
     expect(GAME.LOWER_WINDOW_MS).toBe(1600);
     expect(GAME.FINAL_RAID_LOWER_WINDOW_MS).toBe(1100);
     expect('HOLD_GRACE_MS' in GAME).toBe(false);
-    expect(GAME.BASE_TUCK_COUNT).toBe(20);
-    expect(GAME.FINAL_RAID_TUCK_COUNT).toBe(8);
-    expect(TOTAL_CUES).toBe(28);
+    expect(GAME.BASE_TUCK_COUNT).toBe(10);
+    expect(GAME.FINAL_RAID_TUCK_COUNT).toBe(6);
+    expect(TOTAL_CUES).toBe(16);
   });
 });

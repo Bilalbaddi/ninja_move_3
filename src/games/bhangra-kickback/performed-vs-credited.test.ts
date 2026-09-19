@@ -122,11 +122,11 @@ describe('performed vs credited — acceptance (Bhangra)', () => {
     }
   }, 120_000);
 
-  it('D4: the lower windows are 1600 ms (base) and 1100 ms (special), and the cue budget is the spec’s', () => {
+  it('D4: the lower windows are 1600 ms (base) and 1100 ms (special); the cue budget is the rebalanced one (Prompt D-bis: 10 + 6)', () => {
     expect(GAME.LOWER_WINDOW_MS).toBe(1600);
     expect(GAME.BAISAKHI_LOWER_WINDOW_MS).toBe(1100);
-    expect(GAME.BASE_KICK_COUNT).toBe(20);
-    expect(GAME.BAISAKHI_KICK_COUNT).toBe(8);
-    expect(TOTAL_CUES).toBe(28);
+    expect(GAME.BASE_KICK_COUNT).toBe(10);
+    expect(GAME.BAISAKHI_KICK_COUNT).toBe(6);
+    expect(TOTAL_CUES).toBe(16);
   });
 });

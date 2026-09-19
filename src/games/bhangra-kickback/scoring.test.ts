@@ -2,12 +2,11 @@
  * scoring.test.ts — The Bhangra Kickback scoring (Section 4b, S1-S11).
  *
  * The reachable maximum is DERIVED from the live constants
- * (BASE_KICK_COUNT=20, STREAK_WINDOW=5, MAX_BEATS=4, BAISAKHI_KICK_COUNT=8):
- * base 120 + bonus 84 (4 reachable dhol beats x 5 + 8 Baisakhi kicks x 8) =
- * total 204 — the spec's own ceiling, restored when the earlier rep-budget cut
- * (10 kicks, ceiling 170) was undone. It is asserted below from first
- * principles AND against the literals, so a future constant change fails this
- * test loudly instead of silently shipping a wrong ceiling.
+ * (BASE_KICK_COUNT, PTS_BASE, STREAK_WINDOW, MAX_BEATS, BAISAKHI_KICK_COUNT):
+ * base BASE_KICK_COUNT x PTS_BASE = 120, bonus = reachable dhol beats x PTS_BEAT +
+ * Baisakhi kicks x PTS_BAISAKHI. It is asserted below from first principles; the
+ * pinned figures for the current rebalance live in rebalance.test.ts, so a future
+ * constant change fails there loudly instead of silently shipping a wrong ceiling.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import * as fs from 'fs';
@@ -45,7 +44,7 @@ describe('bhangra-kickback scoring ceilings (Q1)', () => {
     expect(DERIVED_BASE_CEILING).toBe(TEN_WORLDS_BASE_CEILING);
   });
 
-  it('S1: a perfect-performer simulation reaches exactly the derived ceilings (base 120, bonus 84, total 204)', () => {
+  it('S1: a perfect-performer simulation reaches exactly the derived ceilings', () => {
     const clock = installFakeClock(0);
     const h = makeActivityHarness();
     driveRound(clock, h, (t) => cleanPerformerFrame(t));
@@ -53,25 +52,20 @@ describe('bhangra-kickback scoring ceilings (Q1)', () => {
     const raw = h.onComplete.mock.calls[0][0] as RawGameData;
 
     expect(raw.baseScore).toBe(DERIVED_BASE_CEILING);
-    expect(raw.baseScore).toBe(120);
+    expect(raw.baseScore).toBe(TEN_WORLDS_BASE_CEILING);
     expect(raw.dholBeatsCollected).toBe(REACHABLE_DHOL_BEATS);
-    expect(raw.dholBeatsCollected).toBe(4); // floor(20 / 5) — all MAX_BEATS are reachable again
     expect(raw.baisakhiBeatKicksCompleted).toBe(BAISAKHI_KICK_COUNT);
     expect(raw.bonusScore).toBe(DERIVED_BONUS_CEILING);
-    expect(raw.bonusScore).toBe(84);
     expect(raw.baseScore + raw.bonusScore).toBe(DERIVED_TOTAL_CEILING);
-    expect(raw.baseScore + raw.bonusScore).toBe(204);
 
     clock.restore();
   });
 
   // B2 (was a known-failing test): BONUS_CEILING is now derived from the
   // reachable constants instead of hard-coded to 60.
-  it('scoring.ts BONUS_CEILING equals the derived reachable bonus ceiling (base 120, bonus 84, total 204)', () => {
+  it('scoring.ts BONUS_CEILING equals the derived reachable bonus ceiling', () => {
     expect(BONUS_CEILING).toBe(DERIVED_BONUS_CEILING);
-    expect(BONUS_CEILING).toBe(84);
-    expect(TEN_WORLDS_BASE_CEILING + BONUS_CEILING).toBe(204);
-    expect(DERIVED_TOTAL_CEILING).toBe(204);
+    expect(TEN_WORLDS_BASE_CEILING + BONUS_CEILING).toBe(DERIVED_TOTAL_CEILING);
   });
 
   // B2 (was a known-failing test): game-layer.tsx divides rawScore by the
@@ -107,24 +101,24 @@ describe('bhangra-kickback scoring behaviour (S2-S11)', () => {
     expect(scored.displayScore).toBe(0);
   });
 
-  it('S3: 5 clean, 1 miss, 14 clean earns 1 + 2 = 3 dhol beats (a miss resets the streak; the leftover 4 earn nothing)', () => {
-    // A streak of 5 catches a beat; a miss resets the count.
+  it('S3: STREAK_WINDOW clean, 1 miss, the rest clean earns one beat for the first streak plus one per full streak after (a miss resets the count)', () => {
     clock = installFakeClock(0);
     const h = makeActivityHarness();
-    driveRound(clock, h, scriptedBasePerformer(new Set([5])));
+    driveRound(clock, h, scriptedBasePerformer(new Set([STREAK_WINDOW])));
     const raw = h.onComplete.mock.calls[0][0] as RawGameData;
     expect(raw.cleanKicksCompleted).toBe(BASE_KICK_COUNT - 1);
     expect(raw.kicksIncomplete).toBe(1);
-    expect(raw.dholBeatsCollected).toBe(3);
+    expect(raw.dholBeatsCollected).toBe(1 + Math.floor((BASE_KICK_COUNT - STREAK_WINDOW - 1) / STREAK_WINDOW));
   });
 
-  it('S4: 4 clean, 1 miss, repeated (4+miss+4+miss) never reaches a 5-streak — 0 collectibles', () => {
+  it('S4: (STREAK_WINDOW-1) clean then a miss, repeated, never completes a streak — 0 collectibles', () => {
     clock = installFakeClock(0);
     const h = makeActivityHarness();
-    driveRound(clock, h, scriptedBasePerformer(new Set([4, 9, 14, 19])));
+    const misses = Array.from({ length: BASE_KICK_COUNT }, (_, i) => i).filter((i) => (i + 1) % STREAK_WINDOW === 0);
+    driveRound(clock, h, scriptedBasePerformer(new Set(misses)));
     const raw = h.onComplete.mock.calls[0][0] as RawGameData;
-    expect(raw.cleanKicksCompleted).toBe(BASE_KICK_COUNT - 4);
-    expect(raw.kicksIncomplete).toBe(4);
+    expect(raw.cleanKicksCompleted).toBe(BASE_KICK_COUNT - misses.length);
+    expect(raw.kicksIncomplete).toBe(misses.length);
     expect(raw.dholBeatsCollected).toBe(0);
   });
 
@@ -137,7 +131,6 @@ describe('bhangra-kickback scoring behaviour (S2-S11)', () => {
     expect(raw.dholBeatsCollected).toBe(0); // Baisakhi kicks never feed the base streak (Phase 0 finding).
     expect(raw.baisakhiBeatKicksCompleted).toBe(BAISAKHI_KICK_COUNT);
     expect(raw.bonusScore).toBe(BAISAKHI_KICK_COUNT * PTS_BAISAKHI);
-    expect(raw.bonusScore).toBe(64);
   });
 
   it('S6: sampling far more often than usual (detector "over-firing") still cannot double-count or exceed the ceiling', () => {
@@ -209,8 +202,8 @@ describe('bhangra-kickback scoring behaviour (S2-S11)', () => {
     // "Kicks the wrong leg on every cue" (S10) and "only ever kicks the
     // left leg" (S11) are therefore the SAME behaviour at the engine level:
     // a fixed physical bias to one side. _legForIndex alternates RIGHT,
-    // LEFT,... starting RIGHT across 20 reps => exactly 10 of each side, so
-    // a left-only mover scores exactly the 5 LEFT-called reps and faults
+    // LEFT,... starting RIGHT across BASE_KICK_COUNT reps => exactly half of each side, so
+    // a left-only mover scores exactly the LEFT-called reps and faults
     // every RIGHT-called one — it never gets credited for the leg it
     // didn't move.
     clock = installFakeClock(0);

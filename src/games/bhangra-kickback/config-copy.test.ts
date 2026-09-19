@@ -17,7 +17,7 @@ const SOURCE = fs.readFileSync(
 );
 
 const WORDS: Record<number, string> = {
-  1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 20: 'twenty',
+  1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 10: 'ten',
 };
 const words = (n: number) => [String(n), WORDS[n]].filter(Boolean);
 const BEAT_SECONDS = (GAME.BAISAKHI_BEAT_END_MS - GAME.BAISAKHI_BEAT_START_MS) / 1000;
@@ -58,14 +58,14 @@ describe('bhangra-kickback config copy matches the exported constants', () => {
     expect(cfg.durationSeconds * 1000).toBe(GAME.DURATION_MS);
   });
 
-  it('the rep budget is the spec’s and the opportunities total is base + Baisakhi Beat', () => {
-    expect(GAME.BASE_KICK_COUNT).toBe(20);
-    expect(GAME.BAISAKHI_KICK_COUNT).toBe(8);
+  it('the rep budget is the rebalanced one (the timing wins over the docx scoring line) and the opportunities total is base + Baisakhi Beat', () => {
+    expect(GAME.BASE_KICK_COUNT).toBe(10);
+    expect(GAME.BAISAKHI_KICK_COUNT).toBe(6);
     expect(REP_OPPORTUNITIES_TOTAL).toBe(GAME.BASE_KICK_COUNT + GAME.BAISAKHI_KICK_COUNT);
   });
 
   it('EVERY counted figure in the patient-facing config copy is one of the exported constants', () => {
-    const num = '(\\d+|one|two|three|four|five|six|seven|eight|twenty)';
+    const num = '(\\d+|one|two|three|four|five|six|seven|eight|ten)';
     const allowedBy: Record<string, Set<string>> = {
       kick: new Set([
         ...words(GAME.BASE_KICK_COUNT), ...words(GAME.BAISAKHI_KICK_COUNT), ...words(GAME.STREAK_WINDOW),

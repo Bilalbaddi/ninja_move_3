@@ -40,7 +40,6 @@ const DERIVED_TOTAL_CEILING = DERIVED_BASE_CEILING + DERIVED_BONUS_CEILING;
 describe('kabaddi-raiders-haryana scoring ceilings', () => {
   it('the base ceiling reaches the shared Ten Worlds base ceiling exactly', () => {
     expect(DERIVED_BASE_CEILING).toBe(TEN_WORLDS_BASE_CEILING);
-    expect(DERIVED_BASE_CEILING).toBe(120);
   });
 
   it('a perfect-performer simulation reaches exactly the derived ceilings', () => {
@@ -59,14 +58,12 @@ describe('kabaddi-raiders-haryana scoring ceilings', () => {
     clock.restore();
   });
 
-  // Raid points are fed ONLY by the base round's 5-in-a-row streak, so the
-  // ceiling is DERIVED: floor(BASE_TUCK_COUNT(20) / STREAK_WINDOW(5)) = 4 raid
-  // points x 5 + FINAL_RAID_TUCK_COUNT(8) x 8 = 84, total 204 — the spec's own
-  // numbers, restored with the spec's rep budget (it was 45 / 165 at 8 base reps).
+  // Raid points are fed ONLY by the base round's STREAK_WINDOW-in-a-row streak, so
+  // the ceiling is DERIVED: floor(BASE_TUCK_COUNT / STREAK_WINDOW) raid points x
+  // PTS_RAID_POINT + FINAL_RAID_TUCK_COUNT x PTS_FINAL_RAID. The pinned figures for
+  // the current rebalance live in rebalance.test.ts.
   it('scoring.ts BONUS_CEILING equals the derived reachable bonus ceiling', () => {
     expect(BONUS_CEILING).toBe(DERIVED_BONUS_CEILING);
-    expect(BONUS_CEILING).toBe(84);
-    expect(DERIVED_TOTAL_CEILING).toBe(204);
     expect(DERIVED_TOTAL_CEILING).toBe(TEN_WORLDS_BASE_CEILING + BONUS_CEILING);
   });
 
@@ -75,8 +72,8 @@ describe('kabaddi-raiders-haryana scoring ceilings', () => {
       path.resolve(__dirname, '../../components/games/kabaddi-raiders-haryana/game-layer.tsx'),
       'utf8',
     );
-    // Derived, never typed: not even the (now correct) 204.
-    expect(src).not.toMatch(/\/\s*204\s*\)\s*\*\s*100/);
+    // Derived, never typed: not even the (now correct) figure. Any literal divisor fails.
+    expect(src).not.toMatch(/\/\s*\d{2,3}\s*\)\s*\*\s*100/);
     expect(src).not.toMatch(/\/\s*180\s*\)\s*\*\s*100/);
     expect(src).not.toMatch(/\/\s*165\s*\)\s*\*\s*100/);
   });

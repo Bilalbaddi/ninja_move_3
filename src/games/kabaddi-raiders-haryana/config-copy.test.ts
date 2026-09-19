@@ -17,7 +17,7 @@ const SOURCE = fs.readFileSync(
 );
 
 const WORDS: Record<number, string> = {
-  1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 20: 'twenty',
+  1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 10: 'ten',
 };
 const FINAL_RAID_SECONDS = (GAME.FINAL_RAID_END_MS - GAME.FINAL_RAID_START_MS) / 1000;
 const FINAL_RAID_AT = `0:${GAME.FINAL_RAID_START_MS / 1000}`;
@@ -48,7 +48,7 @@ describe('kabaddi-raiders-haryana config copy matches the exported constants', (
     expect(cfg.instructions.map((i) => i.text).join(' ').toLowerCase()).toContain(phrase);
   });
 
-  it('the raid-point wording matches REACHABLE_RAID_POINTS ("four raid points are on offer")', () => {
+  it('the raid-point wording matches REACHABLE_RAID_POINTS (N raid points are on offer)', () => {
     expect(REACHABLE_RAID_POINTS).toBe(Math.floor(GAME.BASE_TUCK_COUNT / GAME.STREAK_WINDOW));
     const verb = REACHABLE_RAID_POINTS === 1 ? 'raid point is' : 'raid points are';
     expect(cfg.detailedInstructions.quickSteps.join(' ')).toContain(`${WORDS[REACHABLE_RAID_POINTS]} ${verb} on offer`);
@@ -65,7 +65,7 @@ describe('kabaddi-raiders-haryana config copy matches the exported constants', (
   });
 
   it('every tuck figure anywhere in the source file is one of the constants', () => {
-    const figures = Array.from(SOURCE.matchAll(/\b(\d+|one|two|three|four|five|six|seven|eight)\s+(?:clean |rapid )?tucks?\b/gi))
+    const figures = Array.from(SOURCE.matchAll(/\b(\d+|one|two|three|four|five|six|seven|eight|ten)\s+(?:clean |rapid )?tucks?\b/gi))
       .map((m) => m[1].toLowerCase());
     const allowed = new Set([
       String(GAME.BASE_TUCK_COUNT), WORDS[GAME.BASE_TUCK_COUNT],
@@ -77,7 +77,7 @@ describe('kabaddi-raiders-haryana config copy matches the exported constants', (
   });
 
   it('EVERY counted figure in the patient-facing config copy is one of the exported constants', () => {
-    const num = '(\\d+|one|two|three|four|five|six|seven|eight|twenty)';
+    const num = '(\\d+|one|two|three|four|five|six|seven|eight|ten)';
     const words = (n: number) => [String(n), WORDS[n]].filter(Boolean);
     const allowedBy: Record<string, Set<string>> = {
       tuck: new Set([...words(GAME.BASE_TUCK_COUNT), ...words(GAME.FINAL_RAID_TUCK_COUNT), ...words(GAME.STREAK_WINDOW)]),

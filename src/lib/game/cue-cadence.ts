@@ -1,6 +1,10 @@
 /**
- * cue-cadence.ts — the base round's cue schedule: a fixed COUNT of cues, spread
- * across a fixed span in the spec's three phases.
+ * cue-cadence.ts — the base round's cue schedule.
+ *
+ * buildWalkedCues (used by Bhangra and Kabaddi since Prompt D-bis) places a fixed count
+ * of cues at REAL gaps by walking the timeline. buildThreePhaseCues, below it, is the
+ * earlier variant that scaled the spec's relative gaps to fill a span; it is kept for
+ * the games that still use that shape and for its own tests.
  *
  * The count is the game's promise (20 base reps at 6 points = the Ten Worlds base
  * of 120), so it is never derived from how much time a rep needs. The build spec
@@ -50,6 +54,46 @@ export function buildThreePhaseCues(o: ThreePhaseOptions): CueTime[] {
     times.push(i === gaps - 1 ? o.endMs : Math.round(o.startMs + acc));
   }
 
+  return times.map((timeMs, i) => {
+    const next = i + 1 < n ? times[i + 1] : o.handoverMs;
+    return { timeMs, windowMs: Math.max(1, Math.min(o.maxWindowMs, next - timeMs)) };
+  });
+}
+
+export interface WalkedCueOptions {
+  count: number;
+  startMs: number;
+  /** When the next event (the special moment) takes over; bounds the last cue's window. */
+  handoverMs: number;
+  /** The gap in force from each `fromMs` onward, ascending by `fromMs`; the first entry starts the walk. */
+  phases: readonly { fromMs: number; gapMs: number }[];
+  /** Longest a cue's window can be. */
+  maxWindowMs: number;
+}
+
+/**
+ * The base round's cues placed by WALKING the timeline: each cue is followed by the
+ * gap of the phase its own time falls in, until `count` cues are placed. Unlike
+ * buildThreePhaseCues the gaps are real seconds, never scaled, so the phases need not
+ * divide the count evenly — the count is what stops the walk, and the caller asserts
+ * the last cue's window closes by the handover.
+ *
+ * A cue's window is the gap to the next cue (capped); the last cue's runs to the
+ * handover. The lowering half of a rep is not charged to the spacing.
+ */
+export function buildWalkedCues(o: WalkedCueOptions): CueTime[] {
+  const n = Math.max(0, Math.floor(o.count));
+  const gapAt = (t: number) => {
+    let gap = o.phases[0].gapMs;
+    for (const p of o.phases) if (t >= p.fromMs) gap = p.gapMs;
+    return gap;
+  };
+  const times: number[] = [];
+  let t = o.startMs;
+  for (let i = 0; i < n; i++) {
+    times.push(t);
+    t += gapAt(t);
+  }
   return times.map((timeMs, i) => {
     const next = i + 1 < n ? times[i + 1] : o.handoverMs;
     return { timeMs, windowMs: Math.max(1, Math.min(o.maxWindowMs, next - timeMs)) };
