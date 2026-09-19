@@ -29,6 +29,15 @@ export interface GameEventMap {
   sideCalled: { side: 'LEFT' | 'RIGHT' };
   wrongSide: { calledSide: 'LEFT' | 'RIGHT'; movedSide: 'LEFT' | 'RIGHT' };
   swayWarning: { magnitude: number };
+  /** A rep moved into its next half (e.g. reach -> pull, kick -> lower). Read-only:
+   *  emitted AFTER the engine has already made the decision; only the orb layer
+   *  listens, to swap which orb is shown. */
+  repStage: { cueId: string; stage: string };
+  /** The engine's own compensation/fault signal changed state (e.g. hip drifted
+   *  forward, shoulders lifted, hips dropped, chest lifted). Emitted on EDGES of
+   *  the decision the engine already makes; the red indicator is a picture of it
+   *  and never computes one of its own. */
+  compensation: { kind: string; active: boolean };
 }
 
 export type GameEventName = keyof GameEventMap;
