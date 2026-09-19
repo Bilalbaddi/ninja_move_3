@@ -189,11 +189,11 @@ describe('bhangra-kickback detection robustness report (Section 8.2 — reports 
     }
 
     // eslint-disable-next-line no-console
-    console.log('\n[8.2] Detection robustness matrix (base round, /10; Baisakhi /5):');
+    console.log('\n[8.2] Detection robustness matrix (base round, /' + BASE_KICK_COUNT + '; Baisakhi /' + BAISAKHI_KICK_COUNT + '):');
     // eslint-disable-next-line no-console
     console.log(
       rows.map((r) =>
-        `${r.profile.padEnd(26)} | ${r.noise.padEnd(14)} | clean ${String(r.cleanKicksCompleted).padStart(2)}/10 ` +
+        `${r.profile.padEnd(26)} | ${r.noise.padEnd(14)} | clean ${String(r.cleanKicksCompleted).padStart(2)}/${BASE_KICK_COUNT} ` +
         `| miss ${String(r.kicksIncomplete).padStart(2)} | dhol ${r.dholBeatsCollected} | baisakhi ${r.baisakhiBeatKicksCompleted}/${BAISAKHI_KICK_COUNT} ` +
         `| wrong-side ${r.wrongSideCredits}`,
       ).join('\n'),

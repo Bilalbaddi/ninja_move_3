@@ -1,0 +1,194 @@
+KABADDI performed-vs-credited (192 combinations)
+rest(frac) rpm range lower |  mv rch cred cued | lto(b/s) | faults
+      0.00  20   60%   400 |  10   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  20   60%   700 |  10   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  20   60%  1100 |  10   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  20   60%  1600 |  10   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  20   80%   400 |  10   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  20   80%   700 |  10   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  20   80%  1100 |  10   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  20   80%  1600 |  10   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  20  100%   400 |  10  10    0   28 | 0/0 | rise-timeoutx28
+      0.00  20  100%   700 |  10  10    0   28 | 0/0 | rise-timeoutx28
+      0.00  20  100%  1100 |  10  10    0   28 | 0/0 | rise-timeoutx28
+      0.00  20  100%  1600 |  10  10    0   28 | 0/0 | rise-timeoutx28
+      0.00  20  120%   400 |  10  10    9   28 | 0/0 | rise-timeoutx19
+      0.00  20  120%   700 |  10  10    9   28 | 0/0 | rise-timeoutx19
+      0.00  20  120%  1100 |  10  10    9   28 | 0/0 | rise-timeoutx19
+      0.00  20  120%  1600 |  10  10    9   28 | 0/0 | rise-timeoutx17 not-returned-to-restx2
+      0.00  30   60%   400 |  15   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  30   60%   700 |  15   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  30   60%  1100 |  15   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  30   60%  1600 |  13   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  30   80%   400 |  15   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  30   80%   700 |  15   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  30   80%  1100 |  15   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  30   80%  1600 |  13   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  30  100%   400 |  15  15    0   28 | 0/0 | rise-timeoutx28
+      0.00  30  100%   700 |  15  15    0   28 | 0/0 | rise-timeoutx28
+      0.00  30  100%  1100 |  15  15    0   28 | 0/0 | rise-timeoutx28
+      0.00  30  100%  1600 |  13  13    0   28 | 0/0 | rise-timeoutx28
+      0.00  30  120%   400 |  15  15   14   28 | 0/0 | rise-timeoutx14
+      0.00  30  120%   700 |  15  15   14   28 | 0/0 | rise-timeoutx14
+      0.00  30  120%  1100 |  15  15   14   28 | 0/0 | rise-timeoutx14
+      0.00  30  120%  1600 |  13  13    3   28 | 0/0 | rise-timeoutx25
+      0.00  40   60%   400 |  20   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  40   60%   700 |  20   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  40   60%  1100 |  17   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  40   60%  1600 |  13   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  40   80%   400 |  20   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  40   80%   700 |  20   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  40   80%  1100 |  17   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  40   80%  1600 |  13   0    0   28 | 0/0 | rise-timeoutx28
+      0.00  40  100%   400 |  20  20    0   28 | 0/0 | rise-timeoutx28
+      0.00  40  100%   700 |  20  20    0   28 | 0/0 | rise-timeoutx28
+      0.00  40  100%  1100 |  17  17    0   28 | 0/0 | rise-timeoutx28
+      0.00  40  100%  1600 |  13  13    0   28 | 0/0 | rise-timeoutx28
+      0.00  40  120%   400 |  20  20   18   28 | 0/0 | rise-timeoutx10
+      0.00  40  120%   700 |  20  20   18   28 | 0/0 | rise-timeoutx10
+      0.00  40  120%  1100 |  17  17    4   28 | 0/0 | rise-timeoutx24
+      0.00  40  120%  1600 |  13  13    3   28 | 0/0 | rise-timeoutx25
+      0.23  20   60%   400 |  10   0    0   28 | 0/0 | rise-timeoutx28
+      0.23  20   60%   700 |  10   0    0   28 | 0/0 | rise-timeoutx28
+      0.23  20   60%  1100 |  10   0    0   28 | 0/0 | rise-timeoutx28
+      0.23  20   60%  1600 |  10   0    0   28 | 0/0 | rise-timeoutx28
+      0.23  20   80%   400 |  10  10    0   28 | 0/0 | rise-timeoutx28
+      0.23  20   80%   700 |  10  10    0   28 | 0/0 | rise-timeoutx28
+      0.23  20   80%  1100 |  10  10    0   28 | 0/0 | rise-timeoutx28
+      0.23  20   80%  1600 |  10  10    0   28 | 0/0 | rise-timeoutx28
+      0.23  20  100%   400 |  10  10    1   28 | 0/0 | rise-timeoutx27
+      0.23  20  100%   700 |  10  10    1   28 | 0/0 | rise-timeoutx27
+      0.23  20  100%  1100 |  10  10    1   28 | 0/0 | rise-timeoutx27
+      0.23  20  100%  1600 |  10  10    1   28 | 0/0 | rise-timeoutx27
+      0.23  20  120%   400 |  10  10    9   28 | 0/0 | rise-timeoutx19
+      0.23  20  120%   700 |  10  10    9   28 | 0/0 | rise-timeoutx19
+      0.23  20  120%  1100 |  10  10    9   28 | 0/0 | rise-timeoutx19
+      0.23  20  120%  1600 |  10  10    9   28 | 0/0 | rise-timeoutx17 not-returned-to-restx2
+      0.23  30   60%   400 |  15   0    0   28 | 0/0 | rise-timeoutx28
+      0.23  30   60%   700 |  15   0    0   28 | 0/0 | rise-timeoutx28
+      0.23  30   60%  1100 |  15   0    0   28 | 0/0 | rise-timeoutx28
+      0.23  30   60%  1600 |  13   0    0   28 | 0/0 | rise-timeoutx28
+      0.23  30   80%   400 |  15  15    0   28 | 0/0 | rise-timeoutx28
+      0.23  30   80%   700 |  15  15    0   28 | 0/0 | rise-timeoutx28
+      0.23  30   80%  1100 |  15  15    0   28 | 0/0 | rise-timeoutx28
+      0.23  30   80%  1600 |  13  13    0   28 | 0/0 | rise-timeoutx28
+      0.23  30  100%   400 |  15  15    2   28 | 0/0 | rise-timeoutx26
+      0.23  30  100%   700 |  15  15    2   28 | 0/0 | rise-timeoutx26
+      0.23  30  100%  1100 |  15  15    2   28 | 0/0 | rise-timeoutx26
+      0.23  30  100%  1600 |  13  13    2   28 | 0/0 | rise-timeoutx26
+      0.23  30  120%   400 |  15  15   14   28 | 0/0 | rise-timeoutx14
+      0.23  30  120%   700 |  15  15   14   28 | 0/0 | rise-timeoutx14
+      0.23  30  120%  1100 |  15  15   14   28 | 0/0 | rise-timeoutx14
+      0.23  30  120%  1600 |  13  13    5   28 | 0/0 | rise-timeoutx23
+      0.23  40   60%   400 |  20   0    0   28 | 0/0 | rise-timeoutx28
+      0.23  40   60%   700 |  20   0    0   28 | 0/0 | rise-timeoutx28
+      0.23  40   60%  1100 |  17   0    0   28 | 0/0 | rise-timeoutx28
+      0.23  40   60%  1600 |  13   0    0   28 | 0/0 | rise-timeoutx28
+      0.23  40   80%   400 |  20  20    0   28 | 0/0 | rise-timeoutx28
+      0.23  40   80%   700 |  20  20    0   28 | 0/0 | rise-timeoutx28
+      0.23  40   80%  1100 |  17  17    0   28 | 0/0 | rise-timeoutx28
+      0.23  40   80%  1600 |  13  13    0   28 | 0/0 | rise-timeoutx28
+      0.23  40  100%   400 |  20  20    2   28 | 0/0 | rise-timeoutx26
+      0.23  40  100%   700 |  20  20    2   28 | 0/0 | rise-timeoutx26
+      0.23  40  100%  1100 |  17  17    2   28 | 0/0 | rise-timeoutx26
+      0.23  40  100%  1600 |  13  13    2   28 | 0/0 | rise-timeoutx26
+      0.23  40  120%   400 |  20  20   18   28 | 0/0 | rise-timeoutx10
+      0.23  40  120%   700 |  20  20   18   28 | 0/0 | rise-timeoutx10
+      0.23  40  120%  1100 |  17  17    6   28 | 0/0 | rise-timeoutx22
+      0.23  40  120%  1600 |  13  13    5   28 | 0/0 | rise-timeoutx23
+      0.51  20   60%   400 |  10  10    9   28 | 0/0 | rise-timeoutx19
+      0.51  20   60%   700 |  10  10    9   28 | 0/0 | rise-timeoutx19
+      0.51  20   60%  1100 |  10  10    9   28 | 0/0 | rise-timeoutx19
+      0.51  20   60%  1600 |  10  10    9   28 | 0/0 | rise-timeoutx19
+      0.51  20   80%   400 |  10  10    9   28 | 0/0 | rise-timeoutx19
+      0.51  20   80%   700 |  10  10    9   28 | 0/0 | rise-timeoutx19
+      0.51  20   80%  1100 |  10  10    9   28 | 0/0 | rise-timeoutx19
+      0.51  20   80%  1600 |  10  10    9   28 | 0/0 | rise-timeoutx15 not-returned-to-restx4
+      0.51  20  100%   400 |  10  10    9   28 | 0/0 | rise-timeoutx19
+      0.51  20  100%   700 |  10  10    9   28 | 0/0 | rise-timeoutx19
+      0.51  20  100%  1100 |  10  10    9   28 | 0/0 | rise-timeoutx18 not-returned-to-restx1
+      0.51  20  100%  1600 |  10  10    9   28 | 0/0 | rise-timeoutx14 not-returned-to-restx5
+      0.51  20  120%   400 |  10  10   10   28 | 0/0 | rise-timeoutx18
+      0.51  20  120%   700 |  10  10   10   28 | 0/0 | rise-timeoutx18
+      0.51  20  120%  1100 |  10  10   10   28 | 0/0 | rise-timeoutx16 not-returned-to-restx2
+      0.51  20  120%  1600 |  10  10   10   28 | 0/0 | rise-timeoutx13 not-returned-to-restx5
+      0.51  30   60%   400 |  15  15   14   28 | 0/0 | rise-timeoutx14
+      0.51  30   60%   700 |  15  15   14   28 | 0/0 | rise-timeoutx14
+      0.51  30   60%  1100 |  15  15   14   28 | 0/0 | rise-timeoutx14
+      0.51  30   60%  1600 |  13  13   12   28 | 0/0 | rise-timeoutx16
+      0.51  30   80%   400 |  15  15   14   28 | 0/0 | rise-timeoutx14
+      0.51  30   80%   700 |  15  15   14   28 | 0/0 | rise-timeoutx14
+      0.51  30   80%  1100 |  15  15   14   28 | 0/0 | rise-timeoutx12 not-returned-to-restx2
+      0.51  30   80%  1600 |  13  13   12   28 | 0/0 | rise-timeoutx13 not-returned-to-restx3
+      0.51  30  100%   400 |  15  15   14   28 | 0/0 | rise-timeoutx14
+      0.51  30  100%   700 |  15  15   14   28 | 0/0 | rise-timeoutx13 not-returned-to-restx1
+      0.51  30  100%  1100 |  15  15   14   28 | 0/0 | rise-timeoutx9 not-returned-to-restx5
+      0.51  30  100%  1600 |  13  13   12   28 | 0/0 | rise-timeoutx12 not-returned-to-restx4
+      0.51  30  120%   400 |  15  15   14   28 | 0/0 | rise-timeoutx14
+      0.51  30  120%   700 |  15  15   14   28 | 0/0 | rise-timeoutx13 not-returned-to-restx1
+      0.51  30  120%  1100 |  15  15   14   28 | 0/0 | rise-timeoutx9 not-returned-to-restx5
+      0.51  30  120%  1600 |  13  13   13   28 | 0/0 | rise-timeoutx11 not-returned-to-restx4
+      0.51  40   60%   400 |  20  20   18   28 | 0/0 | rise-timeoutx10
+      0.51  40   60%   700 |  20  20   18   28 | 0/0 | rise-timeoutx10
+      0.51  40   60%  1100 |  17  17   16   28 | 0/0 | rise-timeoutx12
+      0.51  40   60%  1600 |  13  13   12   28 | 0/0 | rise-timeoutx16
+      0.51  40   80%   400 |  20  20   18   28 | 0/0 | rise-timeoutx10
+      0.51  40   80%   700 |  20  20   18   28 | 0/0 | rise-timeoutx10
+      0.51  40   80%  1100 |  17  17   16   28 | 0/0 | rise-timeoutx11 not-returned-to-restx1
+      0.51  40   80%  1600 |  13  13   12   28 | 0/0 | rise-timeoutx13 not-returned-to-restx3
+      0.51  40  100%   400 |  20  20   18   28 | 0/0 | rise-timeoutx10
+      0.51  40  100%   700 |  20  20   18   28 | 0/0 | rise-timeoutx10
+      0.51  40  100%  1100 |  17  17   16   28 | 0/0 | rise-timeoutx10 not-returned-to-restx2
+      0.51  40  100%  1600 |  13  13   12   28 | 0/0 | rise-timeoutx12 not-returned-to-restx4
+      0.51  40  120%   400 |  20  20   19   28 | 0/0 | rise-timeoutx9
+      0.51  40  120%   700 |  20  20   19   28 | 0/0 | rise-timeoutx9
+      0.51  40  120%  1100 |  17  17   16   28 | 0/0 | rise-timeoutx10 not-returned-to-restx2
+      0.51  40  120%  1600 |  13  13   13   28 | 0/0 | rise-timeoutx11 not-returned-to-restx4
+      0.86  20   60%   400 |  10  10   10   28 | 0/0 | rise-timeoutx18
+      0.86  20   60%   700 |  10  10   10   28 | 0/0 | rise-timeoutx18
+      0.86  20   60%  1100 |  10  10   10   28 | 0/0 | rise-timeoutx15 not-returned-to-restx3
+      0.86  20   60%  1600 |  10  10   10   28 | 0/0 | rise-timeoutx12 not-returned-to-restx6
+      0.86  20   80%   400 |  10  10   10   28 | 0/0 | rise-timeoutx18
+      0.86  20   80%   700 |  10  10   10   28 | 0/0 | rise-timeoutx18
+      0.86  20   80%  1100 |  10  10   10   28 | 0/0 | rise-timeoutx14 not-returned-to-restx4
+      0.86  20   80%  1600 |  10  10    7   28 | 0/3 | rise-timeoutx11 not-returned-to-restx7 lower-timeoutx3
+      0.86  20  100%   400 |  10  10   10   28 | 0/0 | rise-timeoutx18
+      0.86  20  100%   700 |  10  10   10   28 | 0/0 | rise-timeoutx18
+      0.86  20  100%  1100 |  10  10   10   28 | 0/0 | rise-timeoutx14 not-returned-to-restx4
+      0.86  20  100%  1600 |  10  10    7   28 | 0/3 | rise-timeoutx11 not-returned-to-restx7 lower-timeoutx3
+      0.86  20  120%   400 |  10  10   10   28 | 0/0 | rise-timeoutx18
+      0.86  20  120%   700 |  10  10   10   28 | 0/0 | rise-timeoutx18
+      0.86  20  120%  1100 |  10  10   10   28 | 0/0 | rise-timeoutx14 not-returned-to-restx4
+      0.86  20  120%  1600 |  10  10    7   28 | 0/3 | rise-timeoutx11 not-returned-to-restx7 lower-timeoutx3
+      0.86  30   60%   400 |  15  15   14   28 | 0/0 | rise-timeoutx14
+      0.86  30   60%   700 |  15  15   14   28 | 0/0 | rise-timeoutx12 not-returned-to-restx2
+      0.86  30   60%  1100 |  15  15   14   28 | 0/0 | not-returned-to-restx7 rise-timeoutx7
+      0.86  30   60%  1600 |  13  13   13   28 | 0/0 | rise-timeoutx7 not-returned-to-restx8
+      0.86  30   80%   400 |  15  15   14   28 | 0/0 | rise-timeoutx14
+      0.86  30   80%   700 |  15  15   14   28 | 0/0 | rise-timeoutx11 not-returned-to-restx3
+      0.86  30   80%  1100 |  15  15   14   28 | 0/0 | not-returned-to-restx7 rise-timeoutx7
+      0.86  30   80%  1600 |  13  13   10   28 | 1/2 | rise-timeoutx6 not-returned-to-restx9 lower-timeoutx3
+      0.86  30  100%   400 |  15  15   14   28 | 0/0 | rise-timeoutx14
+      0.86  30  100%   700 |  15  15   14   28 | 0/0 | rise-timeoutx11 not-returned-to-restx3
+      0.86  30  100%  1100 |  15  15   14   28 | 0/0 | not-returned-to-restx7 rise-timeoutx7
+      0.86  30  100%  1600 |  13  13    8   28 | 1/4 | rise-timeoutx6 not-returned-to-restx9 lower-timeoutx5
+      0.86  30  120%   400 |  15  15   14   28 | 0/0 | rise-timeoutx14
+      0.86  30  120%   700 |  15  15   14   28 | 0/0 | rise-timeoutx11 not-returned-to-restx3
+      0.86  30  120%  1100 |  15  15   14   28 | 0/0 | not-returned-to-restx7 rise-timeoutx7
+      0.86  30  120%  1600 |  13  13    7   28 | 2/4 | rise-timeoutx6 not-returned-to-restx9 lower-timeoutx6
+      0.86  40   60%   400 |  20  20   19   28 | 0/0 | rise-timeoutx8 not-returned-to-restx1
+      0.86  40   60%   700 |  20  20   19   28 | 0/0 | rise-timeoutx8 not-returned-to-restx1
+      0.86  40   60%  1100 |  17  17   16   28 | 0/0 | rise-timeoutx5 not-returned-to-restx7
+      0.86  40   60%  1600 |  13  13   13   28 | 0/0 | rise-timeoutx7 not-returned-to-restx8
+      0.86  40   80%   400 |  20  20   19   28 | 0/0 | rise-timeoutx8 not-returned-to-restx1
+      0.86  40   80%   700 |  20  20   19   28 | 0/0 | rise-timeoutx8 not-returned-to-restx1
+      0.86  40   80%  1100 |  17  17   16   28 | 0/0 | rise-timeoutx4 not-returned-to-restx8
+      0.86  40   80%  1600 |  13  13   10   28 | 1/2 | rise-timeoutx6 not-returned-to-restx9 lower-timeoutx3
+      0.86  40  100%   400 |  20  20   19   28 | 0/0 | rise-timeoutx8 not-returned-to-restx1
+      0.86  40  100%   700 |  20  20   16   28 | 0/3 | rise-timeoutx8 not-returned-to-restx1 lower-timeoutx3
+      0.86  40  100%  1100 |  17  17   15   28 | 0/1 | rise-timeoutx4 not-returned-to-restx8 lower-timeoutx1
+      0.86  40  100%  1600 |  13  13    8   28 | 1/4 | rise-timeoutx6 not-returned-to-restx9 lower-timeoutx5
+      0.86  40  120%   400 |  20  20   19   28 | 0/0 | rise-timeoutx8 not-returned-to-restx1
+      0.86  40  120%   700 |  20  20   16   28 | 0/3 | rise-timeoutx8 not-returned-to-restx1 lower-timeoutx3
+      0.86  40  120%  1100 |  17  17   15   28 | 0/1 | rise-timeoutx3 not-returned-to-restx9 lower-timeoutx1
+      0.86  40  120%  1600 |  13  13    7   28 | 2/4 | rise-timeoutx6 not-returned-to-restx9 lower-timeoutx6

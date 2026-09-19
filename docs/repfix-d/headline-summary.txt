@@ -1,0 +1,26 @@
+===== bhangra rest offset 0, range 120% : performed | cued b>a | credited b>a
+  20 rpm  cued 15>28 | L400: 10p 4>6 | L700: 10p 4>6 | L1100: 10p 4>6 | L1600: 10p 0>6
+  30 rpm  cued 15>28 | L400: 15p 12>10 | L700: 15p 10>10 | L1100: 15p 10>10 | L1600: 14p 0>8
+  40 rpm  cued 15>28 | L400: 20p 8>11 | L700: 20p 7>11 | L1100: 19p 5>9 | L1600: 14p 0>8
+  totals over the 48 rows of each resting offset (credited before > after):
+    rest 0.00: 64 > 101
+    rest 0.08: 132 > 314
+    rest 0.18: 0 > 513
+    rest 0.30: 0 > 575
+  ALL 192: 196 > 1503 of movements performed 2752
+  120%-range rows crediting ZERO reps before > after: 33 > 0 of 48
+  fault histogram before: {'kick-timeout': 2322, 'lower-timeout': 362}
+  fault histogram after:  {'kick-timeout': 3812, 'lower-timeout': 43, 'not-returned-to-rest': 18}
+===== kabaddi rest offset 0, range 120% : performed | cued b>a | credited b>a
+  20 rpm  cued 13>28 | L400: 10p 6>9 | L700: 10p 4>9 | L1100: 10p 4>9 | L1600: 10p 4>9
+  30 rpm  cued 13>28 | L400: 15p 9>14 | L700: 15p 6>14 | L1100: 15p 6>14 | L1600: 13p 2>3
+  40 rpm  cued 13>28 | L400: 20p 12>18 | L700: 20p 12>18 | L1100: 17p 2>4 | L1600: 13p 2>3
+  totals over the 48 rows of each resting offset (credited before > after):
+    rest 0.00: 69 > 124
+    rest 0.23: 78 > 150
+    rest 0.51: 0 > 624
+    rest 0.86: 0 > 603
+  ALL 192: 147 > 1501 of movements performed 2688
+  120%-range rows crediting ZERO reps before > after: 26 > 0 of 48
+  fault histogram before: {'rise-timeout': 2224, 'lower-timeout': 125}
+  fault histogram after:  {'rise-timeout': 3577, 'not-returned-to-rest': 253, 'lower-timeout': 45}

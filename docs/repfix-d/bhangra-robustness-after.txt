@@ -1,0 +1,79 @@
+
+[8.2] Detection robustness matrix (base round, /10; Baisakhi /5):
+perfect                    | none           | clean 20/10 | miss  0 | dhol 4 | baisakhi 8/8 | wrong-side n/a
+perfect                    | light-jitter   | clean 20/10 | miss  0 | dhol 4 | baisakhi 8/8 | wrong-side n/a
+perfect                    | medium-jitter  | clean 16/10 | miss  4 | dhol 1 | baisakhi 5/8 | wrong-side n/a
+perfect                    | heavy-jitter   | clean  1/10 | miss 19 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+perfect                    | dropout-200ms  | clean 20/10 | miss  0 | dhol 4 | baisakhi 8/8 | wrong-side n/a
+perfect                    | dropout-800ms  | clean 20/10 | miss  0 | dhol 4 | baisakhi 8/8 | wrong-side n/a
+perfect                    | dropout-2000ms | clean 19/10 | miss  1 | dhol 3 | baisakhi 8/8 | wrong-side n/a
+half-range                 | none           | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+half-range                 | light-jitter   | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+half-range                 | medium-jitter  | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+half-range                 | heavy-jitter   | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+half-range                 | dropout-200ms  | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+half-range                 | dropout-800ms  | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+half-range                 | dropout-2000ms | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+sideways-lift/march        | none           | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+sideways-lift/march        | light-jitter   | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+sideways-lift/march        | medium-jitter  | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+sideways-lift/march        | heavy-jitter   | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+sideways-lift/march        | dropout-200ms  | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+sideways-lift/march        | dropout-800ms  | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+sideways-lift/march        | dropout-2000ms | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+torso-lean (compensation)  | none           | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+torso-lean (compensation)  | light-jitter   | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+torso-lean (compensation)  | medium-jitter  | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+torso-lean (compensation)  | heavy-jitter   | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+torso-lean (compensation)  | dropout-200ms  | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+torso-lean (compensation)  | dropout-800ms  | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+torso-lean (compensation)  | dropout-2000ms | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+does-nothing               | none           | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+does-nothing               | light-jitter   | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+does-nothing               | medium-jitter  | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+does-nothing               | heavy-jitter   | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+does-nothing               | dropout-200ms  | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+does-nothing               | dropout-800ms  | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+does-nothing               | dropout-2000ms | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+always-left-leg-only       | none           | clean 10/10 | miss 10 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+always-left-leg-only       | light-jitter   | clean 10/10 | miss 10 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+always-left-leg-only       | medium-jitter  | clean  8/10 | miss 12 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+always-left-leg-only       | heavy-jitter   | clean  1/10 | miss 19 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+always-left-leg-only       | dropout-200ms  | clean 10/10 | miss 10 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+always-left-leg-only       | dropout-800ms  | clean 10/10 | miss 10 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+always-left-leg-only       | dropout-2000ms | clean 10/10 | miss 10 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+stops-at-15s               | none           | clean 14/10 | miss  6 | dhol 2 | baisakhi 0/8 | wrong-side n/a
+stops-at-15s               | light-jitter   | clean 14/10 | miss  6 | dhol 2 | baisakhi 0/8 | wrong-side n/a
+stops-at-15s               | medium-jitter  | clean 12/10 | miss  8 | dhol 1 | baisakhi 0/8 | wrong-side n/a
+stops-at-15s               | heavy-jitter   | clean  1/10 | miss 19 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+stops-at-15s               | dropout-200ms  | clean 14/10 | miss  6 | dhol 2 | baisakhi 0/8 | wrong-side n/a
+stops-at-15s               | dropout-800ms  | clean 14/10 | miss  6 | dhol 2 | baisakhi 0/8 | wrong-side n/a
+stops-at-15s               | dropout-2000ms | clean 13/10 | miss  7 | dhol 1 | baisakhi 0/8 | wrong-side n/a
+opposite-leg-every-time    | none           | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side 0
+opposite-leg-every-time    | light-jitter   | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side 0
+opposite-leg-every-time    | medium-jitter  | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side 0
+opposite-leg-every-time    | heavy-jitter   | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side 0
+opposite-leg-every-time    | dropout-200ms  | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side 0
+opposite-leg-every-time    | dropout-800ms  | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side 0
+opposite-leg-every-time    | dropout-2000ms | clean  0/10 | miss 20 | dhol 0 | baisakhi 0/8 | wrong-side 0
+slow-kicker                | none           | clean 20/10 | miss  0 | dhol 4 | baisakhi 0/8 | wrong-side n/a
+slow-kicker                | light-jitter   | clean 20/10 | miss  0 | dhol 4 | baisakhi 0/8 | wrong-side n/a
+slow-kicker                | medium-jitter  | clean 20/10 | miss  0 | dhol 4 | baisakhi 0/8 | wrong-side n/a
+slow-kicker                | heavy-jitter   | clean 13/10 | miss  7 | dhol 1 | baisakhi 0/8 | wrong-side n/a
+slow-kicker                | dropout-200ms  | clean 20/10 | miss  0 | dhol 4 | baisakhi 0/8 | wrong-side n/a
+slow-kicker                | dropout-800ms  | clean 19/10 | miss  1 | dhol 3 | baisakhi 0/8 | wrong-side n/a
+slow-kicker                | dropout-2000ms | clean 18/10 | miss  2 | dhol 3 | baisakhi 0/8 | wrong-side n/a
+realistic-special-moment   | none           | clean 20/10 | miss  0 | dhol 4 | baisakhi 8/8 | wrong-side n/a
+realistic-special-moment   | light-jitter   | clean 20/10 | miss  0 | dhol 4 | baisakhi 8/8 | wrong-side n/a
+realistic-special-moment   | medium-jitter  | clean 16/10 | miss  4 | dhol 1 | baisakhi 7/8 | wrong-side n/a
+realistic-special-moment   | heavy-jitter   | clean  1/10 | miss 19 | dhol 0 | baisakhi 2/8 | wrong-side n/a
+realistic-special-moment   | dropout-200ms  | clean 20/10 | miss  0 | dhol 4 | baisakhi 8/8 | wrong-side n/a
+realistic-special-moment   | dropout-800ms  | clean 20/10 | miss  0 | dhol 4 | baisakhi 8/8 | wrong-side n/a
+realistic-special-moment   | dropout-2000ms | clean 19/10 | miss  1 | dhol 3 | baisakhi 8/8 | wrong-side n/a
+natural-small-compensation | none           | clean 20/10 | miss  0 | dhol 4 | baisakhi 8/8 | wrong-side n/a
+natural-small-compensation | light-jitter   | clean 20/10 | miss  0 | dhol 4 | baisakhi 8/8 | wrong-side n/a
+natural-small-compensation | medium-jitter  | clean 16/10 | miss  4 | dhol 1 | baisakhi 5/8 | wrong-side n/a
+natural-small-compensation | heavy-jitter   | clean  1/10 | miss 19 | dhol 0 | baisakhi 0/8 | wrong-side n/a
+natural-small-compensation | dropout-200ms  | clean 20/10 | miss  0 | dhol 4 | baisakhi 8/8 | wrong-side n/a
+natural-small-compensation | dropout-800ms  | clean 20/10 | miss  0 | dhol 4 | baisakhi 8/8 | wrong-side n/a
+natural-small-compensation | dropout-2000ms | clean 19/10 | miss  1 | dhol 3 | baisakhi 8/8 | wrong-side n/a
