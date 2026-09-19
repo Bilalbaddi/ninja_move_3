@@ -87,7 +87,8 @@ export type RepFaultReason =
   | 'lower-timeout'         // reached the marker, but never lowered within its LOWER window
   | 'no-landmarks-timeout'  // roles were unavailable when its own deadline passed
   | 'preempted-rise'        // still in RISE phase when the next cue force-ended it
-  | 'shoulder-momentum';    // reached and lowered, but the shoulders came off the floor
+  | 'shoulder-momentum'     // reached and lowered, but the shoulders came off the floor
+  | 'round-ended';          // the 30 s round ended with this rep still open
 
 /**
  * One completed rep, base or Final Raid — read-only diagnostics recorded

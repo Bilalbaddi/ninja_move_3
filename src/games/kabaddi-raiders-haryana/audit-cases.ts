@@ -146,6 +146,14 @@ export function auditCases(): AuditCase[] {
     (k) => (k === BASE_N - 1 ? { ...lateShape(k, 300), lowerMs: 1400 } : null),
     { performed: 1 },
   ));
+  // The last base rep reaches the marker and the knees then STAY UP well into
+  // the Final Raid (a slow, 2.2 s lowering); nothing else is performed. One
+  // physical movement: credit it once at most (twice = one rep counted twice).
+  cases.push(fromShapes(
+    'knees stay up across 0:20 (slow 2.2s lowering), nothing else',
+    (k) => (k === BASE_N - 1 ? { ...lateShape(k, 300), lowerMs: 2200 } : null),
+    { performed: 1 },
+  ));
   // One physical rep that straddles a cue boundary, and nothing else. Credited
   // at most once.
   cases.push(fromShapes(

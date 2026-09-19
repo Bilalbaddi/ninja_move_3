@@ -257,6 +257,18 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   let lastResolveMs = -9999;
   let isPoseLost = false;
 
+  // A rep that reached the marker and was still lowering when the next cue (or
+  // the 0:20 Final Raid start) fell. It is NOT force-resolved: it finishes on
+  // its own lower window, judged on its merits, alongside the new cue. At most
+  // one.
+  let trailing: { rep: ActiveTuck; mode: 'base' | 'final-raid' } | null = null;
+  // Has the tuck signal been seen back at rest since a rep last reached the
+  // marker? The base round and the Final Raid share ONE signal (both knees), so
+  // a new rep can only reach from rest: knees simply still up from the last rep
+  // (or held across a cue) can never be credited as a fresh tuck, and one
+  // movement is never credited to two cues.
+  let signalRested = true;
+
   // Read-only per-rep diagnostics (see types.ts's RepLogEntry) — appended to
   // on every resolution below, never read by any scoring/detection decision.
   // Feeds RawGameData.repLog only.
@@ -302,6 +314,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
 
     lastResolveMs = -9999;
     isPoseLost = false;
+    trailing = null;
+    signalRested = true;
     repLog = [];
     lastPhaseIndex = -1;
   }
@@ -474,23 +488,19 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     eventBus?.emit('repMissed', { cueId: `base-${a.idx}`, reason: faultReason });
   }
 
+  type StepResult =
+    | { kind: 'reached' }
+    | { kind: 'lowered' }
+    | { kind: 'fault'; reason: RepFaultReason }
+    | null;
+
+  // One frame of one active rep, shared by the base round and the Final Raid:
+  // the two differ only in their LOWER window, so the detection is written once.
   // `frac` is the one tuck signal (see _riseFrac), already computed once per
   // frame in _onFrame, or null when the landmarks this gate needs are missing.
-  function _processBase(frac: number | null, shoulderY: number | null, now: number, elapsed: number) {
-    if (!cal) return;
-    while (baseIdx < baseSchedule.length && baseSchedule[baseIdx].timeMs <= elapsed) {
-      if (activeBase && !activeBase.resolved) {
-        // A rep that reached the top and was still lowering when the next
-        // marker fell is a completed rise, not a missed rep.
-        if (activeBase.phase === 'LOWER') _resolveBaseClean(activeBase, now);
-        else _resolveBaseFault(activeBase, now, 'preempted-rise');
-      }
-      _activateBase(baseIdx, now);
-      baseIdx++;
-    }
-    const a = activeBase;
-    if (!a || a.resolved) return;
-
+  // It mutates only the rep's own phase/diagnostic fields; scoring side effects
+  // stay with the caller.
+  function _step(a: ActiveTuck, frac: number | null, shoulderY: number | null, now: number, lowerWindowMs: number): StepResult {
     if (frac === null || shoulderY === null) {
       // A frame the camera couldn't see is not a rep the player failed —
       // push the active deadline out by exactly this blind interval so the
@@ -505,34 +515,52 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       a.reachedSinceMs = null;
       a.shoulderOverSinceMs = null;
       const deadline = a.phase === 'RISE' ? a.deadlineMs : a.lowerDeadlineMs;
-      if (now >= deadline) _resolveBaseFault(a, now, 'no-landmarks-timeout');
-      return;
+      return now >= deadline ? { kind: 'fault', reason: 'no-landmarks-timeout' } : null;
     }
     a.lastSeenMs = now;
 
     if (frac > a.peakSignal) a.peakSignal = frac;
-
     _updateShoulderGate(a, shoulderY, now);
+    if (frac <= _lowerTolFrac()) signalRested = true;
 
     if (a.phase === 'RISE') {
-      if (frac >= 1) {
+      if (frac >= 1 && signalRested) {
         if (a.reachedSinceMs === null) a.reachedSinceMs = now;
         if (now - a.reachedSinceMs >= GAME.RISE_CONFIRM_MS) {
           a.phase = 'LOWER';
           a.phaseStartMs = now;
-          a.lowerDeadlineMs = now + GAME.HOLD_GRACE_MS + GAME.LOWER_WINDOW_MS;
+          a.lowerDeadlineMs = now + lowerWindowMs;
           a.reachedAtMs = now - startTime;
-          return;
+          signalRested = false;
+          return { kind: 'reached' };
         }
       } else {
         a.reachedSinceMs = null;
       }
-      if (now >= a.deadlineMs) { _resolveBaseFault(a, now, 'rise-timeout'); return; }
-    } else {
-      const lowered = frac <= _lowerTolFrac();
-      if (lowered) { _resolveBaseClean(a, now); return; }
-      if (now >= a.lowerDeadlineMs) { _resolveBaseFault(a, now, 'lower-timeout'); return; }
+      // A crossing that BEGAN inside the window is given the few ms it needs to
+      // be confirmed, rather than being cut off by the deadline mid-run.
+      const crossingUnderway = a.reachedSinceMs !== null && a.reachedSinceMs < a.deadlineMs;
+      if (now >= a.deadlineMs && !crossingUnderway) return { kind: 'fault', reason: 'rise-timeout' };
+      return null;
     }
+
+    if (frac <= _lowerTolFrac()) return { kind: 'lowered' };
+    if (now >= a.lowerDeadlineMs) return { kind: 'fault', reason: 'lower-timeout' };
+    return null;
+  }
+
+  function _processBase(frac: number | null, shoulderY: number | null, now: number, elapsed: number) {
+    if (!cal) return;
+    while (baseIdx < baseSchedule.length && baseSchedule[baseIdx].timeMs <= elapsed) {
+      if (activeBase && !activeBase.resolved) _retire(activeBase, 'base', now);
+      _activateBase(baseIdx, now);
+      baseIdx++;
+    }
+    const a = activeBase;
+    if (!a || a.resolved) return;
+    const r = _step(a, frac, shoulderY, now, GAME.HOLD_GRACE_MS + GAME.LOWER_WINDOW_MS);
+    if (r?.kind === 'lowered') _resolveBaseClean(a, now);
+    else if (r?.kind === 'fault') _resolveBaseFault(a, now, r.reason);
   }
 
   function _activateFinalRaid(idx: number, now: number) {
@@ -558,84 +586,92 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     }
   }
 
+  /** A Final Raid rep whose signal came back down: credited, unless the
+   *  shoulders came off the mat (the momentum gate), in which case it is a fault. */
+  function _resolveFinalRaidLowered(a: ActiveTuck, now: number) {
+    if (!a.shoulderFaulted) {
+      finalRaidTucksCompleted++;
+      sfxTuckScored();
+      lastResolveMs = now;
+      a.resolved = true;
+      _closeFinalRaid(a, now, 'clean');
+    } else {
+      sfxMomentumFault();
+      a.resolved = true;
+      _closeFinalRaid(a, now, 'fault', 'shoulder-momentum');
+    }
+  }
+
+  function _resolveFinalRaidFault(a: ActiveTuck, now: number, reason: RepFaultReason) {
+    a.resolved = true;
+    _closeFinalRaid(a, now, 'fault', reason);
+  }
+
   function _processFinalRaid(frac: number | null, shoulderY: number | null, now: number, elapsed: number) {
     if (!cal || mode !== 'final-raid') return;
     while (finalRaidIdx < finalRaidSchedule.length && finalRaidSchedule[finalRaidIdx].timeMs <= elapsed) {
-      if (activeFinalRaid && !activeFinalRaid.resolved) {
-        // Mirror the base layer's pre-emption fix: a rep already lowering
-        // when the next marker fell completed its rise and should be
-        // graded on its merits, not silently discarded.
-        if (activeFinalRaid.phase === 'LOWER') {
-          if (!activeFinalRaid.shoulderFaulted) {
-            finalRaidTucksCompleted++;
-            sfxTuckScored();
-            lastResolveMs = now;
-            _closeFinalRaid(activeFinalRaid, now, 'clean');
-          } else {
-            sfxMomentumFault();
-            _closeFinalRaid(activeFinalRaid, now, 'fault', 'shoulder-momentum');
-          }
-        } else {
-          _closeFinalRaid(activeFinalRaid, now, 'fault', 'preempted-rise');
-        }
-        activeFinalRaid.resolved = true;
-      }
+      if (activeFinalRaid && !activeFinalRaid.resolved) _retire(activeFinalRaid, 'final-raid', now);
       _activateFinalRaid(finalRaidIdx, now);
       finalRaidIdx++;
     }
     const a = activeFinalRaid;
-    if (a && !a.resolved && frac !== null && shoulderY !== null) {
-      a.lastSeenMs = now;
-      if (frac > a.peakSignal) a.peakSignal = frac;
-      _updateShoulderGate(a, shoulderY, now);
-
-      if (a.phase === 'RISE') {
-        if (frac >= 1 && a.reachedSinceMs === null) a.reachedSinceMs = now;
-        if (frac < 1) a.reachedSinceMs = null;
-        if (a.reachedSinceMs !== null && now - a.reachedSinceMs >= GAME.RISE_CONFIRM_MS) {
-          a.phase = 'LOWER';
-          a.phaseStartMs = now;
-          a.lowerDeadlineMs = now + GAME.FINAL_RAID_LOWER_WINDOW_MS;
-          a.reachedAtMs = now - startTime;
-        } else if (now >= a.deadlineMs) {
-          a.resolved = true;
-          _closeFinalRaid(a, now, 'fault', 'rise-timeout');
-        }
-      } else {
-        const lowered = frac <= _lowerTolFrac();
-        if (lowered) {
-          if (!a.shoulderFaulted) {
-            finalRaidTucksCompleted++;
-            sfxTuckScored();
-            lastResolveMs = now;
-            _closeFinalRaid(a, now, 'clean');
-          } else {
-            sfxMomentumFault();
-            _closeFinalRaid(a, now, 'fault', 'shoulder-momentum');
-          }
-          a.resolved = true;
-        } else if (now >= a.lowerDeadlineMs) {
-          a.resolved = true;
-          _closeFinalRaid(a, now, 'fault', 'lower-timeout');
-        }
-      }
-    } else if (a && !a.resolved) {
-      // Blind frame — push the deadline out by the blind interval instead of
-      // letting it silently run out against a rep the camera couldn't see.
-      const dt = Math.max(0, now - a.lastSeenMs);
-      if (a.phase === 'RISE') a.deadlineMs += dt; else a.lowerDeadlineMs += dt;
-      a.lastSeenMs = now;
-      a.reachedSinceMs = null;
-      a.shoulderOverSinceMs = null;
-      if (now >= (a.phase === 'RISE' ? a.deadlineMs : a.lowerDeadlineMs)) {
-        a.resolved = true;
-        _closeFinalRaid(a, now, 'fault', 'no-landmarks-timeout');
-      }
+    if (a && !a.resolved) {
+      const r = _step(a, frac, shoulderY, now, GAME.FINAL_RAID_LOWER_WINDOW_MS);
+      if (r?.kind === 'lowered') _resolveFinalRaidLowered(a, now);
+      else if (r?.kind === 'fault') _resolveFinalRaidFault(a, now, r.reason);
     }
     if (finalRaidIdx >= finalRaidSchedule.length && (!activeFinalRaid || activeFinalRaid.resolved)) {
       mode = 'idle';
       eventBus?.emit('specialEnd', { specialId: 'final-raid' });
     }
+  }
+
+  // ── A rep that spans a cue boundary ──────────────────────────────────
+  // The next cue (or the 0:20 special start) ends the rep's RISE window if it
+  // never got there. A rep that DID reach the marker and is still lowering is
+  // not cut off: it moves to `trailing` and finishes on its own lower window,
+  // judged on its merits (lowered => credited once; never lowered => a fault).
+  // It used to be credited on the spot without checking it had lowered at all —
+  // and, because the knees were still up, the very next rep then read that same
+  // raised position as ITS rise: one movement, two credits.
+
+  function _faultRep(m: 'base' | 'final-raid', a: ActiveTuck, now: number, reason: RepFaultReason) {
+    if (m === 'base') _resolveBaseFault(a, now, reason); else _resolveFinalRaidFault(a, now, reason);
+  }
+  function _loweredRep(m: 'base' | 'final-raid', a: ActiveTuck, now: number) {
+    if (m === 'base') _resolveBaseClean(a, now); else _resolveFinalRaidLowered(a, now);
+  }
+
+  function _closeTrailing(now: number, reason: RepFaultReason) {
+    if (!trailing) return;
+    const { rep, mode: m } = trailing;
+    trailing = null;
+    if (!rep.resolved) _faultRep(m, rep, now, reason);
+  }
+
+  function _retire(a: ActiveTuck, m: 'base' | 'final-raid', now: number) {
+    if (a.phase !== 'LOWER') { _faultRep(m, a, now, 'preempted-rise'); return; }
+    // Only one rep can be trailing; an older one still open when a newer one
+    // needs the slot has had its whole window and ran out of it.
+    _closeTrailing(now, 'lower-timeout');
+    trailing = { rep: a, mode: m };
+  }
+
+  function _stepTrailing(frac: number | null, shoulderY: number | null, now: number) {
+    if (!trailing) return;
+    const { rep, mode: m } = trailing;
+    const r = _step(rep, frac, shoulderY, now, 0);
+    if (r?.kind === 'lowered') { trailing = null; _loweredRep(m, rep, now); }
+    else if (r?.kind === 'fault') { trailing = null; _faultRep(m, rep, now, r.reason); }
+  }
+
+  // The round ended with a rep still open (only reachable when blind time kept
+  // pushing its deadline out). Close it in the log so the tally, the log and the
+  // score agree instead of the rep silently vanishing.
+  function _closeOpenReps(now: number) {
+    if (activeBase && !activeBase.resolved) _resolveBaseFault(activeBase, now, 'round-ended');
+    if (activeFinalRaid && !activeFinalRaid.resolved) _resolveFinalRaidFault(activeFinalRaid, now, 'round-ended');
+    _closeTrailing(now, 'round-ended');
   }
 
   function _getRawData(): RawGameData {
@@ -650,7 +686,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     };
   }
 
-  function _endGame() {
+  function _endGame(now: number) {
+    _closeOpenReps(now);
     running = false;
     unregisterPausableActivity(engine);
     callbacks.stopDetectionLoop();
@@ -670,7 +707,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     const now = clock.nowMs();
     const elapsed = now - startTime;
 
-    if (elapsed >= GAME.DURATION_MS) { _endGame(); return; }
+    if (elapsed >= GAME.DURATION_MS) { _endGame(now); return; }
 
     if (!lm && !isPoseLost) { isPoseLost = true; callbacks.onPoseLost(true); eventBus?.emit('poseQuality', { visible: false }); }
     else if (lm && isPoseLost) { isPoseLost = false; callbacks.onPoseLost(false); eventBus?.emit('poseQuality', { visible: true }); }
@@ -753,11 +790,9 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       // 1500) is smaller than a full rep cost, so the very last base tuck
       // can still be lowering when this unconditional trigger fires. Same
       // rule as the inter-rep pre-emption in _processBase: a rep already in
-      // LOWER completed its rise and is resolved on its merits, not dropped.
-      if (activeBase && !activeBase.resolved) {
-        if (activeBase.phase === 'LOWER') _resolveBaseClean(activeBase, now);
-        else _resolveBaseFault(activeBase, now, 'preempted-rise');
-      }
+      // LOWER keeps its own lower window and is judged on its merits (see
+      // _retire), not credited on the spot and not cut off.
+      if (activeBase && !activeBase.resolved) _retire(activeBase, 'base', now);
       mode = 'final-raid';
       finalRaidFlashStartMs = now;
       sfxFinalRaidStart();
@@ -775,6 +810,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     } else if (mode === 'final-raid') {
       _processFinalRaid(frac, shoulderY, now, elapsed);
     }
+    _stepTrailing(frac, shoulderY, now);
 
     // Read-only, for the Joint Focus range gauge via HUDState — the SAME
     // `_riseFrac` the gate above already read this frame, just also surfaced
