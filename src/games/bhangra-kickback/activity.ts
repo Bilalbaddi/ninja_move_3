@@ -170,7 +170,7 @@ export const GAME = {
 };
 
 /** A dhol beat needs STREAK_WINDOW consecutive clean base kicks, so only
- *  floor(BASE_KICK_COUNT / STREAK_WINDOW) can ever be earned (2, not MAX_BEATS). */
+ *  floor(BASE_KICK_COUNT / STREAK_WINDOW) can ever be earned (4 at 20 base kicks). */
 export const REACHABLE_DHOL_BEATS = Math.min(GAME.MAX_BEATS, Math.floor(GAME.BASE_KICK_COUNT / GAME.STREAK_WINDOW));
 
 /** Every rep the game OFFERS: the base kicks plus the Baisakhi Beat's. The one

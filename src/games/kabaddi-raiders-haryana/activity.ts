@@ -116,13 +116,12 @@ export const GAME = {
  * A raid point is awarded once per STREAK_WINDOW clean tucks in a row, and
  * only the BASE round feeds that streak (the Final Raid deliberately does
  * not). With BASE_TUCK_COUNT reps in the base round, a flawless run can
- * therefore complete only floor(BASE_TUCK_COUNT / STREAK_WINDOW) windows —
- * well short of MAX_RAID_POINTS, which is the nominal cap the build spec's
- * scoring table assumed back when the base round still had 20 reps.
+ * therefore complete floor(BASE_TUCK_COUNT / STREAK_WINDOW) windows (4 at the
+ * spec's 20 base reps, which is MAX_RAID_POINTS).
  *
- * MAX_RAID_POINTS stays as the engine's hard cap (it can never bind), but
- * every ceiling, HUD tally and report stat is derived from THIS number, so a
- * patient is never shown a target they cannot reach.
+ * MAX_RAID_POINTS stays as the engine's hard cap, but every ceiling, HUD tally
+ * and report stat is derived from THIS number, so a patient is never shown a
+ * target they cannot reach — whatever the rep count is set to.
  */
 export const REACHABLE_RAID_POINTS = Math.min(
   GAME.MAX_RAID_POINTS,

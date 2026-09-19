@@ -9,11 +9,22 @@ synthetic landmark traces with a fake clock.
 edge of the screen, with a wall or a sturdy chair within reach for support.
 Hips, knees and ankles must all be visible.
 
-Numbers this run should produce: **10 kickbacks** in the first ~18 seconds
-(the kicking leg **alternates on every cue** — right, left, right, ...), a
-**Baisakhi Beat** at exactly 0:20 with **5 rapid kicks** by 0:28, **2 dhol
-beats** available (five clean kicks in a row, twice), ceilings **120 base /
-50 bonus / 170 total**.
+Numbers this run should produce: **20 kickbacks** in the first ~18 seconds
+(a cue about every second, quickening in three phases; the kicking leg
+**alternates on every cue** — right, left, right, ...), a **Baisakhi Beat** at
+exactly 0:20 with **8 rapid kicks** by 0:28, **4 dhol beats** available (five
+clean kicks in a row, four times), ceilings **120 base / 84 bonus / 204
+total**. The on-screen tally counts BOTH parts together (a flawless run reads
+28/28); the Baisakhi Beat also shows its own "Baisakhi Beat · n/8". A kick has
+1.6 s to come back down from the top (1.1 s in the Baisakhi Beat).
+
+- [ ] Park one leg a little behind the hip between kicks (a natural stance) and
+      do the whole round: kicks on that leg still score. If a leg never comes
+      all the way down a kind line says "Lower your leg all the way down, then
+      kick back again" — never a red mark.
+- [ ] Momentarily flip the phone's left/right reading (or stand so the knees
+      overlap): a knee label swap for a few frames must not change which leg is
+      credited, nor drop the kick.
 
 ---
 
@@ -62,8 +73,8 @@ beats** available (five clean kicks in a row, twice), ceilings **120 base /
 
 - [ ] It fires at exactly 0:20 **even if you have done nothing at all** so
       far, with a spoken cue and a brief flash.
-- [ ] **On a mid-range phone, are the 5 rapid kicks fair?** A realistic
-      kick-and-lower takes 0.8-1.0 s; note how many of the 5 you can land.
+- [ ] **On a mid-range phone, are the 8 rapid kicks fair?** A realistic
+      kick-and-lower takes 0.8-1.0 s; note how many of the 8 you can land.
 - [ ] A kick still lowering when the Beat starts is resolved on its own merits,
       not silently discarded.
 
@@ -115,7 +126,7 @@ beats** available (five clean kicks in a row, twice), ceilings **120 base /
       Mute button; the numbers reported are identical to a run with the fun
       layer on (compare the same performance twice).
 - [ ] `?debug=1`: an overlay shows phase, kicks, streak, beats, called leg,
-      range %, ceilings 120/50/170 and the number of reps logged. In the
+      range %, ceilings 120/84/204 and the number of reps logged. In the
       console, `window.__KRIYA_DIAG()` returns the per-rep log, calibration
       log, seed, ceilings and (after the round) the raw data.
 - [ ] Record render fps during the round and pose fps with `?fun=0` vs on —
@@ -123,8 +134,8 @@ beats** available (five clean kicks in a row, twice), ceilings **120 base /
 
 ## Scoring sanity
 
-- [ ] A flawless run reports 10/10 kickbacks, 2/2 dhol beats, 5/5 Baisakhi
-      Beat kicks (120 base + 50 bonus = 170 total).
+- [ ] A flawless run reports 28/28 kicks (20 base + 8 Baisakhi Beat), 4/4 dhol
+      beats, 8/8 Baisakhi Beat kicks (120 base + 84 bonus = 204 total).
 - [ ] Doing nothing for 30 s still completes the round and produces a report
       with copy that points at framing, not blame.
 - [ ] The report's buttons read "Perform again ..." and "More activities".

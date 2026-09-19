@@ -60,9 +60,8 @@ type Phase = 'init' | 'loading' | 'calib' | 'playing' | 'done';
 
 const TROPHY_SHELF_GAME_ID = 'kabaddi-raiders-haryana';
 
-/** Derived total ceiling — never a stale hard-coded literal. See scoring.ts's
- *  BONUS_CEILING doc comment for why the reachable bonus is 45, not the build
- *  spec's nominal 84 (the old divisor here was 204 = 120 + 84). */
+/** Derived total ceiling — never a hard-coded literal, not even the spec's own total.
+ *  See scoring.ts's BONUS_CEILING doc comment. */
 const TOTAL_CEILING = TEN_WORLDS_BASE_CEILING + BONUS_CEILING;
 
 /** Only ever shown first-run-of-session (sessionStorage, try/catch). */

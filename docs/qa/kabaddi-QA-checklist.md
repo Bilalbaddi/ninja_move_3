@@ -10,9 +10,18 @@ sees you from the side. Lie on your back with your knees bent and your feet
 planted. A mat or carpet is recommended. Nothing in this game asks you to
 stand or balance.
 
-Numbers this run should produce: **8 base tucks**, a **5-tuck Final Raid** at
-0:20, **1 raid point** available (five clean tucks in a row), ceilings
-**120 base / 45 bonus / 165 total**.
+Numbers this run should produce: **20 base tucks** (a cue about every second,
+quickening in three phases), an **8-tuck Final Raid** at 0:20, **4 raid points**
+available (five clean tucks in a row, four times), ceilings
+**120 base / 84 bonus / 204 total**. The on-screen tally counts BOTH parts
+together (a flawless run reads 28/28); the Final Raid also shows its own
+"Final Raid · n/8". A tuck has 1.6 s to come back down from the top (1.1 s in
+the Final Raid).
+
+- [ ] Lie with your knees resting well up (a natural reverse-crunch rest) and
+      do the whole round without ever fully flattening your legs: tucks still
+      score, and if the knees never come all the way down a kind line says
+      "Lower your knees all the way down, then curl up again" — never a red mark.
 
 ---
 
@@ -148,7 +157,7 @@ are lower bounds and a real device will be slower):
 
 ## Scoring sanity
 
-- [ ] A flawless run reports 8/8 tucks, 1 raid point, 5/5 Final Raid tucks.
+- [ ] A flawless run reports 28/28 tucks (20 base + 8 Final Raid), 4 raid points, 8/8 Final Raid tucks, 204 points.
 - [ ] Doing nothing for 30s still completes the round and produces a report,
       with copy that points at framing rather than a training cue.
 - [ ] Run the same session twice with `?fun=0` and with the fun layer on — the

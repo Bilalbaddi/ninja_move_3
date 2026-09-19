@@ -76,6 +76,43 @@ describe('kabaddi-raiders-haryana config copy matches the exported constants', (
     for (const f of figures) expect(allowed.has(f)).toBe(true);
   });
 
+  it('EVERY counted figure in the patient-facing config copy is one of the exported constants', () => {
+    const num = '(\\d+|one|two|three|four|five|six|seven|eight|twenty)';
+    const words = (n: number) => [String(n), WORDS[n]].filter(Boolean);
+    const allowedBy: Record<string, Set<string>> = {
+      tuck: new Set([...words(GAME.BASE_TUCK_COUNT), ...words(GAME.FINAL_RAID_TUCK_COUNT), ...words(GAME.STREAK_WINDOW)]),
+      'raid point': new Set(words(REACHABLE_RAID_POINTS)),
+      second: new Set([...words(GAME.DURATION_MS / 1000), ...words(FINAL_RAID_SECONDS), ...words(GAME.FINAL_RAID_START_MS / 1000)]),
+    };
+    const nouns: [string, RegExp][] = [
+      ['tuck', new RegExp(`\\b${num}[ -](?:clean |rapid )?tucks?\\b`, 'gi')],
+      ['tuck', new RegExp(`\\b${num} tuck opportunities\\b`, 'gi')],
+      ['raid point', new RegExp(`\\b${num} raid points?\\b`, 'gi')],
+      ['second', new RegExp(`\\b${num}[ -]seconds?\\b`, 'gi')],
+    ];
+    let checked = 0;
+    for (const [kind, re] of nouns) {
+      for (const m of Array.from(SOURCE.matchAll(re))) {
+        checked++;
+        expect([kind, m[0], allowedBy[kind].has(m[1].toLowerCase())]).toEqual([kind, m[0], true]);
+      }
+    }
+    expect(checked).toBeGreaterThan(10);
+  });
+
+  it('the report adapter and the game layer carry no typed-in rep counts (they read the constants)', () => {
+    const adapter = fs.readFileSync(path.resolve(__dirname, '../../components/games/kabaddi-raiders-haryana/report-adapter.ts'), 'utf-8');
+    const layer = fs.readFileSync(path.resolve(__dirname, '../../components/games/kabaddi-raiders-haryana/game-layer.tsx'), 'utf-8');
+    for (const src of [adapter, layer]) {
+      expect(src).not.toMatch(/\b\d+\s*(?:clean |rapid )?tucks?\b/i);
+      expect(src).not.toMatch(/\b\d+\s*\/\s*\d+\s*tucks?\b/i);
+      expect(src).not.toMatch(/\b(?:84|204)\b/);
+    }
+    expect(adapter).toContain('REP_OPPORTUNITIES_TOTAL');
+    expect(adapter).toContain('GAME.FINAL_RAID_TUCK_COUNT');
+    expect(adapter).toContain('REACHABLE_RAID_POINTS');
+  });
+
   it('patient-visible copy says activity, not game', () => {
     const copy = [cfg.description, cfg.basicInfo.tagline, cfg.detailedInstructions.safetyNotice, allCopy()].join('\n');
     expect(copy).not.toMatch(/\b(games?|play(?:ing)?)\b/i);
