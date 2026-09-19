@@ -70,6 +70,7 @@ import {
   type FramingState, type PausableActivity,
 } from '@/lib/game/pause-contract';
 import { emaAlpha } from '@/lib/game/smoothing';
+import { RestGate } from '@/lib/game/rest-gate';
 import type { GameEventBus } from '@/lib/fun/event-bus';
 
 export const GAME = {
@@ -131,6 +132,9 @@ export const GAME = {
   // about). A single noisy sample can no longer credit a rep. Same value and
   // rule as kabaddi-raiders-haryana's RISE_CONFIRM_MS.
   KICK_CONFIRM_MS: 60,
+  // How long a rep may sit open with its leg still up before the display-only
+  // "lower all the way down" line appears.
+  REST_HINT_DELAY_MS: 600,
   // The lean gate is sustained for the same reason: a hip that is genuinely
   // pushed forward stays forward for far longer than this; one jittery sample
   // of the (noisy, two-landmark) lean measure must not shut the KICK gate on a
@@ -167,6 +171,9 @@ interface ActiveKick {
   // extends the active deadline by exactly the blind interval, so time the
   // camera could not see is not graded against the patient.
   lastSeenMs: number;
+  // Was this rep's leg back at rest on any sighted frame while the rep was
+  // open? Read only to NAME a kick that never happened ('not-returned-to-rest').
+  restSeen: boolean;
 }
 
 export function _buildBaseSchedule(): ScheduledKick[] {
@@ -293,11 +300,17 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   // 0:20 Baisakhi start) fell. It is NOT force-resolved: it finishes on its own
   // lower window, judged on its merits, alongside the new cue. At most one.
   let trailing: { rep: ActiveKick; mode: 'base' | 'baisakhi' } | null = null;
-  // Has this leg been seen back at rest since it last reached the top? A new
-  // rep can only reach from rest, so a leg that is simply still up (held across
-  // a cue) cannot be credited as a fresh kick, and one movement is never
-  // credited to two cues.
-  const legRested: Record<'LEFT' | 'RIGHT', boolean> = { LEFT: true, RIGHT: true };
+  // Has this leg come back to rest since it last crossed the marker? A new rep
+  // can only reach from rest, so a leg that is simply still up (held across a
+  // cue) cannot be credited as a fresh kick, and one movement is never credited
+  // to two cues. Both legs are fed on EVERY sighted frame (see _onFrame), cued or
+  // not, and each judges its return against that leg's own resting level — see
+  // lib/game/rest-gate.ts.
+  const newRestGate = () => new RestGate({
+    target: GAME.EXTENSION_TARGET_K, absTol: GAME.EXTENSION_LOWER_TOL_K,
+    restFloor: -GAME.EXTENSION_LOWER_TOL_K, confirmMs: GAME.KICK_CONFIRM_MS,
+  });
+  const restGates: Record<'LEFT' | 'RIGHT', RestGate> = { LEFT: newRestGate(), RIGHT: newRestGate() };
   let leanEma = 0;
   let leanEvalMs = -1;
   let leanLeg: 'LEFT' | 'RIGHT' | null = null;
@@ -356,7 +369,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     lastResolveMs = -9999;
     leanHoldUntilMs = -Infinity;
     leanSinceMs = null;
-    trailing = null; legRested.LEFT = true; legRested.RIGHT = true;
+    trailing = null; restGates.LEFT.reset(); restGates.RIGHT.reset();
     leanEma = 0; leanEvalMs = -1; leanLeg = null;
     isPoseLost = false;
     repLog = [];
@@ -469,6 +482,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     activeBase = {
       idx, leg, startMs: now, deadlineMs: now + s.windowMs, phase: 'KICK', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false,
       cueElapsedMs: now - startTime, peakExtension: 0, reachedSinceMs: null, lastSeenMs: now,
+      restSeen: restGates[leg].armed,
     };
     sfxMarkAppear();
     eventBus?.emit('cue', { cueId: `base-${idx}`, calledSide: leg, windowMs: s.windowMs });
@@ -493,6 +507,12 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     a.resolved = true;
     _logRep('base', a, now, 'fault', faultReason);
     eventBus?.emit('repMissed', { cueId: `base-${a.idx}`, reason: faultReason });
+  }
+
+  /** Why a rep never kicked: it did not, or the leg never got back to rest to
+   *  start it. Diagnostic only — both score the same. */
+  function _kickFailure(a: ActiveKick): RepFaultReason {
+    return a.restSeen ? 'kick-timeout' : 'not-returned-to-rest';
   }
 
   type StepResult =
@@ -522,12 +542,12 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
 
     const { hip, knee } = _legLandmarks(roles, a.leg);
     const extension = _extension(hip, knee, aspect);
-    if (Math.abs(extension) <= GAME.EXTENSION_LOWER_TOL_K) legRested[a.leg] = true;
+    if (restGates[a.leg].armed) a.restSeen = true;
     const leaning = a.phase === 'KICK' && _leaning(roles, a.leg, aspect, now);
     if (!leaning) a.peakExtension = Math.max(a.peakExtension, extension);
 
     if (a.phase === 'KICK') {
-      const across = !leaning && legRested[a.leg] && extension >= GAME.EXTENSION_TARGET_K;
+      const across = !leaning && restGates[a.leg].reachable && extension >= GAME.EXTENSION_TARGET_K;
       if (across) {
         if (a.reachedSinceMs === null) a.reachedSinceMs = now;
         if (now - a.reachedSinceMs >= GAME.KICK_CONFIRM_MS) {
@@ -535,7 +555,6 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
           a.phaseStartMs = now;
           a.lowerDeadlineMs = now + lowerWindowMs;
           a.reachedAtMs = now - startTime;
-          legRested[a.leg] = false;
           return { kind: 'reached' };
         }
       } else {
@@ -544,11 +563,11 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       // A crossing that BEGAN inside the window is given the few ms it needs to
       // be confirmed, rather than being cut off by the deadline mid-run.
       const crossingUnderway = a.reachedSinceMs !== null && a.reachedSinceMs < a.deadlineMs;
-      if (now >= a.deadlineMs && !crossingUnderway) return { kind: 'fault', reason: 'kick-timeout' };
+      if (now >= a.deadlineMs && !crossingUnderway) return { kind: 'fault', reason: _kickFailure(a) };
       return null;
     }
 
-    if (Math.abs(extension) <= GAME.EXTENSION_LOWER_TOL_K) return { kind: 'clean' };
+    if (restGates[a.leg].armed) return { kind: 'clean' };
     if (now >= a.lowerDeadlineMs) return { kind: 'fault', reason: 'lower-timeout' };
     return null;
   }
@@ -574,6 +593,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     activeBaisakhi = {
       idx, leg, startMs: now, deadlineMs: now + s.windowMs, phase: 'KICK', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false,
       cueElapsedMs: now - startTime, peakExtension: 0, reachedSinceMs: null, lastSeenMs: now,
+      restSeen: restGates[leg].armed,
     };
     sfxMarkAppear();
     eventBus?.emit('cue', { cueId: `baisakhi-${idx}`, calledSide: leg, windowMs: s.windowMs });
@@ -638,7 +658,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   }
 
   function _retire(a: ActiveKick, m: 'base' | 'baisakhi', now: number) {
-    if (a.phase !== 'LOWER') { _faultRep(m, a, now, 'preempted-kick'); return; }
+    if (a.phase !== 'LOWER') { _faultRep(m, a, now, a.restSeen ? 'preempted-kick' : 'not-returned-to-rest'); return; }
     // Only one rep can be trailing; an older one still open when a newer one
     // needs the slot has had its whole window and ran out of it.
     _closeTrailing(now, 'lower-timeout');
@@ -758,6 +778,18 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       }
     }
 
+    // Both legs' rest gates read every sighted frame, cued leg or not — so a leg
+    // that comes back to rest BETWEEN its cues is seen doing it.
+    if (roles) {
+      for (const leg of ['LEFT', 'RIGHT'] as const) {
+        const { hip, knee } = _legLandmarks(roles, leg);
+        restGates[leg].update(_extension(hip, knee, aspect), now);
+      }
+    } else {
+      restGates.LEFT.blind();
+      restGates.RIGHT.blind();
+    }
+
     // Baisakhi Beat trigger — unconditional, evaluated exactly once at 0:20.
     if (!baisakhiChecked && elapsed >= GAME.BAISAKHI_BEAT_START_MS) {
       baisakhiChecked = true;
@@ -789,6 +821,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     let liveRangeFrac: number | null = null;
     let activeLegForHud: 'LEFT' | 'RIGHT' | null = null;
     let leanSignalNow = false;
+    let restHint = false;
     let wrongLegSignalNow = false;
 
     if (activeKick && !activeKick.resolved && cal && roles) {
@@ -813,6 +846,9 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       drawKickIndicator(ctx, w, h, hip.x, hip.y, kickFrac, reached);
       liveRangeFrac = kickFrac;
       activeLegForHud = activeKick.leg;
+      // Display-only: still waiting for this leg to come all the way back down.
+      restHint = activeKick.phase === 'KICK' && !activeKick.restSeen
+        && now - activeKick.startMs >= GAME.REST_HINT_DELAY_MS;
     }
 
     _signal('lean', leanSignalNow);
@@ -843,6 +879,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       bonusCount: dholBeatsCollected,
       liveRangeFrac,
       activeLeg: activeLegForHud,
+      restHint,
     });
   }
 
@@ -868,6 +905,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
         bonusCount: 0,
         liveRangeFrac: null,
         activeLeg: null,
+        restHint: false,
       });
 
       speak('The dhol is calling. Kick your bent leg back to the mark, side-on, then lower it with control.', 'high');

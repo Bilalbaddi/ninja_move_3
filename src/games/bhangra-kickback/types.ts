@@ -82,6 +82,7 @@ export type RepFaultReason =
   | 'lower-timeout'         // reached, but never lowered within its LOWER window
   | 'no-landmarks-timeout'  // roles were unavailable when its own deadline passed
   | 'preempted-kick'        // still in KICK phase when the next cue force-ended it
+  | 'not-returned-to-rest'  // the leg never got back to rest, so the kick could not start (guidance, not a failure)
   | 'round-ended';          // the 30 s round ended with this rep still open
 
 /**
@@ -145,6 +146,10 @@ export interface HUDState {
   /** Which leg the active kick is currently reading, for the spotlight/
    *  LEFT-RIGHT indicator. `null` between reps. */
   activeLeg: 'LEFT' | 'RIGHT' | null;
+  /** Display-only: the open rep has not been able to start because the leg has
+   *  not come all the way back down. Drives an encouraging line, never a fault
+   *  mark. */
+  restHint: boolean;
 }
 
 /** One joint's calibration visibility, for the Section 4 Joint Focus

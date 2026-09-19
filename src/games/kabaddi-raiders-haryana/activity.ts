@@ -35,6 +35,7 @@ import {
   type FramingState, type PausableActivity,
 } from '@/lib/game/pause-contract';
 import { emaAlpha } from '@/lib/game/smoothing';
+import { RestGate } from '@/lib/game/rest-gate';
 import type { GameEventBus } from '@/lib/fun/event-bus';
 
 export const GAME = {
@@ -78,6 +79,9 @@ export const GAME = {
   // Rolling re-baseline of the resting knee/shoulder height. Slow enough that
   // a tuck cannot drag it, fast enough to absorb postural drift over 30s.
   REST_BASELINE_EMA: 0.02,
+  // How long a rep may sit open with the knees still up before the display-only
+  // "lower all the way down" line appears.
+  REST_HINT_DELAY_MS: 600,
 };
 
 /**
@@ -128,6 +132,9 @@ interface ActiveTuck {
   // sighted frames, or null if they are down. Same sustained-crossing rule as
   // reachedSinceMs — see GAME.RISE_CONFIRM_MS.
   shoulderOverSinceMs: number | null;
+  // Was the body back at rest on any sighted frame while this rep was open?
+  // Read only to NAME a rise that never happened ('not-returned-to-rest').
+  restSeen: boolean;
 }
 
 export function _buildBaseSchedule(): ScheduledTuck[] {
@@ -266,12 +273,14 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   // its own lower window, judged on its merits, alongside the new cue. At most
   // one.
   let trailing: { rep: ActiveTuck; mode: 'base' | 'final-raid' } | null = null;
-  // Has the tuck signal been seen back at rest since a rep last reached the
-  // marker? The base round and the Final Raid share ONE signal (both knees), so
-  // a new rep can only reach from rest: knees simply still up from the last rep
-  // (or held across a cue) can never be credited as a fresh tuck, and one
-  // movement is never credited to two cues.
-  let signalRested = true;
+  // Has the tuck signal come back to rest since the last crossing? The base round
+  // and the Final Raid share ONE signal (both knees), so a new rep can only reach
+  // from rest: knees simply still up from the last rep (or held across a cue) can
+  // never be credited as a fresh tuck, and one movement is never credited to two
+  // cues. It is fed on EVERY sighted frame (see _onFrame), not only while a rep
+  // is open, and judges the return against the patient's own resting level — see
+  // lib/game/rest-gate.ts.
+  let restGate = new RestGate({ target: 1, absTol: 0, confirmMs: GAME.RISE_CONFIRM_MS });
 
   // Read-only per-rep diagnostics (see types.ts's RepLogEntry) — appended to
   // on every resolution below, never read by any scoring/detection decision.
@@ -320,7 +329,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     lastResolveMs = -9999;
     isPoseLost = false;
     trailing = null;
-    signalRested = true;
+    restGate = new RestGate({ target: 1, absTol: _lowerTolFrac(), confirmMs: GAME.RISE_CONFIRM_MS });
     repLog = [];
     lastPhaseIndex = -1;
   }
@@ -468,6 +477,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       phase: 'RISE', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false, shoulderFaulted: false,
       lastSeenMs: now,
       cueElapsedMs: now - startTime, peakSignal: 0, reachedSinceMs: null, shoulderOverSinceMs: null,
+      restSeen: restGate.armed,
     };
     sfxMarkerAppear();
     eventBus?.emit('cue', { cueId: `base-${idx}`, windowMs: baseSchedule[idx].windowMs });
@@ -500,6 +510,12 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     a.resolved = true;
     _logRep('base', a, now, 'fault', faultReason);
     eventBus?.emit('repMissed', { cueId: `base-${a.idx}`, reason: faultReason });
+  }
+
+  /** Why a rep never rose: it did not, or the patient never got back to rest to
+   *  start it. Diagnostic only — both score the same. */
+  function _riseFailure(a: ActiveTuck): RepFaultReason {
+    return a.restSeen ? 'rise-timeout' : 'not-returned-to-rest';
   }
 
   type StepResult =
@@ -535,17 +551,16 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
 
     if (frac > a.peakSignal) a.peakSignal = frac;
     _updateShoulderGate(a, shoulderY, now);
-    if (frac <= _lowerTolFrac()) signalRested = true;
+    if (restGate.armed) a.restSeen = true;
 
     if (a.phase === 'RISE') {
-      if (frac >= 1 && signalRested) {
+      if (frac >= 1 && restGate.reachable) {
         if (a.reachedSinceMs === null) a.reachedSinceMs = now;
         if (now - a.reachedSinceMs >= GAME.RISE_CONFIRM_MS) {
           a.phase = 'LOWER';
           a.phaseStartMs = now;
           a.lowerDeadlineMs = now + lowerWindowMs;
           a.reachedAtMs = now - startTime;
-          signalRested = false;
           return { kind: 'reached' };
         }
       } else {
@@ -554,11 +569,11 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       // A crossing that BEGAN inside the window is given the few ms it needs to
       // be confirmed, rather than being cut off by the deadline mid-run.
       const crossingUnderway = a.reachedSinceMs !== null && a.reachedSinceMs < a.deadlineMs;
-      if (now >= a.deadlineMs && !crossingUnderway) return { kind: 'fault', reason: 'rise-timeout' };
+      if (now >= a.deadlineMs && !crossingUnderway) return { kind: 'fault', reason: _riseFailure(a) };
       return null;
     }
 
-    if (frac <= _lowerTolFrac()) return { kind: 'lowered' };
+    if (restGate.armed) return { kind: 'lowered' };
     if (now >= a.lowerDeadlineMs) return { kind: 'fault', reason: 'lower-timeout' };
     return null;
   }
@@ -584,6 +599,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       phase: 'RISE', phaseStartMs: now, lowerDeadlineMs: 0, resolved: false, shoulderFaulted: false,
       lastSeenMs: now,
       cueElapsedMs: now - startTime, peakSignal: 0, reachedSinceMs: null, shoulderOverSinceMs: null,
+      restSeen: restGate.armed,
     };
     sfxMarkerAppear();
     eventBus?.emit('cue', { cueId: `final-raid-${idx}`, windowMs: finalRaidSchedule[idx].windowMs });
@@ -666,7 +682,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   }
 
   function _retire(a: ActiveTuck, m: 'base' | 'final-raid', now: number) {
-    if (a.phase !== 'LOWER') { _faultRep(m, a, now, 'preempted-rise'); return; }
+    if (a.phase !== 'LOWER') { _faultRep(m, a, now, a.restSeen ? 'preempted-rise' : 'not-returned-to-rest'); return; }
     // Only one rep can be trailing; an older one still open when a newer one
     // needs the slot has had its whole window and ran out of it.
     _closeTrailing(now, 'lower-timeout');
@@ -799,6 +815,10 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     const frac: number | null =
       hipPos !== null && kneePos !== null && restPrimed ? _riseFrac(hipPos, kneePos, aspect) : null;
 
+    // The rest gate reads every sighted frame, rep open or not — so a patient
+    // who comes back to rest BETWEEN cues is seen doing it.
+    if (frac !== null) restGate.update(frac, now); else restGate.blind();
+
     // Final Raid trigger — unconditional, evaluated exactly once at 0:20.
     if (!finalRaidChecked && elapsed >= GAME.FINAL_RAID_START_MS) {
       finalRaidChecked = true;
@@ -839,6 +859,11 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     // to the React overlay. Never fed back into scoring.
     let liveRangeFrac: number | null = null;
     let activePhase: 'RISE' | 'LOWER' | null = null;
+    // Display-only: the open rep is still waiting for the knees to come all the
+    // way back down. Shown after a short beat so the normal end of the previous
+    // rep's lowering never flashes it.
+    const restHint = !!(activeTuck && !activeTuck.resolved && activeTuck.phase === 'RISE'
+      && !activeTuck.restSeen && now - activeTuck.startMs >= GAME.REST_HINT_DELAY_MS);
 
     if (activeTuck && !activeTuck.resolved && cal) {
       const deadline = activeTuck.phase === 'RISE' ? activeTuck.deadlineMs : activeTuck.lowerDeadlineMs;
@@ -882,6 +907,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       bonusCount: raidPointsCollected,
       liveRangeFrac,
       activePhase,
+      restHint,
     });
   }
 
@@ -906,6 +932,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
         bonusCount: 0,
         liveRangeFrac: null,
         activePhase: null,
+        restHint: false,
       });
 
       speak('The raid begins. Curl your knees up to the marker, then lower with control — keep your shoulders down.', 'high');

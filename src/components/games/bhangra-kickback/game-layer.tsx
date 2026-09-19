@@ -84,7 +84,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     beatsText: `0/${REACHABLE_DHOL_BEATS}`, baisakhiBeatActive: false,
     remainingMs: GAME.DURATION_MS, countValue: 0, countTotal: GAME.BASE_KICK_COUNT,
     streakLit: 0, streakSize: GAME.STREAK_WINDOW, bonusCount: 0,
-    liveRangeFrac: null, activeLeg: null,
+    liveRangeFrac: null, activeLeg: null, restHint: false,
   });
   const [poseLost, setPoseLost] = useState(false);
 
@@ -657,6 +657,14 @@ export function GameLayer({ onComplete }: GameLayerProps) {
             row2TopCss={HUD_ROW2_TOP_CSS}
             belowMessageTopCss={`calc(${HUD_BELOW_MESSAGE_PX}px + env(safe-area-inset-top, 0px))`}
           />
+          {hud.restHint && (
+            <p
+              className="absolute left-1/2 -translate-x-1/2 z-20 text-[18px] font-semibold text-center pointer-events-none px-4"
+              style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 110}px + env(safe-area-inset-top, 0px))`, color: 'var(--gold)' }}
+            >
+              Lower your leg all the way down, then kick back again
+            </p>
+          )}
           {hud.baisakhiBeatActive && (
             <p
               className="absolute left-1/2 -translate-x-1/2 z-20 text-[18px] font-black uppercase tracking-widest pointer-events-none"
