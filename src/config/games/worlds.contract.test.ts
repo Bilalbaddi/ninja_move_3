@@ -18,6 +18,7 @@ import { BHANGRA_KICKBACK_THEME } from './bhangra-kickback.theme';
 import { ZANSKAR_ICE_CROSSING_THEME } from './zanskar-ice-crossing.theme';
 import { KABADDI_RAIDERS_HARYANA_THEME } from './kabaddi-raiders-haryana.theme';
 import { BIHU_BOAT_RACE_THEME } from './bihu-boat-race.theme';
+import { NAGADA_DUEL_THEME } from './nagada-duel.theme';
 
 interface WorldEntry {
   slug: string;
@@ -43,6 +44,10 @@ const WORLDS: WorldEntry[] = [
   {
     slug: 'bihu-boat-race', scene: BIHU_BOAT_RACE_THEME.scene, cosmeticsPool: BIHU_BOAT_RACE_THEME.cosmeticsPool,
     layerFile: 'bihu-boat-race', spotlightWasHardCoded: true,
+  },
+  {
+    slug: 'nagada-duel', scene: NAGADA_DUEL_THEME.scene, cosmeticsPool: NAGADA_DUEL_THEME.cosmeticsPool,
+    layerFile: 'nagada-duel', spotlightWasHardCoded: true,
   },
 ];
 

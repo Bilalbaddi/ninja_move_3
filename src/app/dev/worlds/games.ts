@@ -8,6 +8,7 @@ import { BHANGRA_KICKBACK_THEME } from '@/config/games/bhangra-kickback.theme';
 import { ZANSKAR_ICE_CROSSING_THEME } from '@/config/games/zanskar-ice-crossing.theme';
 import { KABADDI_RAIDERS_HARYANA_THEME } from '@/config/games/kabaddi-raiders-haryana.theme';
 import { BIHU_BOAT_RACE_THEME } from '@/config/games/bihu-boat-race.theme';
+import { NAGADA_DUEL_THEME } from '@/config/games/nagada-duel.theme';
 
 export interface HarnessGame {
   slug: string;
@@ -78,5 +79,17 @@ export const HARNESS_GAMES: Record<string, HarnessGame> = {
       return null;
     },
     actLabels: BIHU_BOAT_RACE_THEME.acts.map((a) => a.label),
+  },
+  'nagada-duel': {
+    slug: 'nagada-duel', name: 'The Nagada Duel', scene: NAGADA_DUEL_THEME.scene,
+    streakWindow: NAGADA_DUEL_THEME.streakWindow, streakLabel: 'Ember charge', maxCollectibles: NAGADA_DUEL_THEME.maxCollectibles,
+    tallyLabel: 'answers', earned: NAGADA_DUEL_THEME.earnedItem,
+    bodyMapFor: (name) => {
+      const j = NAGADA_DUEL_THEME.jointMap;
+      if (name === 'cue') return bodyMapStateFor([...j.low.bodyRegions], j.low.bodyLabel);
+      if (name === 'specialEnd') return BODY_MAP_IDLE;
+      return null;
+    },
+    actLabels: NAGADA_DUEL_THEME.acts.map((a) => a.label),
   },
 };

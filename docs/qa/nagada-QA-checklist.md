@@ -161,3 +161,16 @@ are lower bounds and a real device will be slower):
       the legs, but the game always opens on HANDS, never a seated posture).
       Confirm whether a seated/knees-only mode is actually wanted, or whether
       the docx line is stale.
+
+## World (Prompt E)
+
+Contact sheet: `docs/worlds/nagada-duel-contact-sheet/`. Real-browser gates: `docs/worlds/nagada-duel-verify.json` (includes the 0.5 s-cadence flash probe).
+
+- [ ] Does the world react to every rep? (burst at the wrists; the fire slides toward the champion on a clean answer and drifts back on a miss; he strikes his drum in reply)
+- [ ] On a decoy, does the champion lift his stick and NOT strike, and does "Steady!" appear when you hold still?
+- [ ] Can you tell the three acts apart without reading the banner? (dusk orange, deep blue with torches and stars, full night)
+- [ ] Does the Chingari Toofan feel bigger? (sand glows ember-orange, embers swirl at the screen edges only, the fire races toward the champion) — and does nothing flash more than 3 times a second at the 0.5 s cadence?
+- [ ] Does an ember fly to the top-right tally, and does the tally pop once?
+- [ ] The cosmetic surprises (camel caravan, shooting star, sky lantern, fox, ripples, fort peacock) are drawn shapes, only between cues, never in the storm, never at screen centre.
+- [ ] `?scene=0` removes the backdrop only; `?fun=0` removes everything; reduced motion keeps a visible fade per rep.
+- [ ] End screen: embers count up, Ranga Tilak shown when earned, "Your best so far", one large "Perform again".

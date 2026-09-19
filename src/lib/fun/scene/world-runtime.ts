@@ -133,8 +133,13 @@ export function createWorldRuntime(o: WorldOptions): WorldRuntime {
     renderer.setTarget(specialActive ? desc.finale.paletteIndex : act, act, now());
   }));
 
-  offs.push(bus.on('repScored', () => {
+  offs.push(bus.on('repScored', (p) => {
     const t = now();
+    if (p.cueId.startsWith('decoy')) {
+      // Holding still on a decoy is the right answer: a small burst, and the goal does not move.
+      burst(workingPoint(), 'burst', 4, 0.16);
+      return;
+    }
     // The goal's highlight is a luminance change, so it asks the flash guard first; if refused,
     // only the motion and the burst play (at a 0.5 s cue cadence that keeps it under 3 a second).
     renderer.onClean(t, flash.tryFlash(t));
@@ -184,7 +189,10 @@ export function createWorldRuntime(o: WorldOptions): WorldRuntime {
     intensityTarget = Math.max(0, Math.min(1, p.streak / Math.max(1, p.windowSize)));
   }));
 
-  offs.push(bus.on('cue', (p) => { cueBusyUntil = now() + p.windowMs + 350; }));
+  offs.push(bus.on('cue', (p) => {
+    cueBusyUntil = now() + p.windowMs + 350;
+    if (p.cueId.startsWith('decoy')) renderer.onFoeFeint(); // the foe lifts his stick and does not strike
+  }));
 
   offs.push(bus.on('specialStart', () => {
     specialActive = true;

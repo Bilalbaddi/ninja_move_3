@@ -10,6 +10,7 @@
  */
 import { GAME, REACHABLE_EMBERS } from '@/games/nagada-duel/activity';
 import type { BodyRegion } from '@/lib/joint-focus/body-map';
+import { NAGADA_SCENE } from './nagada-duel.scene';
 
 export interface NagadaActDef {
   index: number;
@@ -73,6 +74,13 @@ export const NAGADA_DUEL_THEME = {
 
   /** The Ranga Tilak — earned in any run with at least 1 ember. */
   rangaTilakThreshold: 1,
+  /** The keepsake the end screen presents when the run earned it. */
+  earnedItem: { name: 'The Ranga Tilak', spriteId: 'tilak' },
+  /** Spotlight colour for the high (TA) cue; the low (DHA) cue uses scene.spotlightColor. */
+  spotlightHigh: '#9CD9FF',
+
+  /** The painted world: dunes, fort wall, the fire tug-of-war, the champion, the Spark Storm. */
+  scene: NAGADA_SCENE,
 
   /** Voice lines, few and non-overlapping. No assetUrl for any of these yet
    *  (no pre-recorded audio exists in this repo) — the asset map built in

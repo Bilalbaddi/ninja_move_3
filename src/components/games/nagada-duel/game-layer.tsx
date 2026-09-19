@@ -21,7 +21,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createCalibrationEngine, type CalibrationEngine } from '@/games/nagada-duel/calibration';
 import {
-  createActivityEngine, GAME, LIVE_CUES, REACHABLE_EMBERS, _buildSchedule, type ActivityEngine,
+  createActivityEngine, GAME, LIVE_CUES, REACHABLE_EMBERS, type ActivityEngine,
 } from '@/games/nagada-duel/activity';
 import { BONUS_CEILING } from '@/games/nagada-duel/scoring';
 import { TEN_WORLDS_BASE_CEILING } from '@/lib/scoring/ten-worlds-spine';
@@ -43,10 +43,14 @@ import { ActBannerTracker, type ActBannerState } from '@/lib/fun/act-banner';
 import { ParticlePool } from '@/lib/fun/particles';
 import { AudioManager } from '@/lib/fun/audio-manager';
 import { recordRun, getTrophyShelf, type TrophyShelfRecord } from '@/lib/fun/trophy-shelf';
-import { pickCosmetics, type CosmeticPick, type SafeWindow } from '@/lib/fun/cosmetic-scheduler';
 import { SpotlightRenderer } from '@/lib/joint-focus/spotlight';
-import { rangeGaugePercent } from '@/lib/joint-focus/range-gauge';
-import { BODY_MAP_IDLE, type BodyMapState } from '@/lib/joint-focus/body-map';
+import { arcFillFrom, drawRangeArc } from '@/lib/joint-focus/range-arc';
+import { createWorldRuntime, type WorldRuntime } from '@/lib/fun/scene/world-runtime';
+import { isSceneEnabled } from '@/lib/fun/scene/scene-flag';
+import { WorldOverlay } from '@/components/games/shared/world/world-overlay';
+import { WorldEndScreen } from '@/components/games/shared/world/end-screen';
+import { useWorldUi } from '@/components/games/shared/world/use-world-ui';
+import { BODY_MAP_IDLE, bodyMapStateFor, type BodyMapState } from '@/lib/joint-focus/body-map';
 
 type Phase = 'init' | 'loading' | 'calib' | 'playing' | 'done';
 
@@ -57,35 +61,6 @@ const TOTAL_CEILING = TEN_WORLDS_BASE_CEILING + BONUS_CEILING;
 
 /** Only ever shown first-run-of-session (sessionStorage, try/catch). */
 const INTRO_SEEN_KEY = 'kriya:nagada-duel:intro-seen';
-
-/**
- * Windows in which a cosmetic surprise may appear: strictly BETWEEN cue
- * windows and never once the Chingari Toofan storm has begun (or is still
- * running). Derived from the real FULL schedule (live, decoy and storm cues
- * together) so a gap can never straddle into the storm, so it can never
- * drift into a cue.
- */
-const _FULL_SCHEDULE = _buildSchedule();
-const COSMETIC_SAFE_WINDOWS: SafeWindow[] = _FULL_SCHEDULE
-  .map((cue, i) => ({
-    isStorm: cue.isStorm,
-    startMs: cue.timeMs + 400,
-    endMs: i + 1 < _FULL_SCHEDULE.length ? _FULL_SCHEDULE[i + 1].timeMs : GAME.DURATION_MS,
-  }))
-  .filter((w) => !w.isStorm && w.endMs - w.startMs > 400 && w.endMs <= GAME.DURATION_MS)
-  .map(({ startMs, endMs }) => ({ startMs, endMs }));
-
-/** How long one cosmetic stays on screen. */
-const COSMETIC_VISIBLE_MS = 1600;
-
-const COSMETIC_LABELS: Record<string, string> = {
-  'camel-caravan': 'A camel caravan crosses the dunes',
-  'shooting-star': 'A shooting star crosses the sky',
-  'sky-lantern': 'A sky lantern rises over the fort',
-  'desert-fox': 'A desert fox peeks from behind a dune',
-  'sand-ripples': 'Wind ripples the sand',
-  'fort-wall-peacock': 'A peacock struts along the fort wall',
-};
 
 /** Reaction-time label only — never a score input (measured against the
  *  time the last `cue` event fired). */
@@ -140,8 +115,12 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   const [muted, setMuted] = useState(false);
   const [bodyMapState, setBodyMapState] = useState<BodyMapState>(BODY_MAP_IDLE);
   const [endScreenExtra, setEndScreenExtra] = useState<{
-    shelf: TrophyShelfRecord; rangaTilakEarned: boolean; embers: number; liveAnswered: number;
+    shelf: TrophyShelfRecord; rangaTilakEarned: boolean; embers: number; liveAnswered: number; score: number; isNewBest: boolean;
   } | null>(null);
+  const worldUi = useWorldUi();
+  const [sceneEnabled] = useState(() => isSceneEnabled());
+  const pendingResultRef = useRef<GameResult | null>(null);
+  const deliveredRef = useRef(false);
 
   // ?debug=1 — the diagnostics overlay and window.__KRIYA_DIAG(). Read once.
   const [debugEnabled] = useState(() => {
@@ -161,12 +140,6 @@ export function GameLayer({ onComplete }: GameLayerProps) {
    *  and the seed is printed in the diagnostics dump so a session can be
    *  reproduced exactly. Never read by anything that scores. */
   const [cosmeticSeed] = useState(() => Math.floor(Math.random() * 1_000_000_000));
-  const [cosmetics] = useState<CosmeticPick[]>(() => pickCosmetics(
-    cosmeticSeed,
-    [...NAGADA_DUEL_THEME.cosmeticsPool],
-    COSMETIC_SAFE_WINDOWS,
-    3,
-  ));
 
   const mutedRef = useRef(muted);
   useEffect(() => {
@@ -204,13 +177,12 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       reachableEmbers: REACHABLE_EMBERS,
       liveCueCount: LIVE_CUES,
       stormCueCount: GAME.STORM_CUES,
-      cosmetics,
       calibrationLog: calibLogRef.current,
       repLog: lastRawDataRef.current?.repLog ?? liveRepLogRef.current?.() ?? [],
       rawData: lastRawDataRef.current,
     });
     return () => { delete w.__KRIYA_DIAG; };
-  }, [cosmeticSeed, funEnabled, reducedMotion, phase, cosmetics]);
+  }, [cosmeticSeed, funEnabled, reducedMotion, phase]);
 
   useEffect(() => {
     let alive = true;
@@ -241,6 +213,21 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       actStartBoundariesMs: NAGADA_DUEL_THEME.acts.map((a) => a.startMs),
     });
     const particles = new ParticlePool(48);
+    // The painted world: reacts to the same bus events, draws behind the spotlight/particles.
+    let world: WorldRuntime | null = null;
+    if (funEnabled) {
+      world = createWorldRuntime({
+        bus, scene: NAGADA_DUEL_THEME.scene, particles,
+        reducedMotion: () => reducedMotionRef.current, sceneEnabled,
+        getJoint: () => {
+          const lm = lastLandmarksRef.current;
+          if (!lm) return null;
+          return { x: ((lm[15]?.x ?? 0) + (lm[16]?.x ?? 0)) / 2, y: ((lm[15]?.y ?? 0) + (lm[16]?.y ?? 0)) / 2 };
+        },
+        onCaption: worldUi.onCaption, onCollectArrive: worldUi.onCollectArrive,
+        cosmeticSeed,
+      });
+    }
     const spotlight = new SpotlightRenderer();
     let lastCueAtPerf = 0;
     // Every sound this game already fires directly from audio.ts (DHA/TA/
@@ -285,8 +272,6 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         if (isDecoy) {
           // The champion feints on a decoy: staying still is the correct
           // answer — a small "Steady!" rather than the drum-strike fanfare.
-          setReactionMessage(NAGADA_DUEL_THEME.steadyLine);
-          setTimeout(() => { if (alive) setReactionMessage(null); }, 1200);
           return;
         }
         streakMeter.onClean();
@@ -294,9 +279,6 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         const reactionMs = Math.max(0, performance.now() - lastCueAtPerf);
         setReactionMessage(reactionLabel(reactionMs));
         setTimeout(() => { if (alive) setReactionMessage(null); }, 900);
-        if (!reducedMotionRef.current) {
-          particles.spawn({ x: 0.5, y: 0.45, vx: 0, vy: -18, lifeMs: 500, kind: 'burst' });
-        }
       });
       bus.on('repMissed', (p) => {
         const isDecoy = p.reason === 'moved-on-decoy';
@@ -332,6 +314,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.clearRect(0, 0, canvas.width, canvas.height);
+          world?.frame(ctx, canvas.width, canvas.height, performance.now());
           const cueType = hudRef.current.activeCueType;
           if (lm && cueType && cueType !== 'decoy') {
             // Side-on prone the two wrists/elbows/shoulders overlap, so ONE
@@ -357,7 +340,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               ctx.globalAlpha = r.alpha;
               ctx.beginPath();
               ctx.arc(cx, cy, Math.max(10, canvas.width * 0.025), 0, Math.PI * 2);
-              ctx.strokeStyle = cueType === 'low' ? '#FF7A45' : '#7DE3FF';
+              ctx.strokeStyle = cueType === 'low' ? NAGADA_DUEL_THEME.scene.spotlightColor : NAGADA_DUEL_THEME.spotlightHigh;
               ctx.lineWidth = 3;
               if (!reducedMotionRef.current) {
                 ctx.shadowColor = ctx.strokeStyle;
@@ -366,17 +349,15 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               ctx.stroke();
               ctx.restore();
             }
+            // The arc beside the working wrists — the engine's own live range fraction, unchanged.
+            const fill = arcFillFrom(hudRef.current.liveRangeFrac);
+            const ring = rendered[0];
+            if (fill !== null && ring) {
+              drawRangeArc(ctx, ring.x * canvas.width, ring.y * canvas.height, canvas.width * 0.045, fill,
+                cueType === 'low' ? NAGADA_DUEL_THEME.scene.spotlightColor : NAGADA_DUEL_THEME.spotlightHigh,
+                ring.alpha, reducedMotionRef.current);
+            }
           }
-          if (!reducedMotionRef.current) particles.update(16);
-          particles.forEachActive((p) => {
-            ctx.save();
-            ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-            ctx.fillStyle = '#FFC15E';
-            ctx.beginPath();
-            ctx.arc(p.x * canvas.width, p.y * canvas.height, 3, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-          });
         }
       }
       animFrameId = requestAnimationFrame(funRenderLoop);
@@ -479,25 +460,30 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       const totalPoints = rawData.baseScore + rawData.bonusScore;
       const rawScore = Math.round(Math.min(100, Math.max(0, (totalPoints / TOTAL_CEILING) * 100)));
       setPhase('done');
-      if (funEnabled) {
-        const rangaTilakEarned = rawData.embersCollected >= NAGADA_DUEL_THEME.rangaTilakThreshold;
-        const extra = {
-          rangaTilakEarned,
-          embers: rawData.embersCollected,
-          liveAnswered: rawData.liveCuesAnswered + rawData.stormCuesAnswered,
-        };
-        try {
-          const shelf = recordRun(TROPHY_SHELF_GAME_ID, { score: rawScore, pinsEarnedThisRun: rangaTilakEarned ? 1 : 0 });
-          setEndScreenExtra({ shelf, ...extra });
-        } catch {
-          setEndScreenExtra({ shelf: getTrophyShelf(TROPHY_SHELF_GAME_ID), ...extra });
-        }
-      }
-      onCompleteRef.current({
+      const result: GameResult = {
         rawScore,
         duration: GAME.DURATION_MS / 1000,
         rawData: rawData as unknown as Record<string, unknown>,
-      });
+      };
+      if (funEnabled) {
+        const rangaTilakEarned = rawData.embersCollected >= NAGADA_DUEL_THEME.rangaTilakThreshold;
+        const prevBest = getTrophyShelf(TROPHY_SHELF_GAME_ID).bestScore;
+        let shelf: TrophyShelfRecord;
+        try {
+          shelf = recordRun(TROPHY_SHELF_GAME_ID, { score: rawScore, pinsEarnedThisRun: rangaTilakEarned ? 1 : 0 });
+        } catch {
+          shelf = getTrophyShelf(TROPHY_SHELF_GAME_ID);
+        }
+        setEndScreenExtra({
+          shelf, rangaTilakEarned, embers: rawData.embersCollected,
+          liveAnswered: rawData.liveCuesAnswered + rawData.stormCuesAnswered,
+          score: rawScore, isNewBest: rawScore > prevBest,
+        });
+        // The end screen is shown first; the results card follows when it hands over.
+        pendingResultRef.current = result;
+        return;
+      }
+      onCompleteRef.current(result);
     }
 
     engines.calib = createCalibrationEngine({
@@ -537,7 +523,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         activityStarted = true;
         void acquireWakeLock();
         engines.activity!.startGame(calData);
-        if (funEnabled) { animFrameId = requestAnimationFrame(funRenderLoop); }
+        if (funEnabled) { world?.start(performance.now()); animFrameId = requestAnimationFrame(funRenderLoop); }
       },
     }, bus);
 
@@ -634,22 +620,33 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       engines.activity?.stop();
       stopDetLoop();
       if (animFrameId !== null) { cancelAnimationFrame(animFrameId); animFrameId = null; }
+      world?.dispose();
       bus.removeAllListeners();
       if (stream) stream.getTracks().forEach(t => t.stop());
     };
   }, [funEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Hands the finished round to the parent (the results card) — once, after the end screen. */
+  function deliverResult(): void {
+    if (deliveredRef.current) return;
+    const r = pendingResultRef.current;
+    if (!r) return;
+    deliveredRef.current = true;
+    onCompleteRef.current(r);
+  }
+
   const showCalibOverlay = phase === 'init' || phase === 'loading' || phase === 'calib';
   const showHUD          = phase === 'playing';
   const currentAct = NAGADA_DUEL_THEME.acts[actState.actIndex];
 
-  // Cosmetic surprises: purely presentational, driven off the HUD's own round
-  // clock, confined to COSMETIC_SAFE_WINDOWS (between cues, never in the
-  // storm) and drawn off-centre. Never read by anything that scores.
   const elapsedMs = GAME.DURATION_MS - hud.remainingMs;
-  const activeCosmetic = cosmetics.find(
-    (c) => elapsedMs >= c.atMs && elapsedMs < c.atMs + COSMETIC_VISIBLE_MS,
-  );
+  const bodyMapShown: BodyMapState = hud.activeCueType === 'decoy'
+    ? bodyMapStateFor([...NAGADA_DUEL_THEME.decoyBodyMap.bodyRegions], NAGADA_DUEL_THEME.decoyBodyMap.bodyLabel)
+    : hud.activeCueType === 'low'
+      ? bodyMapStateFor([...NAGADA_DUEL_THEME.jointMap.low.bodyRegions], NAGADA_DUEL_THEME.jointMap.low.bodyLabel)
+      : hud.activeCueType === 'high'
+        ? bodyMapStateFor([...NAGADA_DUEL_THEME.jointMap.high.bodyRegions], NAGADA_DUEL_THEME.jointMap.high.bodyLabel)
+        : bodyMapState;
 
   return (
     <div className="relative w-full bg-black overflow-hidden" style={{ height: '100dvh' }}>
@@ -749,57 +746,18 @@ export function GameLayer({ onComplete }: GameLayerProps) {
                 </p>
               )}
 
-              {/* Mini body map — always visible, even during a decoy (when
-                  the spotlight ring is off entirely). */}
-              <div
-                className="absolute z-20 rounded-lg bg-black/50 px-3 py-2 pointer-events-none"
-                style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', left: '16px' }}
-              >
-                <p className="text-[18px] font-semibold text-white">
-                  {hud.activeCueType === 'decoy'
-                    ? NAGADA_DUEL_THEME.decoyBodyMap.bodyLabel
-                    : hud.activeCueType === 'low'
-                      ? NAGADA_DUEL_THEME.jointMap.low.bodyLabel
-                      : hud.activeCueType === 'high'
-                        ? NAGADA_DUEL_THEME.jointMap.high.bodyLabel
-                        : bodyMapState.label}
-                </p>
-              </div>
-
-              {/* Range gauge readout — how far the position has travelled
-                  toward the active cue's target, the SAME signal detection
-                  reads. Never shown during a decoy (no target to gauge
-                  toward). The ring itself is drawn on funCanvasRef with the
-                  same transform. */}
-              {hud.liveRangeFrac !== null && (
-                <div
-                  className="absolute z-20 rounded-lg bg-black/50 px-3 py-1 pointer-events-none"
-                  style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', right: '16px' }}
-                >
-                  <p className="text-[18px] font-semibold text-white">
-                    {Math.round(rangeGaugePercent(hud.liveRangeFrac, 1) ?? 0)}%
-                  </p>
-                </div>
-              )}
-
-              {/* Streak meter — charging toward the next ember. Shape AND
-                  fill, never colour alone. */}
-              <div
-                className="absolute z-20 flex items-center gap-1.5 pointer-events-none"
-                style={{ top: `calc(${HUD_ROW2_TOP_CSS} + 40px)`, left: '16px' }}
-              >
-                {Array.from({ length: NAGADA_DUEL_THEME.streakWindow }, (_, i) => (
-                  <span
-                    key={i}
-                    className="block rounded-full"
-                    style={{
-                      width: 8, height: 8,
-                      background: i < streakState.progress ? '#FF7A45' : 'rgba(255,255,255,0.25)',
-                      border: i < streakState.progress ? '1px solid #FFFFFF' : '1px solid rgba(255,255,255,0.35)',
-                    }}
-                  />
-                ))}
-              </div>
+              {/* The world's DOM pieces: body map (front + back), the ember meter charging, the
+                  ember tally that pops, and the short caption ("Almost!", "Steady!"). The range
+                  arc is drawn on the fun canvas beside the working wrists. */}
+              <WorldOverlay
+                scene={NAGADA_DUEL_THEME.scene}
+                bodyMap={bodyMapShown}
+                streak={{ progress: streakState.progress, window: NAGADA_DUEL_THEME.streakWindow }}
+                streakLabel="Ember charge"
+                collect={{ count: worldUi.collectCount, max: REACHABLE_EMBERS, popKey: worldUi.popKey }}
+                caption={worldUi.caption}
+                reducedMotion={reducedMotion}
+              />
 
               {/* Fire tug-of-war — display only, never a score. Soft
                   catch-up: every clean answer pushes it toward the
@@ -827,18 +785,6 @@ export function GameLayer({ onComplete }: GameLayerProps) {
                 </p>
               )}
 
-              {/* Replay variety: 2-3 seeded cosmetic events per run, only in
-                  the gaps between cue windows, never during the Chingari
-                  Toofan storm, never at screen centre, never loud. */}
-              {activeCosmetic && (
-                <p
-                  className="absolute z-10 text-[18px] font-medium text-white/85 bg-black/40 rounded-lg px-3 py-1.5 pointer-events-none"
-                  style={{ top: `calc(${HUD_ROW2_TOP_CSS} + 92px)`, right: '16px', maxWidth: '58%' }}
-                >
-                  {COSMETIC_LABELS[activeCosmetic.cosmeticId] ?? activeCosmetic.cosmeticId}
-                </p>
-              )}
-
               {/* Mute toggle, always visible — silences everything. */}
               <button
                 type="button"
@@ -854,26 +800,16 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       )}
 
       {phase === 'done' && funEnabled && endScreenExtra && (
-        <div
-          className="absolute inset-x-4 bottom-28 z-30 flex flex-col items-center gap-1 rounded-xl bg-black/70 px-4 py-3 text-center pointer-events-none"
-          data-testid="nagada-end-screen"
-        >
-          {endScreenExtra.rangaTilakEarned && (
-            <p className="text-[18px] font-black text-[color:var(--gold)]">The Ranga Tilak earned!</p>
-          )}
-          <p className="text-[18px] text-white">
-            {endScreenExtra.embers} {endScreenExtra.embers === 1 ? 'ember' : 'embers'} ·{' '}
-            {endScreenExtra.liveAnswered} clean {endScreenExtra.liveAnswered === 1 ? 'answer' : 'answers'}
-          </p>
-          <p className="text-[18px] text-white/90" aria-label={`Trophy shelf: ${endScreenExtra.shelf.pinsCollected} Tilaks earned, best score ${endScreenExtra.shelf.bestScore}`}>
-            <span aria-hidden="true" className="mr-1 text-[color:var(--gold)]">
-              {'●'.repeat(Math.min(endScreenExtra.shelf.pinsCollected, 10))}
-              {endScreenExtra.shelf.pinsCollected > 10 ? ` +${endScreenExtra.shelf.pinsCollected - 10}` : ''}
-            </span>
-            Tilaks earned: {endScreenExtra.shelf.pinsCollected} · Your best so far: {endScreenExtra.shelf.bestScore}
-          </p>
-          <p className="text-[18px] text-white/80">Perform again to beat your best.</p>
-        </div>
+        <WorldEndScreen
+          scene={NAGADA_DUEL_THEME.scene}
+          gameName={GAME_NAME}
+          haul={{ count: endScreenExtra.embers, max: REACHABLE_EMBERS }}
+          earned={endScreenExtra.rangaTilakEarned ? NAGADA_DUEL_THEME.earnedItem : null}
+          best={{ bestScore: endScreenExtra.shelf.bestScore, thisScore: endScreenExtra.score, isNewBest: endScreenExtra.isNewBest }}
+          reducedMotion={reducedMotion}
+          onPerformAgain={() => { if (typeof window !== 'undefined') window.location.reload(); }}
+          onContinue={deliverResult}
+        />
       )}
 
       {/* ?debug=1 — diagnostics overlay. Read-only; window.__KRIYA_DIAG()
@@ -894,7 +830,6 @@ cue type   ${hud.activeCueType ?? '-'}
 range      ${hud.liveRangeFrac === null ? '-' : `${Math.round(hud.liveRangeFrac * 100)}%`}
 storm      ${hud.stormActive}
 ceilings   ${TEN_WORLDS_BASE_CEILING}/${BONUS_CEILING}/${TOTAL_CEILING}
-cosmetics  ${cosmetics.map((c) => `${c.cosmeticId}@${Math.round(c.atMs)}`).join(', ') || '-'}
 reps       ${lastRawDataRef.current?.repLog.length ?? 0} logged
 __KRIYA_DIAG() for the full dump`}
         </pre>

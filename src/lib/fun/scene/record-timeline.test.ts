@@ -177,6 +177,28 @@ adapters.push({
   },
 });
 
+adapters.push({
+  slug: 'nagada-duel',
+  async run({ clock, bus, begin, frame }) {
+    const h = await import('@/games/nagada-duel/test-helpers');
+    const harness = h.makeActivityHarness(bus);
+    begin();
+    harness.engine.startGame(h.fixtureCalibrationData());
+    for (let t = 0; t <= 35000; t += 20) {
+      if (harness.onComplete.mock.calls.length > 0) break;
+      clock.advance(20);
+      const lm = h.cleanPerformerFrame(t);
+      harness.feed(lm);
+      const calls = harness.onHUDUpdate.mock.calls;
+      frame(lm, (calls.length ? calls[calls.length - 1][0] : {}) as unknown as Record<string, unknown>);
+    }
+  },
+  joint(lm) {
+    const a = lm[15]; const b = lm[16];
+    return a && b ? [(a.x + b.x) / 2, (a.y + b.y) / 2] : null;
+  },
+});
+
 const writing = process.env.RECORD_TIMELINES === '1';
 
 describe.skipIf(!writing)('record real-engine event timelines', () => {

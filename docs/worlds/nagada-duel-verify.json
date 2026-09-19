@@ -1,0 +1,46 @@
+{
+  "slug": "nagada-duel",
+  "when": "2026-09-19T15:41:12.383Z",
+  "pixelAudit": {
+    "checked": 6957927,
+    "violations": []
+  },
+  "flash500": {
+    "maxReversalsPerSecond": 0,
+    "samples": 362
+  },
+  "flash250": {
+    "maxReversalsPerSecond": 0,
+    "samples": 241
+  },
+  "perf": {
+    "cpu1x": {
+      "before": {
+        "frames": 481,
+        "avgMs": 0.03816008341659379,
+        "p95Ms": 0.05500000715255737,
+        "maxMs": 0.2550000101327896
+      },
+      "after": {
+        "frames": 481,
+        "avgMs": 0.2299272346769202,
+        "p95Ms": 0.3449999988079071,
+        "maxMs": 0.6050000041723251
+      }
+    },
+    "cpu4x": {
+      "before": {
+        "frames": 481,
+        "avgMs": 0.13357588354490402,
+        "p95Ms": 0.20499999821186066,
+        "maxMs": 0.4150000065565109
+      },
+      "after": {
+        "frames": 203,
+        "avgMs": 0.6891625613120976,
+        "p95Ms": 1.0350000113248825,
+        "maxMs": 2.5550000071525574
+      }
+    }
+  }
+}

@@ -207,6 +207,9 @@ export class SceneRenderer {
   /** The feint: the foe lifts its arm and does not strike; then looks surprised at the steady answer. */
   onFoeSurprise(): void { this.surprise = 1; this.poseFoe.lunge = 1; }
 
+  /** The feint: the foe lifts his stick on a decoy cue and does not strike. */
+  onFoeFeint(): void { this.poseFoe.lunge = 1; }
+
   /** Push the goal during the finale (e.g. the fire races toward the champion). */
   pushGoal(delta: number): void { this.v = clamp01(this.v + delta); }
 

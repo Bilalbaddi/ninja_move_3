@@ -376,6 +376,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     decoysCorrectlyIgnored++;
     _logRep(cue, now, 'clean');
     eventBus?.emit('repScored', { cueId: `decoy-${cue.idx}` });
+    eventBus?.emit('decoyIgnored', { cueId: `decoy-${cue.idx}` });
   }
 
   function _forceExpire(cue: ActiveCue, now: number) {
