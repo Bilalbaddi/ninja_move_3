@@ -222,13 +222,22 @@ export function drawMarchProgressLabel(
   ctx.restore();
 }
 
+function _prefersReducedMotion(): boolean {
+  try {
+    return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch { return false; }
+}
+
 // Wind cue for the Frozen Crossing — drifting streaks across the frame.
+// prefers-reduced-motion: the streaks hold still (same overlay, no drifting).
 export function drawWindCue(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
-  tSec: number,
+  tSecIn: number,
 ): void {
+  const tSec = _prefersReducedMotion() ? 0 : tSecIn;
   ctx.save();
   ctx.globalAlpha = 0.22;
   ctx.strokeStyle = WIND;

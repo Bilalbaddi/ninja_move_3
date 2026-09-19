@@ -19,8 +19,10 @@ import {
   footSlidePose, bothKneesLiftedPose, saggedHipsPose, scriptedSlowMarcherPerformer, scriptedPelvisRockPerformer,
   scriptedOppositeSidePerformer, sideForIndex, mirroredBaseSchedule, restBridgePose, bridgePose,
   fixtureCalibrationData, marchWithNaturalTiltPose, _liftAndReturnFrac,
-  BASE_MARCH_COUNT, FROZEN_START_MS,
+  BASE_MARCH_COUNT, FROZEN_START_MS, REACHABLE_FROZEN, PTS_BASE, PTS_CRYSTAL, PTS_FROZEN, MAX_CRYSTALS,
+  naturalTiltPerformer, realisticFrozenCrossingPerformer, slowWholeRoundPerformer,
 } from './test-helpers';
+import type { RawLandmark } from '@/lib/testing/pose-landmarks';
 import type { RawGameData } from './types';
 
 describe('zanskar-ice-crossing march state machine', () => {
@@ -78,12 +80,64 @@ describe('zanskar-ice-crossing march state machine', () => {
     expect(raw.cleanMarchesCompleted).toBe(BASE_MARCH_COUNT);
   });
 
-  it('a slow marcher who just barely makes each march\'s real window still scores cleanly', () => {
+  it.each<JitterLevel | 'none'>(['none', 'light'])(
+    "a slow marcher who just barely makes each march's real window scores EXACTLY every march (%s noise)",
+    (level) => {
+      clock = installFakeClock(0);
+      const h = makeActivityHarness();
+      const perf = scriptedSlowMarcherPerformer();
+      const rand = seededRandom(3);
+      driveRound(clock, h, (t) => (level === 'none' ? perf(t) : applyJitter(perf(t), level, rand)));
+      const raw = h.onComplete.mock.calls[0][0] as RawGameData;
+      expect(raw.cleanMarchesCompleted).toBe(BASE_MARCH_COUNT);
+    },
+  );
+
+  it('a slow marcher through the WHOLE round (base + Frozen Crossing) scores every base march and every reachable Frozen march', () => {
     clock = installFakeClock(0);
     const h = makeActivityHarness();
-    driveRound(clock, h, scriptedSlowMarcherPerformer());
+    driveRound(clock, h, slowWholeRoundPerformer());
     const raw = h.onComplete.mock.calls[0][0] as RawGameData;
-    expect(raw.cleanMarchesCompleted).toBeGreaterThanOrEqual(BASE_MARCH_COUNT - 1);
+    expect(raw.cleanMarchesCompleted).toBe(BASE_MARCH_COUNT);
+    expect(raw.frozenCrossingMarchesCompleted).toBe(REACHABLE_FROZEN);
+  });
+
+  it('a realistic Frozen Crossing (slower ramp + natural tilt on every march) scores every reachable march', () => {
+    clock = installFakeClock(0);
+    const h = makeActivityHarness();
+    driveRound(clock, h, realisticFrozenCrossingPerformer());
+    const raw = h.onComplete.mock.calls[0][0] as RawGameData;
+    expect(raw.cleanMarchesCompleted).toBe(BASE_MARCH_COUNT);
+    expect(raw.frozenCrossingMarchesCompleted).toBe(REACHABLE_FROZEN);
+  });
+
+  it('a natural small pelvis tilt on every march still scores every march at none and light noise', () => {
+    for (const level of ['none', 'light'] as const) {
+      clock = installFakeClock(0);
+      const h = makeActivityHarness();
+      const perf = naturalTiltPerformer();
+      const rand = seededRandom(5);
+      driveRound(clock, h, (t) => (level === 'none' ? perf(t) : applyJitter(perf(t), level, rand)));
+      const raw = h.onComplete.mock.calls[0][0] as RawGameData;
+      expect(raw.cleanMarchesCompleted).toBe(BASE_MARCH_COUNT);
+      clock.restore();
+    }
+  });
+
+  it('the clean perfect trace is exactly the golden trace (detection changes must never move it)', () => {
+    clock = installFakeClock(0);
+    const h = makeActivityHarness();
+    driveRound(clock, h, (t) => cleanPerformerFrame(t));
+    const raw = h.onComplete.mock.calls[0][0] as RawGameData;
+    expect(raw.cleanMarchesCompleted).toBe(BASE_MARCH_COUNT);
+    expect(raw.frozenCrossingMarchesCompleted).toBe(REACHABLE_FROZEN);
+    expect(raw.iceCrystalsCollected).toBe(MAX_CRYSTALS);
+    expect(raw.baseScore).toBe(BASE_MARCH_COUNT * PTS_BASE);
+    expect(raw.bonusScore).toBe(MAX_CRYSTALS * PTS_CRYSTAL + REACHABLE_FROZEN * PTS_FROZEN);
+    // First rep of the golden trace (recorded from the pre-Z3 engine; the
+    // noiseless trace is unchanged by the baseline smoothing).
+    expect(raw.repLog[0]).toMatchObject({ mode: 'base', idx: 0, side: 'left', cueElapsedMs: 500, reachedAtMs: 560, result: 'clean' });
+    expect(raw.repLog[0].peakSignal).toBeCloseTo(0.63, 10); // full lift = 1.8 x MARCH_ANGLE_THRESHOLD_RAD (0.35), noiseless;
   });
 
   it('motion before a cue has no effect — a march that "started" before its window is not credited early or twice', () => {
@@ -110,48 +164,61 @@ describe('zanskar-ice-crossing compensation-gap finding: pelvis rock / whole-bod
     const h = makeActivityHarness();
     driveRound(clock, h, scriptedPelvisRockPerformer());
     const raw = h.onComplete.mock.calls[0][0] as RawGameData;
-    // eslint-disable-next-line no-console
-    console.log(`[compensation] pelvis-rock-only, no noise: ${raw.cleanMarchesCompleted}/${BASE_MARCH_COUNT} false-positive clean marches`);
     expect(raw.cleanMarchesCompleted).toBe(0);
   });
 
-  // OPEN ITEM (logged for the final report, not silently hidden): under
-  // 'light' and 'medium' jitter the fix holds at exactly 0 false positives.
-  // Under 'heavy' jitter (an extreme, worst-case sigma — see
-  // @/lib/testing/noise's JITTER_SIGMA table), a SUSTAINED adversarial
-  // pelvis-rock hold can rarely (observed: 1/20 on this seed) cross the
-  // threshold by pure per-frame noise coincidence for a long enough run of
-  // consecutive frames to satisfy MARCH_HOLD_MS — this is generic sensor
-  // noise, not the compensation trick itself (which the fix does defeat:
-  // the trick's OWN signal stays at ~0 regardless of hold duration). Two
-  // tuning attempts (raising MARCH_ANGLE_THRESHOLD_RAD) did not eliminate
-  // it without unjustified extra margin, so per the build prompt's timebox
-  // rule this is reported, not force-gated to 0, and flagged to Govind.
-  it.each(['light', 'medium'] as JitterLevel[])(
-    'stays at 0 false-positive clean marches under %s jitter',
+  // Z3 — heavy-jitter false positives: BEFORE / AFTER (25 seeds, pelvis-rock
+  // with no knee lift, sigma 0.025 = 'heavy'):
+  //   before (single-frame per-mark baseline): 3/25 seeds scored 1 false-positive
+  //     clean march (seeds 6, 7, 10) -> the old assertion could only say <= 1.
+  //   after  (per-mark baseline = mean of the last GAME.BASELINE_WINDOW_MS of
+  //     frames): 0/25 seeds score anything. Cause: one noisy frame at the
+  //     moment a mark activated used to bake a persistent offset into the
+  //     signal for that whole march; averaging removes it.
+  // Genuine performer under the same change (25 seeds, clean marches out of 20,
+  // summed): none/light 500 -> 500 (unchanged, 20 every seed);
+  //   medium 336 -> 439 (13.4 -> 17.6 per run, improved);
+  //   heavy   86 ->  51 (sigma 0.025 is ~17% of a thigh length: both before and
+  //     after, a genuine run is noise-dominated there; reported, not gated).
+  const SEEDS_25 = Array.from({ length: 25 }, (_, i) => i + 1);
+  const MEDIUM_GENUINE_TOTAL_BEFORE_Z3 = 336;
+
+  function runOnce(perf: (t: number) => RawLandmark[], level: JitterLevel | 'none', seed: number): RawGameData {
+    clock = installFakeClock(0);
+    const h = makeActivityHarness();
+    const rand = seededRandom(seed);
+    driveRound(clock, h, (t) => (level === 'none' ? perf(t) : applyJitter(perf(t), level, rand)));
+    const raw = h.onComplete.mock.calls[0][0] as RawGameData;
+    clock.restore();
+    return raw;
+  }
+
+  it.each(['none', 'light', 'medium', 'heavy'] as (JitterLevel | 'none')[])(
+    'pelvis-rock with no knee lift scores EXACTLY 0 at %s noise across 25 seeds',
     (level) => {
-      clock = installFakeClock(0);
-      const h = makeActivityHarness();
-      const perf = scriptedPelvisRockPerformer();
-      const rand = seededRandom(7);
-      driveRound(clock, h, (t) => applyJitter(perf(t), level, rand));
-      const raw = h.onComplete.mock.calls[0][0] as RawGameData;
-      // eslint-disable-next-line no-console
-      console.log(`[compensation] pelvis-rock-only, ${level} jitter: ${raw.cleanMarchesCompleted}/${BASE_MARCH_COUNT} false-positive clean marches`);
-      expect(raw.cleanMarchesCompleted).toBe(0);
+      const totals = SEEDS_25.map((seed) => runOnce(scriptedPelvisRockPerformer(), level, seed).cleanMarchesCompleted);
+      expect(totals.reduce((a, b) => a + b, 0)).toBe(0);
     },
   );
 
-  it('heavy jitter: false positives stay rare (<=1/20), reported as an open item rather than force-gated to 0', () => {
-    clock = installFakeClock(0);
-    const h = makeActivityHarness();
-    const perf = scriptedPelvisRockPerformer();
-    const rand = seededRandom(7);
-    driveRound(clock, h, (t) => applyJitter(perf(t), 'heavy', rand));
-    const raw = h.onComplete.mock.calls[0][0] as RawGameData;
-    // eslint-disable-next-line no-console
-    console.log(`[compensation][OPEN ITEM] pelvis-rock-only, heavy jitter: ${raw.cleanMarchesCompleted}/${BASE_MARCH_COUNT} false-positive clean marches`);
-    expect(raw.cleanMarchesCompleted).toBeLessThanOrEqual(1);
+  it('the seed-7 heavy-jitter pelvis-rock run (the previously documented open item) now scores 0', () => {
+    const raw = runOnce(scriptedPelvisRockPerformer(), 'heavy', 7);
+    expect(raw.cleanMarchesCompleted).toBe(0);
+  });
+
+  it('every genuine run still scores all 20 at none and light noise (zero lost reps)', () => {
+    for (const level of ['none', 'light'] as const) {
+      for (const seed of [1, 2, 3, 4, 5]) {
+        expect(runOnce(cleanPerformerFrame, level, seed).cleanMarchesCompleted).toBe(BASE_MARCH_COUNT);
+      }
+    }
+  });
+
+  it('medium noise: genuine marching improved versus the pre-Z3 single-frame baseline (sum over 25 seeds)', () => {
+    const total = SEEDS_25
+      .map((seed) => runOnce(cleanPerformerFrame, 'medium', seed).cleanMarchesCompleted)
+      .reduce((a, b) => a + b, 0);
+    expect(total).toBeGreaterThan(MEDIUM_GENUINE_TOTAL_BEFORE_Z3);
   });
 });
 
@@ -220,8 +287,6 @@ describe('zanskar-ice-crossing hip-line hover (flicker fix)', () => {
       });
     }, 20, cal);
     const raw = h.onComplete.mock.calls[0][0] as RawGameData;
-    // eslint-disable-next-line no-console
-    console.log(`[hip-hover fix] single-frame dip: ${raw.cleanMarchesCompleted}/${BASE_MARCH_COUNT} still clean`);
     expect(raw.cleanMarchesCompleted).toBe(BASE_MARCH_COUNT);
   });
 
@@ -273,6 +338,26 @@ describe('zanskar-ice-crossing lifecycle (no new features needed)', () => {
     clock = installFakeClock(0);
     const h = makeActivityHarness();
     h.engine.startGame(fixtureCalibrationData());
+    expect(getPausableActivity()).toBe(h.engine);
+    h.engine.stop();
+    expect(getPausableActivity()).toBeNull();
+  });
+
+  it('G4: a double-tapped Start starts exactly once (second startGame is ignored, the round is not re-seeded)', () => {
+    clock = installFakeClock(0);
+    const h = makeActivityHarness();
+    h.engine.startGame(fixtureCalibrationData());
+    clock.advance(400);
+    h.feed(restBridgePose());
+    h.engine.startGame(fixtureCalibrationData()); // the second tap
+    h.engine.startGame(fixtureCalibrationData()); // and a third
+    // Exactly one fresh "0/20, full clock" reset push, from the first start.
+    const resetPushes = h.onHUDUpdate.mock.calls.filter((c) => c[0].remainingMs === 30000 && c[0].countValue === 0).length;
+    expect(resetPushes).toBe(1);
+    clock.advance(20);
+    h.feed(restBridgePose());
+    const last = h.onHUDUpdate.mock.calls[h.onHUDUpdate.mock.calls.length - 1][0];
+    expect(last.remainingMs).toBeLessThan(30000); // the round clock was not restarted
     expect(getPausableActivity()).toBe(h.engine);
     h.engine.stop();
     expect(getPausableActivity()).toBeNull();

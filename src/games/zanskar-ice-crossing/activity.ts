@@ -109,6 +109,10 @@ export const GAME = {
   // clearly back above a smaller margin, so the amber/blue indicator doesn't
   // chatter for a patient hovering right at the line.
   HIP_LINE_DISPLAY_CLEAR_K: 0.5,
+  // Z3 — per-mark thigh-angle baselines are the mean of the last
+  // BASELINE_WINDOW_MS of frames (not one single frame), so a single noisy
+  // frame at activation cannot bake a persistent offset into the signal.
+  BASELINE_WINDOW_MS: 160,
 };
 
 type Side = 'left' | 'right';
@@ -167,6 +171,16 @@ export function _buildFrozenSchedule(): ScheduledMark[] {
   return _buildSchedule(GAME.FROZEN_MARCH_COUNT, GAME.FROZEN_START_MS, GAME.FROZEN_END_MS, GAME.FROZEN_WINDOW_MIN_BUFFER, GAME.FROZEN_WINDOW_CAP);
 }
 
+/**
+ * How many Frozen Crossing marches can actually resolve: the schedule's last
+ * mark lands exactly on FROZEN_END_MS and is preempted the same frame (see
+ * scoring.ts's REACHABLE_FROZEN_MARCHES doc comment — a policy item, the cue
+ * schedule is intentionally NOT changed). Everything patient-facing (HUD,
+ * report, ceilings) reads this derived count, never the nominal
+ * GAME.FROZEN_MARCH_COUNT.
+ */
+export const REACHABLE_FROZEN_MARCHES = _buildFrozenSchedule().filter((m) => m.timeMs < GAME.FROZEN_END_MS).length;
+
 function _getRoles(lm: NormalizedLandmark[]): LandmarkRoles | null {
   const vis = (l: NormalizedLandmark | undefined) => (l?.visibility ?? 0) >= GAME.VIS_MIN;
   const ls = lm[11], rs = lm[12], lh = lm[23], rh = lm[24];
@@ -187,6 +201,14 @@ function _angleDiff(a: number, b: number): number {
   while (d > Math.PI) d -= Math.PI * 2;
   while (d < -Math.PI) d += Math.PI * 2;
   return Math.abs(d);
+}
+interface AngleSample { t: number; left: number; right: number; }
+
+/** Circular mean of angles (safe near +/-PI). */
+function _meanAngle(vals: number[]): number {
+  let sx = 0, sy = 0;
+  for (const v of vals) { sx += Math.cos(v); sy += Math.sin(v); }
+  return Math.atan2(sy, sx);
 }
 function _sideAngles(roles: LandmarkRoles, side: Side): { march: number; plant: number } {
   const marchHip = side === 'left' ? roles.leftHip : roles.rightHip;
@@ -279,7 +301,28 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   let hipLineDownDisplay = false;
   let lastPhaseIndex = -1;
 
+  // Z3 — recent per-frame thigh angles, used only to smooth the per-mark
+  // baseline (see GAME.BASELINE_WINDOW_MS).
+  let angleSamples: AngleSample[] = [];
+
+  function _recordAngles(roles: LandmarkRoles, now: number) {
+    angleSamples.push({
+      t: now,
+      left: _thighAngle(roles.leftHip, roles.leftKnee),
+      right: _thighAngle(roles.rightHip, roles.rightKnee),
+    });
+    while (angleSamples.length > 1 && now - angleSamples[0].t > GAME.BASELINE_WINDOW_MS) angleSamples.shift();
+  }
+
+  function _baselineAngles(side: Side, roles: LandmarkRoles): { march: number; plant: number } {
+    if (angleSamples.length === 0) return _sideAngles(roles, side);
+    const l = _meanAngle(angleSamples.map((a) => a.left));
+    const r = _meanAngle(angleSamples.map((a) => a.right));
+    return side === 'left' ? { march: l, plant: r } : { march: r, plant: l };
+  }
+
   function _resetState() {
+    angleSamples = [];
     baseSchedule = _buildBaseSchedule();
     baseIdx = 0; activeBase = null;
     frozenSchedule = _buildFrozenSchedule();
@@ -337,7 +380,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
 
   function _activateBase(idx: number, now: number, roles: LandmarkRoles) {
     const s = baseSchedule[idx];
-    const angles = _sideAngles(roles, s.side);
+    const angles = _baselineAngles(s.side, roles);
     activeBase = {
       idx, side: s.side, startMs: now, deadlineMs: now + s.windowMs, lifting: false, liftStartMs: 0,
       resolved: false, hipDownSinceMs: null,
@@ -370,6 +413,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   }
 
   function _processBase(roles: LandmarkRoles, hipMidY: number, now: number, elapsed: number) {
+    _recordAngles(roles, now);
     while (baseIdx < baseSchedule.length && baseSchedule[baseIdx].timeMs <= elapsed) {
       if (activeBase && !activeBase.resolved) _resolveBaseFault(activeBase, now, 'preempted');
       _activateBase(baseIdx, now, roles);
@@ -402,7 +446,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
 
   function _activateFrozen(idx: number, now: number, roles: LandmarkRoles) {
     const s = frozenSchedule[idx];
-    const angles = _sideAngles(roles, s.side);
+    const angles = _baselineAngles(s.side, roles);
     activeFrozen = {
       idx, side: s.side, startMs: now, deadlineMs: now + s.windowMs, lifting: false, liftStartMs: 0,
       resolved: false, hipDownSinceMs: null,
@@ -432,6 +476,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   }
 
   function _processFrozen(roles: LandmarkRoles, hipMidY: number, now: number, elapsed: number) {
+    _recordAngles(roles, now);
     while (frozenIdx < frozenSchedule.length && frozenSchedule[frozenIdx].timeMs <= elapsed) {
       if (activeFrozen && !activeFrozen.resolved) _resolveFrozenFault(activeFrozen, now, 'preempted');
       _activateFrozen(frozenIdx, now, roles);
@@ -563,7 +608,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     drawCrystalHUD(ctx, w, iceCrystalsCollected, GAME.MAX_CRYSTALS);
 
     const label = frozenTriggered && !frozenEnded
-      ? `The Frozen Crossing · ${frozenCrossingMarchesCompleted}/${GAME.FROZEN_MARCH_COUNT}`
+      ? `The Frozen Crossing · ${frozenCrossingMarchesCompleted}/${REACHABLE_FROZEN_MARCHES}`
       : `March ${Math.min(cleanMarchesCompleted + hipSagFaults + (frozenTriggered ? 0 : 1), GAME.BASE_MARCH_COUNT)}/${GAME.BASE_MARCH_COUNT}`;
     drawMarchProgressLabel(ctx, w, h, label);
 
@@ -596,6 +641,9 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
 
   const engine: ActivityEngine = {
     startGame(calData: CalibrationData) {
+      // G4 — a double-tapped Start (or a second calibration-complete) must not
+      // re-seed the round, restart the clock or double-register the engine.
+      if (running) return;
       running = true;
       clock.start();
       framingProbe.reset();

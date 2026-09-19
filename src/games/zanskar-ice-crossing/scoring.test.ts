@@ -23,19 +23,20 @@ vi.mock('./audio', () => ({
   speak: vi.fn(), cancelAllSpeech: vi.fn(), playCalibrationBeep: vi.fn(), playRisingTone: vi.fn(),
 }));
 
-import { computeZanskarIceCrossingScore, BONUS_CEILING } from './scoring';
+import {
+  computeZanskarIceCrossingScore, BONUS_CEILING, REACHABLE_CRYSTALS, REACHABLE_FROZEN_MARCHES,
+} from './scoring';
 import { TEN_WORLDS_BASE_CEILING } from '@/lib/scoring/ten-worlds-spine';
 import { installFakeClock, type FakeClock } from '@/lib/testing/fake-clock';
 import {
   makeActivityHarness, driveRound, cleanPerformerFrame, scriptedBasePerformer, staticBridgePose,
   alwaysLeftLegPerformer,
-  BASE_MARCH_COUNT, STREAK_WINDOW, MAX_CRYSTALS, FROZEN_MARCH_COUNT,
+  BASE_MARCH_COUNT,
   PTS_BASE, PTS_CRYSTAL, PTS_FROZEN,
 } from './test-helpers';
 import type { RawGameData } from './types';
 
-const REACHABLE_CRYSTALS = Math.min(MAX_CRYSTALS, Math.floor(BASE_MARCH_COUNT / STREAK_WINDOW));
-const REACHABLE_FROZEN_MARCHES_EXPECTED = FROZEN_MARCH_COUNT - 1; // see scoring.ts doc comment
+const REACHABLE_FROZEN_MARCHES_EXPECTED = REACHABLE_FROZEN_MARCHES; // imported from scoring.ts, never re-derived here
 const DERIVED_BASE_CEILING = BASE_MARCH_COUNT * PTS_BASE;
 const DERIVED_BONUS_CEILING = REACHABLE_CRYSTALS * PTS_CRYSTAL + REACHABLE_FROZEN_MARCHES_EXPECTED * PTS_FROZEN;
 const DERIVED_TOTAL_CEILING = DERIVED_BASE_CEILING + DERIVED_BONUS_CEILING;
@@ -180,7 +181,7 @@ describe('zanskar-ice-crossing scoring behaviour', () => {
     };
     const perfect: RawGameData = {
       cleanMarchesCompleted: BASE_MARCH_COUNT, hipSagFaults: 0, iceCrystalsCollected: REACHABLE_CRYSTALS,
-      frozenCrossingMarchesCompleted: FROZEN_MARCH_COUNT, longestCleanStreak: BASE_MARCH_COUNT,
+      frozenCrossingMarchesCompleted: REACHABLE_FROZEN_MARCHES_EXPECTED, longestCleanStreak: BASE_MARCH_COUNT,
       consecutiveMissedCrystalWindows: 0, baseScore: DERIVED_BASE_CEILING, bonusScore: DERIVED_BONUS_CEILING,
       earlyMarches: 10, lateMarches: 10, repLog: [],
     };

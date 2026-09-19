@@ -66,14 +66,14 @@ export const zanskarIceCrossingConfig: GameConfig = {
     subtitle: 'A hip-raised bridge with alternating knee marches. Lift, hold level, and march toward each glowing mark.',
     quickSteps: [
       'Lie on your back with your knees bent and feet planted on the floor, full body visible.',
-      'Angle your camera to see you from the side — this game reads hip height, which a side-on view sees far more clearly than a straight-on one.',
+      'Angle your camera to see you from the side — this activity reads hip height, which a side-on view sees far more clearly than a straight-on one.',
       'Lift your hips into a bridge and hold them raised and level throughout.',
       'A glowing mark lights above one knee — lift that knee toward it, then the mark moves to the other knee.',
       'Keep your hips level — sagging below the bridge line at any point during a march means that march is not scored.',
       'Five clean marches in a row earns an ice crystal.',
       'At 0:20, the wind picks up across the ice — the Frozen Crossing — 8 seconds of rapid marches, hips held raised throughout, each worth extra for staying warm through the wind.',
     ],
-    safetyNotice: 'Avoid if you have active pain. Consult a physician first. This is a floor-based game — a mat or soft flooring is recommended; position your camera to see you from the side, not head-on.',
+    safetyNotice: 'Avoid if you have active pain. Consult a physician first. This is a floor-based activity — a mat or soft flooring is recommended; position your camera to see you from the side, not head-on.',
     imageSteps: [
       { image: '/games/zanskar-ice-crossing/step-1.png', caption: 'Lie on your back, knees bent, feet planted', stepTag: 'Step 1' },
       { image: '/games/zanskar-ice-crossing/step-2.png', caption: 'Lift your hips into a bridge and hold', stepTag: 'Step 2' },

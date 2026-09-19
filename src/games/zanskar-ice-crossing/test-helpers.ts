@@ -18,7 +18,7 @@ import { blankFrame, type RawLandmark } from '@/lib/testing/pose-landmarks';
 import { createFakeCanvasContext } from '@/lib/testing/fake-canvas';
 import type { FakeClock } from '@/lib/testing/fake-clock';
 import {
-  createActivityEngine, GAME, _buildBaseSchedule, _buildFrozenSchedule, _sideForIndex,
+  createActivityEngine, GAME, REACHABLE_FROZEN_MARCHES, _buildBaseSchedule, _buildFrozenSchedule, _sideForIndex,
   type ActivityCallbacks, type ActivityEngine,
 } from './activity';
 import type { CalibrationData, HUDState, RawGameData } from './types';
@@ -243,6 +243,9 @@ export const PTS_FROZEN = GAME.PTS_FROZEN;
 export const FROZEN_START_MS = GAME.FROZEN_START_MS;
 export const FROZEN_END_MS = GAME.FROZEN_END_MS;
 export const MARCH_HOLD_MS = GAME.MARCH_HOLD_MS;
+/** Frozen Crossing marches that can actually resolve (see scoring.ts) � the
+ *  ceiling every "genuine performer" assertion should use. */
+export const REACHABLE_FROZEN = REACHABLE_FROZEN_MARCHES;
 
 export const mirroredBaseSchedule = _buildBaseSchedule;
 export const mirroredFrozenSchedule = _buildFrozenSchedule;
@@ -439,4 +442,57 @@ export function driveRound(
     clock.advance(stepMs);
     harness.feed(poseAt(t));
   }
+}
+
+// ── Extra GENUINE profiles (G10) ────────────────────────────────────────
+
+function _activeIdx(all: { timeMs: number }[], elapsedMs: number): number {
+  for (let i = all.length - 1; i >= 0; i--) if (elapsedMs >= all[i].timeMs) return i;
+  return -1;
+}
+
+/** Genuine marcher with a small natural pelvis tilt on EVERY march — the
+ *  "natural small compensation" a real patient always has. Base round only
+ *  (rests through the Frozen Crossing), like scriptedBasePerformer. */
+export function naturalTiltPerformer(tiltFrac = 0.08) {
+  const schedule = mirroredBaseSchedule();
+  return (elapsedMs: number): RawLandmark[] => {
+    if (elapsedMs >= FROZEN_START_MS) return restBridgePose();
+    const idx = _activeIdx(schedule, elapsedMs);
+    if (idx === -1) return restBridgePose();
+    return marchWithNaturalTiltPose(schedule[idx].side, _liftAndReturnFrac(elapsedMs - schedule[idx].timeMs), tiltFrac);
+  };
+}
+
+/** A realistic special moment: the base marches AND the Frozen Crossing are
+ *  performed with a slightly slower ramp and a natural tilt (fast marching in
+ *  the wind is rarely as crisp as the calm marches). */
+export function realisticFrozenCrossingPerformer(tiltFrac = 0.1, rampMs = 60, holdMs = 200) {
+  const base = mirroredBaseSchedule();
+  const frozen = mirroredFrozenSchedule();
+  return (elapsedMs: number): RawLandmark[] => {
+    const all = elapsedMs >= FROZEN_START_MS ? frozen : base;
+    const idx = _activeIdx(all, elapsedMs);
+    if (idx === -1) return restBridgePose();
+    const liftFrac = _liftAndReturnFrac(elapsedMs - all[idx].timeMs, rampMs, holdMs);
+    return marchWithNaturalTiltPose(all[idx].side, liftFrac, tiltFrac);
+  };
+}
+
+/** A slow marcher for the WHOLE round (base + Frozen Crossing) — a 120ms ramp
+ *  and 200ms hold on every march. */
+export function slowWholeRoundPerformer(rampMs = 120, holdMs = 200) {
+  const base = mirroredBaseSchedule();
+  const frozen = mirroredFrozenSchedule();
+  return (elapsedMs: number): RawLandmark[] => {
+    const all = elapsedMs >= FROZEN_START_MS ? frozen : base;
+    const idx = _activeIdx(all, elapsedMs);
+    if (idx === -1) return restBridgePose();
+    const liftFrac = _liftAndReturnFrac(elapsedMs - all[idx].timeMs, rampMs, holdMs);
+    const side = all[idx].side;
+    return bridgePose({
+      leftLiftFrac: side === 'left' ? liftFrac : 0,
+      rightLiftFrac: side === 'right' ? liftFrac : 0,
+    });
+  };
 }

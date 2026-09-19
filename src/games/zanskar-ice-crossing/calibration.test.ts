@@ -152,8 +152,8 @@ describe('zanskar-ice-crossing calibration', () => {
     expect(joints.filter((j) => j.jointLabel !== 'Left ankle').every((j) => j.pass)).toBe(true);
   });
 
-  it('C5: light and medium jitter still passes within a reasonable time', () => {
-    for (const level of ['light', 'medium'] as const) {
+  it('C5: light, medium and heavy jitter still pass within a reasonable time', () => {
+    for (const level of ['light', 'medium', 'heavy'] as const) {
       clock = installFakeClock(0);
       const h = makeHarness();
       h.engine.start();

@@ -12,7 +12,10 @@
  * sparkline still has to fall back to dummyTrend(age) — there is no
  * persistence layer anywhere in this repo to draw real session history from.
  */
-import { computeZanskarIceCrossingScore } from '@/games/zanskar-ice-crossing/scoring';
+import {
+  computeZanskarIceCrossingScore, REACHABLE_CRYSTALS, REACHABLE_FROZEN_MARCHES,
+} from '@/games/zanskar-ice-crossing/scoring';
+import { GAME } from '@/games/zanskar-ice-crossing/activity';
 import type { RawGameData } from '@/games/zanskar-ice-crossing/types';
 import {
   buildTrajectory,
@@ -34,13 +37,28 @@ const PHASES_SENTENCES = {
   unknown: 'Not enough clean marches to read a pattern — check your framing and run it again.',
 };
 
-function frozenCrossingStat(rawData: RawGameData): V6PerfStat {
-  if (rawData.frozenCrossingMarchesCompleted === 0) {
-    return { label: 'The Frozen Crossing', value: '0/8 marched', color: V6.textSec };
+/** Half of the base marches — the "first"/"last" split the phases read uses
+ *  (matches activity.ts's earlyMarches/lateMarches idx<10 split). */
+export const HALF_MARCHES = GAME.BASE_MARCH_COUNT / 2;
+
+/** Ceilings shown on the report, derived from the engine's own constants. The
+ *  Frozen Crossing total is the REACHABLE count (scoring.ts), not the nominal
+ *  GAME.FROZEN_MARCH_COUNT — its last scheduled march can never resolve. */
+export const REPORT_CEILINGS = {
+  marches: GAME.BASE_MARCH_COUNT,
+  crystals: REACHABLE_CRYSTALS,
+  frozen: REACHABLE_FROZEN_MARCHES,
+} as const;
+
+export function frozenCrossingStat(rawData: RawGameData): V6PerfStat {
+  const done = rawData.frozenCrossingMarchesCompleted;
+  const total = REPORT_CEILINGS.frozen;
+  if (done === 0) {
+    return { label: 'The Frozen Crossing', value: `0/${total} marched`, color: V6.textSec };
   }
-  return rawData.frozenCrossingMarchesCompleted === 8
-    ? { label: 'The Frozen Crossing', value: 'All 8 marched', color: V6.green }
-    : { label: 'The Frozen Crossing', value: `${rawData.frozenCrossingMarchesCompleted}/8 marched`, color: V6.amber };
+  return done >= total
+    ? { label: 'The Frozen Crossing', value: `All ${total} marched`, color: V6.green }
+    : { label: 'The Frozen Crossing', value: `${done}/${total} marched`, color: V6.amber };
 }
 
 export function buildReportProps(
@@ -57,18 +75,18 @@ export function buildReportProps(
   const delta = deltaPill(musculage, age);
   const trajectory = buildTrajectory(dummyTrend(age), 'balance');
 
-  const earlyRate = (rawData.earlyMarches / 10) * 100;
-  const lateRate = (rawData.lateMarches / 10) * 100;
+  const earlyRate = (rawData.earlyMarches / HALF_MARCHES) * 100;
+  const lateRate = (rawData.lateMarches / HALF_MARCHES) * 100;
   const read = phasesRead(earlyRate, lateRate, PHASES_SENTENCES);
 
   const curve: CurvePoint[] = [
-    { t: 0, v: Math.round(earlyRate), label: 'First 10 marches' },
-    { t: 1, v: Math.round(lateRate), label: 'Last 10 marches' },
+    { t: 0, v: Math.round(earlyRate), label: `First ${HALF_MARCHES} marches` },
+    { t: 1, v: Math.round(lateRate), label: `Last ${HALF_MARCHES} marches` },
   ];
 
   const stats: V6PerfStat[] = [
-    { label: 'Clean marches', value: `${rawData.cleanMarchesCompleted}/20`, color: V6.green },
-    { label: 'Ice crystals', value: `${rawData.iceCrystalsCollected}/4`, color: V6.amber },
+    { label: 'Clean marches', value: `${rawData.cleanMarchesCompleted}/${REPORT_CEILINGS.marches}`, color: V6.green },
+    { label: 'Ice crystals', value: `${rawData.iceCrystalsCollected}/${REPORT_CEILINGS.crystals}`, color: V6.amber },
     frozenCrossingStat(rawData),
   ];
 
@@ -89,7 +107,7 @@ export function buildReportProps(
   const primaryCta =
     delta.delta < -3 || delta.delta > 3
       ? { label: 'Run it again', href: '/app/games/zanskar-ice-crossing' }
-      : { label: 'Play again and lock it in', href: '/app/games/zanskar-ice-crossing' };
+      : { label: 'Perform again and lock it in', href: '/app/games/zanskar-ice-crossing' };
 
   return {
     testLabel: 'Balance · The Zanskar Ice Crossing',
@@ -114,6 +132,6 @@ export function buildReportProps(
     celebrate,
     focus,
     primaryCta,
-    secondaryCta: { label: 'More games', href: '/' },
+    secondaryCta: { label: 'More activities', href: '/' },
   };
 }

@@ -5,7 +5,7 @@
 // computeCDE()/computeMusculage() engines — see the build prompt §0 for why.
 
 import { computeTenWorldsScore, computeMuscleMood, type TenWorldsScoreResult, type MuscleMood } from '@/lib/scoring/ten-worlds-spine';
-import { GAME, _buildFrozenSchedule } from './activity';
+import { GAME, REACHABLE_FROZEN_MARCHES } from './activity';
 import type { RawGameData } from './types';
 
 /** Derived, not hard-coded — see Phase 0/4 finding below. 20 base marches /
@@ -28,7 +28,7 @@ export const REACHABLE_CRYSTALS = Math.min(GAME.MAX_CRYSTALS, Math.floor(GAME.BA
  * schedule actually delivers (computed here, not hand-typed), and the gap is
  * flagged to Govind as an open item rather than silently patched.
  */
-export const REACHABLE_FROZEN_MARCHES = _buildFrozenSchedule().filter((m) => m.timeMs < GAME.FROZEN_END_MS).length;
+export { REACHABLE_FROZEN_MARCHES };
 
 /** This game's own bonus ceiling — REACHABLE_CRYSTALS x 5 + REACHABLE_
  *  FROZEN_MARCHES x 8. See REACHABLE_FROZEN_MARCHES's doc comment for why

@@ -4,6 +4,20 @@
 
 let audioCtx: AudioContext | null = null;
 
+// Module-level mute flag — the Mute button silences EVERYTHING this file can
+// produce (every sfx*, tone, chime and speech), not just the sounds the game
+// layer's own handlers happen to guard.
+let muted = false;
+
+export function isMuted(): boolean {
+  return muted;
+}
+
+export function setMuted(b: boolean): void {
+  muted = b;
+  if (b) cancelAllSpeech();
+}
+
 function getCtx(): AudioContext {
   if (!audioCtx) {
     audioCtx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
@@ -18,6 +32,7 @@ function getCtx(): AudioContext {
 }
 
 function playTone(freq: number, durationMs: number, type: OscillatorType = 'sine', gain = 0.3): void {
+  if (muted) return;
   try {
     const ctx = getCtx();
     const osc = ctx.createOscillator();
@@ -77,6 +92,7 @@ export function playCalibrationBeep(): void {
 
 // Rising tone during calibration hold progress
 export function playRisingTone(durationMs = 500): void {
+  if (muted) return;
   try {
     const ctx = getCtx();
     const osc = ctx.createOscillator();
@@ -112,7 +128,7 @@ let safetyTimeoutId: ReturnType<typeof setTimeout> | null = null;
 const hasSpeech                 = typeof window !== 'undefined' && 'speechSynthesis' in window;
 
 export function speak(text: string, priority: 'high' | 'normal' = 'normal'): void {
-  if (!hasSpeech) return;
+  if (!hasSpeech || muted) return;
   if (priority === 'high') {
     window.speechSynthesis.cancel();
     if (safetyTimeoutId) clearTimeout(safetyTimeoutId);
@@ -142,6 +158,7 @@ function _processQueue(): void {
 }
 
 function _speakNext(text: string): void {
+  if (muted) return;
   const utterance  = new SpeechSynthesisUtterance(text) as SpeechSynthesisUtterance & { _text?: string };
   utterance.rate   = 0.95;
   utterance.pitch  = 1.0;

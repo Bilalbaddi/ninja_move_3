@@ -21,7 +21,9 @@ import { ActBannerTracker } from '@/lib/fun/act-banner';
 import { ParticlePool } from '@/lib/fun/particles';
 import { AudioManager, type AudioPlayerHandle } from '@/lib/fun/audio-manager';
 import { recordRun } from '@/lib/fun/trophy-shelf';
+import { applyJitter, seededRandom } from '@/lib/testing/noise';
 import {
+  scriptedSlowMarcherPerformer, naturalTiltPerformer, realisticFrozenCrossingPerformer, slowWholeRoundPerformer,
   driveRound, cleanPerformerFrame, halfLiftPose, footSlidePose,
   staticBridgePose, scriptedPelvisRockPerformer, scriptedOppositeSidePerformer, makeActivityHarness,
   FROZEN_START_MS,
@@ -40,6 +42,16 @@ const PROFILES: { name: string; poseAt: (t: number) => RawLandmark[] | null }[] 
   { name: 'does-nothing', poseAt: () => staticBridgePose() },
   { name: 'stops-at-15s', poseAt: stopsAt15s },
   { name: 'opposite-side-every-time', poseAt: scriptedOppositeSidePerformer() },
+  // G10 — the genuine profiles the parity suite used to lack.
+  { name: 'slow-marcher', poseAt: scriptedSlowMarcherPerformer() },
+  { name: 'slow-whole-round', poseAt: slowWholeRoundPerformer() },
+  { name: 'natural-tilt', poseAt: naturalTiltPerformer() },
+  { name: 'realistic-frozen-crossing', poseAt: realisticFrozenCrossingPerformer() },
+  // Deterministic per-frame jitter (seeded from the frame time, so the OFF and
+  // ON runs see byte-identical input).
+  { name: 'perfect + light jitter', poseAt: (t) => applyJitter(cleanPerformerFrame(t), 'light', seededRandom(Math.floor(t) + 1)) },
+  { name: 'perfect + heavy jitter', poseAt: (t) => applyJitter(cleanPerformerFrame(t), 'heavy', seededRandom(Math.floor(t) + 1)) },
+  { name: 'pelvis-rock + heavy jitter', poseAt: (() => { const p = scriptedPelvisRockPerformer(); return (t: number) => applyJitter(p(t), 'heavy', seededRandom(Math.floor(t) + 1)); })() },
 ];
 
 function wireRealFunLayer(bus: GameEventBus): void {

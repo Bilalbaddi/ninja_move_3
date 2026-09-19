@@ -65,9 +65,9 @@ export type RepFaultReason =
  * recorded alongside the existing scoring bookkeeping (see activity.ts's
  * repLog). Feeds diagnostics/events; consumed by nothing that affects
  * scoring or detection. This game has no separate "lower" phase (a march
- * resolves the instant the lift holds for MARCH_HOLD_MS), so `loweredAtMs`
- * is always undefined here — kept for shape-parity with sibling games'
- * per-rep logs.
+ * resolves the instant the lift holds for MARCH_HOLD_MS, and the engine never
+ * observes the knee returning), so there is deliberately no "time returned"
+ * field — it could not be filled without inventing data.
  */
 export interface RepLogEntry {
   mode: 'base' | 'frozen';
@@ -81,8 +81,6 @@ export interface RepLogEntry {
   /** Elapsed round time the lift first reached the target, or undefined if
    *  it never did. */
   reachedAtMs?: number;
-  /** Not used by this game's mechanic — see interface note above. */
-  loweredAtMs?: number;
   result: 'clean' | 'fault';
   faultReason?: RepFaultReason;
 }
