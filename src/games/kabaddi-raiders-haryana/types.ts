@@ -126,6 +126,10 @@ export interface RawGameData {
   tucksIncompleteOrMomentumAssisted: number;
   raidPointsCollected: number;                 // 0..REACHABLE_RAID_POINTS (activity.ts)
   finalRaidTucksCompleted: number;             // out of GAME.FINAL_RAID_TUCK_COUNT (activity.ts)
+  /** The one displayed tally: base clean + Final Raid clean (activity.ts's creditedRepsTotal). */
+  creditedRepsTotal: number;
+  /** The one displayed denominator: base cues + Final Raid cues (activity.ts's REP_OPPORTUNITIES_TOTAL). */
+  repOpportunitiesTotal: number;
   longestCleanStreak: number;
   consecutiveMissedRaidPointWindows: number;   // longest run this session
   baseScore: number;                           // cleanTucksCompleted * PTS_BASE, clamped [0,120]

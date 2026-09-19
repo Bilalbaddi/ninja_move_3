@@ -104,6 +104,17 @@ export const REACHABLE_RAID_POINTS = Math.min(
   Math.floor(GAME.BASE_TUCK_COUNT / GAME.STREAK_WINDOW),
 );
 
+/** Every rep the game OFFERS: the base tucks plus the Final Raid's. The one
+ *  denominator every display, report and diagnostic uses. */
+export const REP_OPPORTUNITIES_TOTAL = GAME.BASE_TUCK_COUNT + GAME.FINAL_RAID_TUCK_COUNT;
+
+/** Every rep CREDITED: base clean plus Final Raid clean. The one numerator every
+ *  display, report and diagnostic uses — derived from the two scored counters,
+ *  never counted a second way. */
+export function creditedRepsTotal(r: { cleanTucksCompleted: number; finalRaidTucksCompleted: number }): number {
+  return r.cleanTucksCompleted + r.finalRaidTucksCompleted;
+}
+
 export interface ScheduledTuck { timeMs: number; windowMs: number; }
 interface ActiveTuck {
   idx: number;
@@ -712,6 +723,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     return {
       cleanTucksCompleted, tucksIncompleteOrMomentumAssisted,
       raidPointsCollected, finalRaidTucksCompleted,
+      creditedRepsTotal: creditedRepsTotal({ cleanTucksCompleted, finalRaidTucksCompleted }),
+      repOpportunitiesTotal: REP_OPPORTUNITIES_TOTAL,
       longestCleanStreak, consecutiveMissedRaidPointWindows: longestWindowMissRun,
       baseScore, bonusScore,
       repLog: [...repLog],
@@ -886,22 +899,23 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     if (finalRaidFade > 0 && !callbacks.isReducedMotion?.()) drawFinalRaidFlash(ctx, w, h, finalRaidFade);
 
     drawRaidPointHUD(ctx, w, raidPointsCollected, REACHABLE_RAID_POINTS);
+    const credited = creditedRepsTotal({ cleanTucksCompleted, finalRaidTucksCompleted });
     const tuckLabel = mode === 'final-raid' || (mode === 'idle' && elapsed < GAME.FINAL_RAID_END_MS)
       ? `Final Raid · ${finalRaidTucksCompleted}/${GAME.FINAL_RAID_TUCK_COUNT}`
       // The credited count -- the SAME counter as the HUD tally and the score -- not the
       // number of cues resolved, which read as success after a missed rep.
-      : `Tucks ${cleanTucksCompleted}/${GAME.BASE_TUCK_COUNT}`;
+      : `Tucks ${credited}/${REP_OPPORTUNITIES_TOTAL}`;
     drawTuckProgressLabel(ctx, w, h, tuckLabel);
 
     callbacks.onHUDUpdate({
       timerText: Math.max(0, Math.ceil((GAME.DURATION_MS - elapsed) / 1000)) + 's',
-      tucksText: `${cleanTucksCompleted}/${GAME.BASE_TUCK_COUNT}`,
+      tucksText: `${credited}/${REP_OPPORTUNITIES_TOTAL}`,
       streakText: `${cleanStreak}`,
       raidPointsText: `${raidPointsCollected}/${REACHABLE_RAID_POINTS}`,
       finalRaidActive: mode === 'final-raid',
       remainingMs: Math.max(0, GAME.DURATION_MS - elapsed),
-      countValue: cleanTucksCompleted,
-      countTotal: GAME.BASE_TUCK_COUNT,
+      countValue: credited,
+      countTotal: REP_OPPORTUNITIES_TOTAL,
       streakLit: cleanStreak % GAME.STREAK_WINDOW,
       streakSize: GAME.STREAK_WINDOW,
       bonusCount: raidPointsCollected,
@@ -922,11 +936,11 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       _resetState();
 
       callbacks.onHUDUpdate({
-        timerText: '30s', tucksText: `0/${GAME.BASE_TUCK_COUNT}`,
+        timerText: '30s', tucksText: `0/${REP_OPPORTUNITIES_TOTAL}`,
         streakText: '0', raidPointsText: `0/${REACHABLE_RAID_POINTS}`, finalRaidActive: false,
         remainingMs: GAME.DURATION_MS,
         countValue: 0,
-        countTotal: GAME.BASE_TUCK_COUNT,
+        countTotal: REP_OPPORTUNITIES_TOTAL,
         streakLit: 0,
         streakSize: GAME.STREAK_WINDOW,
         bonusCount: 0,

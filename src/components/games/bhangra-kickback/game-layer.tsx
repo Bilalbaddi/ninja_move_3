@@ -17,7 +17,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createCalibrationEngine, type CalibrationEngine } from '@/games/bhangra-kickback/calibration';
 import {
-  createActivityEngine, GAME, REACHABLE_DHOL_BEATS, _buildBaseSchedule, _buildBaisakhiSchedule,
+  createActivityEngine, GAME, REACHABLE_DHOL_BEATS, REP_OPPORTUNITIES_TOTAL,
+  _buildBaseSchedule, _buildBaisakhiSchedule,
   type ActivityEngine,
 } from '@/games/bhangra-kickback/activity';
 import {
@@ -80,9 +81,9 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     showTimeout: false,
   });
   const [hud, setHud] = useState<HUDState>({
-    timerText: `${GAME.DURATION_MS / 1000}s`, kicksText: `0/${GAME.BASE_KICK_COUNT}`, streakText: '0',
+    timerText: `${GAME.DURATION_MS / 1000}s`, kicksText: `0/${REP_OPPORTUNITIES_TOTAL}`, streakText: '0',
     beatsText: `0/${REACHABLE_DHOL_BEATS}`, baisakhiBeatActive: false,
-    remainingMs: GAME.DURATION_MS, countValue: 0, countTotal: GAME.BASE_KICK_COUNT,
+    remainingMs: GAME.DURATION_MS, countValue: 0, countTotal: REP_OPPORTUNITIES_TOTAL,
     streakLit: 0, streakSize: GAME.STREAK_WINDOW, bonusCount: 0,
     liveRangeFrac: null, activeLeg: null, restHint: false,
   });
@@ -162,6 +163,8 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       phase,
       ceilings: { base: TEN_WORLDS_BASE_CEILING, bonus: BONUS_CEILING, total: TOTAL_CEILING },
       reachableDholBeats: REACHABLE_DHOL_BEATS,
+      creditedRepsTotal: lastRawDataRef.current?.creditedRepsTotal ?? hudRef.current.countValue,
+      repOpportunitiesTotal: REP_OPPORTUNITIES_TOTAL,
       calibrationLog: calibLogRef.current,
       repLog: lastRawDataRef.current?.repLog ?? liveRepLogRef.current?.() ?? [],
       rawData: lastRawDataRef.current,

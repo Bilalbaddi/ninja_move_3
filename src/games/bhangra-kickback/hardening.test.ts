@@ -199,7 +199,7 @@ describe('B2/G9: ceilings and copy derive from the constants', () => {
 
   it('the initial HUD strings come from GAME', () => {
     expect(layerSrc).toContain('`${GAME.DURATION_MS / 1000}s`');
-    expect(layerSrc).toContain('`0/${GAME.BASE_KICK_COUNT}`');
+    expect(layerSrc).toContain("`0/${REP_OPPORTUNITIES_TOTAL}`");
     expect(layerSrc).not.toContain("'30s'");
   });
 });

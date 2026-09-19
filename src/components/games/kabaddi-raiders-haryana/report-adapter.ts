@@ -17,7 +17,7 @@
  * clean as the pace rose toward the Final Raid.
  */
 import { computeKabaddiRaidersScore, REACHABLE_RAID_POINTS } from '@/games/kabaddi-raiders-haryana/scoring';
-import { GAME } from '@/games/kabaddi-raiders-haryana/activity';
+import { GAME, REP_OPPORTUNITIES_TOTAL, creditedRepsTotal } from '@/games/kabaddi-raiders-haryana/activity';
 import type { RawGameData } from '@/games/kabaddi-raiders-haryana/types';
 import {
   buildTrajectory,
@@ -67,7 +67,8 @@ export function buildReportProps(
   // phases read compares the overall clean rate against that same rate
   // discounted by the longest miss run — the same "did it hold up" read
   // every sibling report gives, driven by the fields this engine emits.
-  const overallRate = (rawData.cleanTucksCompleted / GAME.BASE_TUCK_COUNT) * 100;
+  const credited = creditedRepsTotal(rawData);
+  const overallRate = (credited / REP_OPPORTUNITIES_TOTAL) * 100;
   const read = phasesRead(overallRate, overallRate - rawData.consecutiveMissedRaidPointWindows * 5, PHASES_SENTENCES);
 
   const curve: CurvePoint[] = [
@@ -76,7 +77,7 @@ export function buildReportProps(
   ];
 
   const stats: V6PerfStat[] = [
-    { label: 'Clean tucks', value: `${rawData.cleanTucksCompleted}/${GAME.BASE_TUCK_COUNT}`, color: V6.green },
+    { label: 'Clean tucks', value: `${credited}/${REP_OPPORTUNITIES_TOTAL}`, color: V6.green },
     { label: 'Raid points', value: `${rawData.raidPointsCollected}/${REACHABLE_RAID_POINTS}`, color: V6.amber },
     finalRaidStat(rawData),
   ];
@@ -87,7 +88,7 @@ export function buildReportProps(
   const { celebrate, focus: focusFromScore } = celebrateAndFocus({
     read,
     score,
-    primaryCount: rawData.cleanTucksCompleted,
+    primaryCount: credited,
     primaryLabel: 'clean tucks',
     trajectory: trajectory.state,
     lensFocus: lensCopy.focus,

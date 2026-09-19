@@ -20,8 +20,10 @@ import type { RawGameData as LivingRootRaw } from '@/games/living-root-bridge/ty
 import { computeMallakhambPoleScore } from '@/games/mallakhamb-pole/scoring';
 import type { RawGameData as MallakhambRaw } from '@/games/mallakhamb-pole/types';
 import { computeKabaddiRaidersScore } from '@/games/kabaddi-raiders-haryana/scoring';
+import { creditedRepsTotal as kabaddiCredited } from '@/games/kabaddi-raiders-haryana/activity';
 import type { RawGameData as KabaddiRaw } from '@/games/kabaddi-raiders-haryana/types';
 import { computeBhangraKickbackScore } from '@/games/bhangra-kickback/scoring';
+import { creditedRepsTotal as bhangraCredited } from '@/games/bhangra-kickback/activity';
 import type { RawGameData as BhangraRaw } from '@/games/bhangra-kickback/types';
 import { computeGhatAkhadaScore } from '@/games/ghat-akhada/scoring';
 import type { RawGameData as GhatRaw } from '@/games/ghat-akhada/types';
@@ -129,7 +131,7 @@ const ADAPTERS: Record<string, Adapter> = {
       const fix = r.tucksIncompleteOrMomentumAssisted > 0;
       return {
         kind: 'reading',
-        headline: `${r.cleanTucksCompleted} clean tucks`,
+        headline: `${kabaddiCredited(r)} clean tucks`,
         stat: { value: String(r.finalRaidTucksCompleted), label: 'Final raid', note: fix ? 'Some rocked' : 'Clean tucks', tone: tone(fix) },
         tip: fix ? 'Keep your shoulders flat as you curl.' : 'Bring the knees down slowly.',
       };
@@ -143,7 +145,7 @@ const ADAPTERS: Record<string, Adapter> = {
       const fix = r.kicksIncomplete > 0;
       return {
         kind: 'reading',
-        headline: `${r.cleanKicksCompleted} clean kicks`,
+        headline: `${bhangraCredited(r)} clean kicks`,
         stat: { value: String(r.baisakhiBeatKicksCompleted), label: 'Baisakhi', note: fix ? 'Some unfinished' : 'Controlled', tone: tone(fix) },
         tip: fix ? 'Bring each kick fully back down.' : 'Reach a little further back.',
       };

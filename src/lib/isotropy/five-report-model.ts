@@ -12,8 +12,12 @@
  * report printed.
  */
 import type { Param } from '@/config/isotropy/five-activities';
-import { GAME as KABADDI, REACHABLE_RAID_POINTS } from '@/games/kabaddi-raiders-haryana/activity';
-import { GAME as BHANGRA, REACHABLE_DHOL_BEATS } from '@/games/bhangra-kickback/activity';
+import {
+  GAME as KABADDI, REACHABLE_RAID_POINTS, REP_OPPORTUNITIES_TOTAL as KABADDI_REPS, creditedRepsTotal as kabaddiCredited,
+} from '@/games/kabaddi-raiders-haryana/activity';
+import {
+  GAME as BHANGRA, REACHABLE_DHOL_BEATS, REP_OPPORTUNITIES_TOTAL as BHANGRA_REPS, creditedRepsTotal as bhangraCredited,
+} from '@/games/bhangra-kickback/activity';
 
 /** The reference's ten body regions (catalogue REGIONS). */
 export type BodyRegion =
@@ -212,7 +216,10 @@ export function measuredRowsFor(gameId: string, raw: Record<string, unknown>): M
       ];
     case 'kabaddi-raiders-haryana':
       return [
-        { label: 'Clean tucks', value: `${n(raw, 'cleanTucksCompleted')} of ${KABADDI.BASE_TUCK_COUNT}` },
+        {
+          label: 'Clean tucks',
+          value: `${kabaddiCredited({ cleanTucksCompleted: n(raw, 'cleanTucksCompleted'), finalRaidTucksCompleted: n(raw, 'finalRaidTucksCompleted') })} of ${KABADDI_REPS}`,
+        },
         { label: 'Final Raid tucks', value: `${n(raw, 'finalRaidTucksCompleted')} of ${KABADDI.FINAL_RAID_TUCK_COUNT}` },
         { label: 'Rocked or unfinished', value: String(n(raw, 'tucksIncompleteOrMomentumAssisted')) },
         // The reachable number, not the nominal cap: the HUD and the report
@@ -221,7 +228,10 @@ export function measuredRowsFor(gameId: string, raw: Record<string, unknown>): M
       ];
     case 'bhangra-kickback':
       return [
-        { label: 'Clean kickbacks', value: `${n(raw, 'cleanKicksCompleted')} of ${BHANGRA.BASE_KICK_COUNT}` },
+        {
+          label: 'Clean kickbacks',
+          value: `${bhangraCredited({ cleanKicksCompleted: n(raw, 'cleanKicksCompleted'), baisakhiBeatKicksCompleted: n(raw, 'baisakhiBeatKicksCompleted') })} of ${BHANGRA_REPS}`,
+        },
         { label: 'Baisakhi Beat kicks', value: `${n(raw, 'baisakhiBeatKicksCompleted')} of ${BHANGRA.BAISAKHI_KICK_COUNT}` },
         { label: 'Unfinished kicks', value: String(n(raw, 'kicksIncomplete')) },
         { label: 'Dhol beats', value: `${n(raw, 'dholBeatsCollected')} of ${REACHABLE_DHOL_BEATS}` },

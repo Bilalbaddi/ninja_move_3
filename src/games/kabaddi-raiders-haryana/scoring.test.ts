@@ -202,13 +202,15 @@ describe('kabaddi-raiders-haryana scoring behaviour', () => {
     const zero: RawGameData = {
       cleanTucksCompleted: 0, tucksIncompleteOrMomentumAssisted: BASE_TUCK_COUNT,
       raidPointsCollected: 0, finalRaidTucksCompleted: 0, longestCleanStreak: 0,
-      consecutiveMissedRaidPointWindows: BASE_TUCK_COUNT, baseScore: 0, bonusScore: 0, repLog: [],
+      consecutiveMissedRaidPointWindows: BASE_TUCK_COUNT, baseScore: 0, bonusScore: 0,
+      creditedRepsTotal: 0, repOpportunitiesTotal: BASE_TUCK_COUNT + FINAL_RAID_TUCK_COUNT, repLog: [],
     };
     const perfect: RawGameData = {
       cleanTucksCompleted: BASE_TUCK_COUNT, tucksIncompleteOrMomentumAssisted: 0,
       raidPointsCollected: REACHABLE_RAID_POINTS, finalRaidTucksCompleted: FINAL_RAID_TUCK_COUNT,
       longestCleanStreak: BASE_TUCK_COUNT, consecutiveMissedRaidPointWindows: 0,
-      baseScore: DERIVED_BASE_CEILING, bonusScore: DERIVED_BONUS_CEILING, repLog: [],
+      baseScore: DERIVED_BASE_CEILING, bonusScore: DERIVED_BONUS_CEILING,
+      creditedRepsTotal: BASE_TUCK_COUNT + FINAL_RAID_TUCK_COUNT, repOpportunitiesTotal: BASE_TUCK_COUNT + FINAL_RAID_TUCK_COUNT, repLog: [],
     };
     for (const age of [18, 45, 90]) {
       for (const raw of [zero, perfect]) {

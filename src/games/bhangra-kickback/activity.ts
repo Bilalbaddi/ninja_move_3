@@ -147,6 +147,17 @@ export const GAME = {
  *  floor(BASE_KICK_COUNT / STREAK_WINDOW) can ever be earned (2, not MAX_BEATS). */
 export const REACHABLE_DHOL_BEATS = Math.min(GAME.MAX_BEATS, Math.floor(GAME.BASE_KICK_COUNT / GAME.STREAK_WINDOW));
 
+/** Every rep the game OFFERS: the base kicks plus the Baisakhi Beat's. The one
+ *  denominator every display, report and diagnostic uses. */
+export const REP_OPPORTUNITIES_TOTAL = GAME.BASE_KICK_COUNT + GAME.BAISAKHI_KICK_COUNT;
+
+/** Every rep CREDITED: base clean plus Baisakhi Beat clean. The one numerator every
+ *  display, report and diagnostic uses — derived from the two scored counters,
+ *  never counted a second way. */
+export function creditedRepsTotal(r: { cleanKicksCompleted: number; baisakhiBeatKicksCompleted: number }): number {
+  return r.cleanKicksCompleted + r.baisakhiBeatKicksCompleted;
+}
+
 interface ScheduledKick { timeMs: number; windowMs: number; }
 interface ActiveKick {
   idx: number;
@@ -688,6 +699,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     return {
       cleanKicksCompleted, kicksIncomplete,
       dholBeatsCollected, baisakhiBeatKicksCompleted,
+      creditedRepsTotal: creditedRepsTotal({ cleanKicksCompleted, baisakhiBeatKicksCompleted }),
+      repOpportunitiesTotal: REP_OPPORTUNITIES_TOTAL,
       longestCleanStreak, consecutiveMissedBeatWindows: longestWindowMissRun,
       baseScore, bonusScore,
       repLog: [...repLog],
@@ -858,22 +871,23 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     if (baisakhiFade > 0) drawBaisakhiBeatFlash(ctx, w, h, baisakhiFade);
 
     drawDholBeatTallyHUD(ctx, w, dholBeatsCollected, REACHABLE_DHOL_BEATS);
+    const credited = creditedRepsTotal({ cleanKicksCompleted, baisakhiBeatKicksCompleted });
     const kickLabel = mode === 'baisakhi' || (mode === 'idle' && elapsed < GAME.BAISAKHI_BEAT_END_MS)
       ? `Baisakhi Beat · ${baisakhiBeatKicksCompleted}/${GAME.BAISAKHI_KICK_COUNT}`
       // The credited count -- the SAME counter as the HUD tally and the score -- not the
       // number of cues resolved, which read as success after a missed rep.
-      : `Kicks ${cleanKicksCompleted}/${GAME.BASE_KICK_COUNT}`;
+      : `Kicks ${credited}/${REP_OPPORTUNITIES_TOTAL}`;
     drawKickProgressLabel(ctx, w, h, kickLabel);
 
     callbacks.onHUDUpdate({
       timerText: Math.max(0, Math.ceil((GAME.DURATION_MS - elapsed) / 1000)) + 's',
-      kicksText: `${cleanKicksCompleted}/${GAME.BASE_KICK_COUNT}`,
+      kicksText: `${credited}/${REP_OPPORTUNITIES_TOTAL}`,
       streakText: `${cleanStreak}`,
       beatsText: `${dholBeatsCollected}/${REACHABLE_DHOL_BEATS}`,
       baisakhiBeatActive: mode === 'baisakhi',
       remainingMs: Math.max(0, GAME.DURATION_MS - elapsed),
-      countValue: cleanKicksCompleted,
-      countTotal: GAME.BASE_KICK_COUNT,
+      countValue: credited,
+      countTotal: REP_OPPORTUNITIES_TOTAL,
       streakLit: cleanStreak % GAME.STREAK_WINDOW,
       streakSize: GAME.STREAK_WINDOW,
       bonusCount: dholBeatsCollected,
@@ -895,11 +909,11 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       _resetState();
 
       callbacks.onHUDUpdate({
-        timerText: `${Math.ceil(GAME.DURATION_MS / 1000)}s`, kicksText: `0/${GAME.BASE_KICK_COUNT}`,
+        timerText: `${Math.ceil(GAME.DURATION_MS / 1000)}s`, kicksText: `0/${REP_OPPORTUNITIES_TOTAL}`,
         streakText: '0', beatsText: `0/${REACHABLE_DHOL_BEATS}`, baisakhiBeatActive: false,
         remainingMs: GAME.DURATION_MS,
         countValue: 0,
-        countTotal: GAME.BASE_KICK_COUNT,
+        countTotal: REP_OPPORTUNITIES_TOTAL,
         streakLit: 0,
         streakSize: GAME.STREAK_WINDOW,
         bonusCount: 0,

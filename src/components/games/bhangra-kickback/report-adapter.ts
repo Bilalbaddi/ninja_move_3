@@ -13,7 +13,7 @@
  * persistence layer anywhere in this repo to draw real session history from.
  */
 import { computeBhangraKickbackScore } from '@/games/bhangra-kickback/scoring';
-import { GAME, REACHABLE_DHOL_BEATS } from '@/games/bhangra-kickback/activity';
+import { GAME, REACHABLE_DHOL_BEATS, REP_OPPORTUNITIES_TOTAL, creditedRepsTotal } from '@/games/bhangra-kickback/activity';
 import type { RawGameData } from '@/games/bhangra-kickback/types';
 import {
   buildTrajectory,
@@ -58,6 +58,7 @@ export function buildReportProps(
   const delta = deltaPill(musculage, age);
   const trajectory = buildTrajectory(dummyTrend(age), 'mobility');
 
+  const credited = creditedRepsTotal(rawData);
   const baseRate = (rawData.cleanKicksCompleted / GAME.BASE_KICK_COUNT) * 100;
   const baisakhiRate = (rawData.baisakhiBeatKicksCompleted / GAME.BAISAKHI_KICK_COUNT) * 100;
   const read = phasesRead(baseRate, baisakhiRate, PHASES_SENTENCES);
@@ -68,7 +69,7 @@ export function buildReportProps(
   ];
 
   const stats: V6PerfStat[] = [
-    { label: 'Clean kickbacks', value: `${rawData.cleanKicksCompleted}/${GAME.BASE_KICK_COUNT}`, color: V6.green },
+    { label: 'Clean kickbacks', value: `${credited}/${REP_OPPORTUNITIES_TOTAL}`, color: V6.green },
     { label: 'Dhol beats', value: `${rawData.dholBeatsCollected}/${REACHABLE_DHOL_BEATS}`, color: V6.amber },
     baisakhiBeatStat(rawData),
   ];
@@ -79,7 +80,7 @@ export function buildReportProps(
   const { celebrate, focus } = celebrateAndFocus({
     read,
     score,
-    primaryCount: rawData.cleanKicksCompleted,
+    primaryCount: credited,
     primaryLabel: 'clean kickbacks',
     trajectory: trajectory.state,
     lensFocus: lensCopy.focus,

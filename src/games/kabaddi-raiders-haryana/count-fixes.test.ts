@@ -103,14 +103,14 @@ describe('tracking dropout and the end of the round', () => {
     const r = runCase(byName('arms hugging knees (knees hidden)')).row;
     expect(r.outcomes).not.toContain('.');
     expect(r.credited).toBe(0);
-    expect(r.hudTally).toBe(r.baseCredited);
+    expect(r.hudTally).toBe(r.credited);
   });
 
   it('tracking lost from 24 s to the end: log, tally and score agree, none credited late', () => {
     const c = byName('middle of window');
     const r = runCase({ ...c, noise: { dropouts: [{ startMs: 24000, durationMs: 20000 }] } }).row;
     expect(r.outcomes).not.toContain('.');
-    expect(r.hudTally).toBe(r.baseCredited);
+    expect(r.hudTally).toBe(r.credited);
     expect(r.logClean).toBe(r.credited);
   });
 });

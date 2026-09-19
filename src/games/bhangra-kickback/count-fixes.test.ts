@@ -119,7 +119,7 @@ describe('tracking dropout: blind time is not graded against the patient', () =>
     const blind: AuditCase = { ...c, noise: { dropouts: [{ startMs: 24000, durationMs: 20000 }] } };
     const r = runCase(blind).row;
     expect(r.outcomes).not.toContain('.');
-    expect(r.hudTally).toBe(r.baseCredited);
+    expect(r.hudTally).toBe(r.credited);
     expect(r.logClean).toBe(r.credited);
   });
 });

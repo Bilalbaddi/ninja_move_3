@@ -29,7 +29,7 @@ describe('kabaddi-raiders-haryana rep-count audit', () => {
         const s = runCaseSeeds(c, 25);
         credited = `${s.min}..${s.max} (mean ${s.mean.toFixed(1)}, 25 seeds)`;
         for (const r of s.rows) {
-          expect([c.name, r.hudTally]).toEqual([c.name, r.baseCredited]);
+          expect([c.name, r.hudTally]).toEqual([c.name, r.credited]);
           expect([c.name, r.logClean]).toEqual([c.name, r.credited]);
         }
       }
@@ -38,7 +38,7 @@ describe('kabaddi-raiders-haryana rep-count audit', () => {
         `| ${single.outcomes} | hud ${single.hudTally} log ${single.logClean} | ${single.faults}`,
       );
       // On-screen tally, per-rep log and scored counter must always agree.
-      expect([c.name, single.hudTally]).toEqual([c.name, single.baseCredited]);
+      expect([c.name, single.hudTally]).toEqual([c.name, single.credited]);
       expect([c.name, single.logClean]).toEqual([c.name, single.credited]);
     }
     const table = lines.join('\n');

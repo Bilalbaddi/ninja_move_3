@@ -21,7 +21,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createCalibrationEngine, type CalibrationEngine } from '@/games/kabaddi-raiders-haryana/calibration';
 import {
-  createActivityEngine, GAME, REACHABLE_RAID_POINTS, _buildBaseSchedule, _buildFinalRaidSchedule,
+  createActivityEngine, GAME, REACHABLE_RAID_POINTS, REP_OPPORTUNITIES_TOTAL, creditedRepsTotal,
+  _buildBaseSchedule, _buildFinalRaidSchedule,
   type ActivityEngine,
 } from '@/games/kabaddi-raiders-haryana/activity';
 import {
@@ -118,9 +119,9 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     showTimeout: false,
   });
   const [hud, setHud] = useState<HUDState>({
-    timerText: '30s', tucksText: `0/${GAME.BASE_TUCK_COUNT}`, streakText: '0',
+    timerText: '30s', tucksText: `0/${REP_OPPORTUNITIES_TOTAL}`, streakText: '0',
     raidPointsText: `0/${REACHABLE_RAID_POINTS}`, finalRaidActive: false,
-    remainingMs: 30000, countValue: 0, countTotal: GAME.BASE_TUCK_COUNT,
+    remainingMs: 30000, countValue: 0, countTotal: REP_OPPORTUNITIES_TOTAL,
     streakLit: 0, streakSize: GAME.STREAK_WINDOW, bonusCount: 0,
     liveRangeFrac: null, activePhase: null, restHint: false,
   });
@@ -207,6 +208,8 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       reachableRaidPoints: REACHABLE_RAID_POINTS,
       baseTuckCount: GAME.BASE_TUCK_COUNT,
       finalRaidTuckCount: GAME.FINAL_RAID_TUCK_COUNT,
+      creditedRepsTotal: lastRawDataRef.current?.creditedRepsTotal ?? hudRef.current.countValue,
+      repOpportunitiesTotal: REP_OPPORTUNITIES_TOTAL,
       cosmetics,
       calibrationLog: calibLogRef.current,
       // Live per-rep log while the round runs (the engine's read-only getter),
@@ -516,7 +519,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         const extra = {
           kambalEarned,
           raidPoints: rawData.raidPointsCollected,
-          cleanTucks: rawData.cleanTucksCompleted,
+          cleanTucks: creditedRepsTotal(rawData),
         };
         try {
           const shelf = recordRun(TROPHY_SHELF_GAME_ID, { score: rawScore, pinsEarnedThisRun: kambalEarned ? 1 : 0 });

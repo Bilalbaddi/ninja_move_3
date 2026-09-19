@@ -114,6 +114,10 @@ export interface RawGameData {
   kicksIncomplete: number;
   dholBeatsCollected: number;           // 0..4
   baisakhiBeatKicksCompleted: number;   // out of BAISAKHI_KICK_COUNT (activity.ts)
+  /** The one displayed tally: base clean + Baisakhi Beat clean (activity.ts's creditedRepsTotal). */
+  creditedRepsTotal: number;
+  /** The one displayed denominator: base cues + Baisakhi Beat cues (activity.ts's REP_OPPORTUNITIES_TOTAL). */
+  repOpportunitiesTotal: number;
   longestCleanStreak: number;
   consecutiveMissedBeatWindows: number; // longest run this session
   baseScore: number;                    // cleanKicksCompleted * PTS_BASE, clamped [0,120]

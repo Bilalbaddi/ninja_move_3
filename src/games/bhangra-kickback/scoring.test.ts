@@ -188,12 +188,13 @@ describe('bhangra-kickback scoring behaviour (S2-S11)', () => {
     const zero: RawGameData = {
       cleanKicksCompleted: 0, kicksIncomplete: BASE_KICK_COUNT, dholBeatsCollected: 0,
       baisakhiBeatKicksCompleted: 0, longestCleanStreak: 0, consecutiveMissedBeatWindows: BASE_KICK_COUNT,
-      baseScore: 0, bonusScore: 0, repLog: [],
+      baseScore: 0, bonusScore: 0, creditedRepsTotal: 0, repOpportunitiesTotal: BASE_KICK_COUNT + BAISAKHI_KICK_COUNT, repLog: [],
     };
     const perfect: RawGameData = {
       cleanKicksCompleted: BASE_KICK_COUNT, kicksIncomplete: 0, dholBeatsCollected: REACHABLE_DHOL_BEATS,
       baisakhiBeatKicksCompleted: BAISAKHI_KICK_COUNT, longestCleanStreak: BASE_KICK_COUNT,
-      consecutiveMissedBeatWindows: 0, baseScore: DERIVED_BASE_CEILING, bonusScore: DERIVED_BONUS_CEILING, repLog: [],
+      consecutiveMissedBeatWindows: 0, baseScore: DERIVED_BASE_CEILING, bonusScore: DERIVED_BONUS_CEILING,
+      creditedRepsTotal: BASE_KICK_COUNT + BAISAKHI_KICK_COUNT, repOpportunitiesTotal: BASE_KICK_COUNT + BAISAKHI_KICK_COUNT, repLog: [],
     };
     for (const age of [18, 45, 90]) {
       for (const raw of [zero, perfect]) {
