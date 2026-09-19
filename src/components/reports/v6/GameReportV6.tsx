@@ -489,7 +489,7 @@ export function GameReportV6(props: GameReportV6Props) {
           </button>
           <div style={{ display: 'flex', gap: 10, marginTop: 10 }}>
             <GhostBtn icon={RotateCcw} onClick={onRetake}>
-              Retake
+              Perform again
             </GhostBtn>
             <GhostBtn icon={Zap} onClick={() => router.push(secondaryCta.href)}>
               {secondaryCta.label}
