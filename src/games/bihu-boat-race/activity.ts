@@ -170,6 +170,10 @@ export interface ActivityCallbacks {
   /** Read-only, cosmetic: true when the player prefers reduced motion. Only
    *  ever read by the Final Stretch canvas overlay's pulse. */
   isReducedMotion?: () => boolean;
+  /** Display-only: the Joint Focus orb replaces the engine's own stroke
+   *  target, so the target is not drawn a second time. Never read by any
+   *  decision. */
+  orbsActive?: boolean;
 }
 
 export interface ActivityEngine extends PausableActivity {
@@ -349,6 +353,8 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       if (position === 'reach') {
         s.phase = 'awaiting-pull';
         s.reachedAtMs = now - startTime;
+        // Display-only: the orb layer swaps its reach orb for the pull orbs.
+        eventBus?.emit('repStage', { cueId: `${s.isFinalStretch ? 'final-stretch' : 'base'}-${s.idx}`, stage: 'pull' });
         return;
       }
       if (now >= s.deadlineMs) _resolveMissed(s, now);
@@ -437,7 +443,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       const driftFrac = activeStroke.isFinalStretch
         ? 1
         : activeStroke.idx / Math.max(1, GAME.BASE_STROKES - 1);
-      drawStrokeTarget(ctx, w, h, position, driftFrac, now);
+      if (!callbacks.orbsActive) drawStrokeTarget(ctx, w, h, position, driftFrac, now);
     }
 
     drawReedCord(ctx, w, h, riverReedsCollected, GAME.MAX_REEDS);

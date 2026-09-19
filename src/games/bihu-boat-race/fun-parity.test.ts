@@ -22,8 +22,10 @@ import { ParticlePool } from '@/lib/fun/particles';
 import { AudioManager, type AudioPlayerHandle } from '@/lib/fun/audio-manager';
 import { SpotlightRenderer } from '@/lib/joint-focus/spotlight';
 import { recordRun } from '@/lib/fun/trophy-shelf';
+import { OrbController, wireOrbs } from '@/lib/joint-focus/orbs';
+import { createBihuOrbRules, bihuOrbScale } from '@/config/games/bihu-boat-race.orbs';
 import {
-  makeActivityHarness, driveRound, cleanPerformerFrame, staticPronePose,
+  makeActivityHarness, fixtureCalibrationData, driveRound, cleanPerformerFrame, staticPronePose,
   scriptedPartialReachPerformer, scriptedOffRhythmPerformer, scriptedChestLiftOnlyPerformer,
   scriptedOneArmOnlyPerformer, scriptedNinetyPercentReachPerformer,
   scriptedSlowPerformer, scriptedFinalStretchOnlyPerformer, scriptedStrokeWithNaturalChestLiftPerformer,
@@ -66,6 +68,10 @@ function wireRealFunLayer(bus: GameEventBus): void {
     },
     createPlayer: () => fakePlayer,
   });
+
+  // The green-orb / red-zone layer, wired through the same wireOrbs the game layer uses.
+  const orbCal = fixtureCalibrationData();
+  wireOrbs(bus, new OrbController({ rules: createBihuOrbRules(orbCal), scale: bihuOrbScale(orbCal) }));
 
   bus.on('cue', () => {
     acts.update(0);

@@ -162,3 +162,31 @@ are lower bounds and a real device will be slower):
       the detector only reads the elbow's bend angle, not whether the elbow
       travelled backward toward the hip. Confirm whether this is acceptable
       for launch or needs a follow-up with hip tracking added.
+
+## Orb feedback (green reach / pull orbs, red chest zone)
+
+Play with the fun layer on (default). Orbs are a picture of what the game
+already decided — they never change your score.
+
+- [ ] The green **reach** orb sits just ahead of your hands, in the direction
+      you reach, and does not drift while you move.
+- [ ] Once you reach, the reach orb fades and **two pull orbs** appear at your
+      hips; they stay put until the stroke ends.
+- [ ] The orbs **burst only on a good stroke** (the score goes up at the same
+      moment). A missed, early or late stroke gets no burst, and the next stroke
+      starts again at the reach orb with no pull orbs left over.
+- [ ] Try reaching, then stopping before you pull: the next cue starts clean at
+      the reach orb.
+- [ ] The **red zone** above your chest: arch your chest off the mat on purpose.
+      Expected today: it stays dark, because the game does not yet detect a
+      chest lift (see the open items). When that detection exists it should
+      light with the words "Keep your chest down" (a nudge, not a failure).
+- [ ] **By ear, face down:** you can follow it with your eyes closed — a rising
+      note for the reach orb, two quick notes for the pull orbs, the game's own
+      chime when the stroke scores, and a low double-pulse for the red warning.
+- [ ] **Mute** silences the orb tones as well as the game sounds.
+- [ ] Readable at arm's length on a phone: orbs are large enough to see, and the
+      words "Reach forward" / "Pull to your hips" are legible.
+- [ ] With reduced motion on, orbs do not pulse and no particles fly.
+- [ ] Open the game with `?fun=0`: no orbs, and the game's original round
+      target still shows; scoring is identical.

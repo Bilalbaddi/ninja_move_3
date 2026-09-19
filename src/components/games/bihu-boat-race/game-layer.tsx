@@ -45,6 +45,9 @@ import { recordRun, getTrophyShelf, type TrophyShelfRecord } from '@/lib/fun/tro
 import { pickCosmetics, type CosmeticPick, type SafeWindow } from '@/lib/fun/cosmetic-scheduler';
 import { SpotlightRenderer } from '@/lib/joint-focus/spotlight';
 import { rangeGaugePercent } from '@/lib/joint-focus/range-gauge';
+import { createOrbRuntime, type OrbRuntime } from '@/lib/joint-focus/orb-runtime';
+import { setOrbTonesMuted } from '@/lib/joint-focus/orb-tones';
+import { createBihuOrbRules, bihuOrbScale } from '@/config/games/bihu-boat-race.orbs';
 import { BODY_MAP_IDLE, type BodyMapState, type BodyRegion } from '@/lib/joint-focus/body-map';
 
 type Phase = 'init' | 'loading' | 'calib' | 'playing' | 'done';
@@ -198,13 +201,18 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     // Module-level flag in audio.ts: silences the engines' direct sfx/speech
     // too, and cancels any speech already in flight.
     setAudioMuted(muted);
+    setOrbTonesMuted(muted); // and the orb tones
   }, [muted]);
+  // Never leak the module-level orb mute flag into the next mount.
+  useEffect(() => () => setOrbTonesMuted(false), []);
 
   // Read fresh each frame by the fun-layer's own rAF loop below — kept out of
   // React state so per-frame updates never trigger a re-render.
   const hudRef = useRef(hud);
   useEffect(() => { hudRef.current = hud; }, [hud]);
   const lastLandmarksRef = useRef<NormalizedLandmark[] | null>(null);
+  // When the newest pose sample was taken — the orb layer refuses to draw from one > 500 ms old.
+  const lastLandmarksAtRef = useRef(0);
   const reducedMotionRef = useRef(reducedMotion);
   useEffect(() => { reducedMotionRef.current = reducedMotion; }, [reducedMotion]);
 
@@ -267,6 +275,9 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       actStartBoundariesMs: BIHU_BOAT_RACE_THEME.acts.map((a) => a.startMs),
     });
     const particles = new ParticlePool(48);
+    // Green orbs / red zone — built at calibration (needs the patient's scale) and only
+    // when the fun layer is on. A picture of engine events, never a source of them.
+    let orbRuntime: OrbRuntime | null = null;
     const spotlight = new SpotlightRenderer();
     // Every sound this game already fires directly from audio.ts (target
     // appear, stroke scored, rhythm break, reed collected, Final Stretch
@@ -309,10 +320,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         // A clean stroke: every oar dips together and the boat surges
         // forward. Display only — never a score input.
         streakMeter.onClean();
-        setRivalAheadBy((n) => Math.max(0, n - 1));
-        if (!reducedMotionRef.current) {
-          particles.spawn({ x: 0.3, y: 0.55, vx: -20, vy: 0, lifeMs: 500, kind: 'burst' });
-        }
+        setRivalAheadBy((n) => Math.max(0, n - 1)); // the burst itself now bursts from the orb (orb-runtime.ts)
       });
       bus.on('repMissed', () => {
         streakMeter.onMiss();
@@ -384,6 +392,10 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               ctx.restore();
             }
           }
+          if (orbRuntime) {
+            const sample = lm ? { lm, atMs: lastLandmarksAtRef.current } : null;
+            orbRuntime.frame(ctx, canvas.width, canvas.height, performance.now(), sample);
+          }
           if (!reducedMotionRef.current) particles.update(16);
           particles.forEachActive((p) => {
             ctx.save();
@@ -437,6 +449,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         let fresh = false;
         if (result?.landmarks?.length > 0) { lastLandmarks = result.landmarks[0]; fresh = true; }
         lastLandmarksRef.current = fresh ? lastLandmarks : null; // read-only, for the fun-layer rAF loop only
+        if (fresh) lastLandmarksAtRef.current = now;
         frameCallback?.(fresh ? lastLandmarks : null, ctx, canvas.width, canvas.height);
       } catch {
         frameCallback?.(null, ctx, canvas.width, canvas.height);
@@ -514,6 +527,12 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         if (roundStarted) return;
         roundStarted = true;
         setPhase('playing');
+        if (funEnabled) {
+          orbRuntime = createOrbRuntime({
+            bus, rules: createBihuOrbRules(calData), scale: bihuOrbScale(calData),
+            reducedMotion: () => reducedMotionRef.current, isMuted: () => mutedRef.current, particles,
+          });
+        }
         void acquireWakeLock();
         // The intro line, once per session: short, skippable (the Mute button
         // is already on screen), and never repeated on a replay.
@@ -536,6 +555,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       onHUDUpdate: hudState => { if (alive) setHud(hudState); },
       onPoseLost:  lost     => { if (alive) setPoseLost(lost); },
       isReducedMotion: () => reducedMotionRef.current,
+      orbsActive: funEnabled, // the orb replaces the engine's own stroke target
       onComplete:  rawData  => { if (alive) finishGame(rawData); },
     }, bus);
     activityRef.current = engines.activity;
@@ -637,6 +657,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       engines.activity?.stop();
       stopDetLoop();
       if (animFrameId !== null) { cancelAnimationFrame(animFrameId); animFrameId = null; }
+      orbRuntime?.dispose();
       bus.removeAllListeners();
       if (stream) stream.getTracks().forEach(t => t.stop());
     };
