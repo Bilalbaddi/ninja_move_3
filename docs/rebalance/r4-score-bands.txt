@@ -1,0 +1,8 @@
+BHANGRA  patient | reps credited/offered | base+bonus | age -> displayScore [band label] (bands: excellent/good/fair/poor)
+comfortable (~80% of reps)   | 12/16 | 96+42 | 45: 100.0 [excellent; 90/75/55/35]  60: 100.0 [excellent; 80/65/45/25]  75: 100.0 [excellent; 75/60/40/20]
+slower (~55%)                | 8/16 | 60+24 | 45: 66.5 [fair; 90/75/55/35]  60: 73.5 [good; 80/65/45/25]  75: 77.0 [excellent; 75/60/40/20]
+struggling (~30%)            | 4/16 | 36+8 | 45: 27.5 [below poor; 90/75/55/35]  60: 34.8 [poor; 80/65/45/25]  75: 36.7 [poor; 75/60/40/20]
+KABADDI  patient | reps credited/offered | base+bonus | age -> displayScore [band label] (bands: excellent/good/fair/poor)
+comfortable (~80% of reps)   | 12/16 | 96+42 | 45: 100.0 [excellent; 90/75/55/35]  60: 100.0 [excellent; 80/65/45/25]  75: 100.0 [excellent; 75/60/40/20]
+slower (~55%)                | 8/16 | 60+24 | 45: 66.5 [fair; 90/75/55/35]  60: 73.5 [good; 80/65/45/25]  75: 77.0 [excellent; 75/60/40/20]
+struggling (~30%)            | 4/16 | 36+8 | 45: 27.5 [below poor; 90/75/55/35]  60: 34.8 [poor; 80/65/45/25]  75: 36.7 [poor; 75/60/40/20]
