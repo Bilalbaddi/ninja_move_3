@@ -1,0 +1,194 @@
+BHANGRA performed-vs-credited (192 combinations)
+rest(thigh) rpm range lower |  mv rch cred cued | faults
+      0.00  20   60%   400 |  10   0    0   15 | kick-timeoutx15
+      0.00  20   60%   700 |  10   0    0   15 | kick-timeoutx15
+      0.00  20   60%  1100 |  10   0    0   15 | kick-timeoutx15
+      0.00  20   60%  1600 |  10   0    0   15 | kick-timeoutx15
+      0.00  20   80%   400 |  10   0    0   15 | kick-timeoutx15
+      0.00  20   80%   700 |  10   0    0   15 | kick-timeoutx15
+      0.00  20   80%  1100 |  10   0    0   15 | kick-timeoutx15
+      0.00  20   80%  1600 |  10   0    0   15 | kick-timeoutx15
+      0.00  20  100%   400 |  10  10    0   15 | kick-timeoutx15
+      0.00  20  100%   700 |  10  10    0   15 | kick-timeoutx15
+      0.00  20  100%  1100 |  10  10    0   15 | kick-timeoutx15
+      0.00  20  100%  1600 |  10  10    0   15 | kick-timeoutx15
+      0.00  20  120%   400 |  10  10    4   15 | kick-timeoutx11
+      0.00  20  120%   700 |  10  10    4   15 | kick-timeoutx11
+      0.00  20  120%  1100 |  10  10    4   15 | kick-timeoutx11
+      0.00  20  120%  1600 |  10  10    0   15 | lower-timeoutx4 kick-timeoutx11
+      0.00  30   60%   400 |  15   0    0   15 | kick-timeoutx15
+      0.00  30   60%   700 |  15   0    0   15 | kick-timeoutx15
+      0.00  30   60%  1100 |  15   0    0   15 | kick-timeoutx15
+      0.00  30   60%  1600 |  14   0    0   15 | kick-timeoutx15
+      0.00  30   80%   400 |  15   0    0   15 | kick-timeoutx15
+      0.00  30   80%   700 |  15   0    0   15 | kick-timeoutx15
+      0.00  30   80%  1100 |  15   0    0   15 | kick-timeoutx15
+      0.00  30   80%  1600 |  14   0    0   15 | kick-timeoutx15
+      0.00  30  100%   400 |  15  15    0   15 | kick-timeoutx15
+      0.00  30  100%   700 |  15  15    0   15 | kick-timeoutx15
+      0.00  30  100%  1100 |  15  15    0   15 | kick-timeoutx15
+      0.00  30  100%  1600 |  14  14    0   15 | kick-timeoutx15
+      0.00  30  120%   400 |  15  15   12   15 | kick-timeoutx3
+      0.00  30  120%   700 |  15  15   10   15 | lower-timeoutx2 kick-timeoutx3
+      0.00  30  120%  1100 |  15  15   10   15 | lower-timeoutx2 kick-timeoutx3
+      0.00  30  120%  1600 |  14  14    0   15 | lower-timeoutx9 kick-timeoutx6
+      0.00  40   60%   400 |  20   0    0   15 | kick-timeoutx15
+      0.00  40   60%   700 |  20   0    0   15 | kick-timeoutx15
+      0.00  40   60%  1100 |  19   0    0   15 | kick-timeoutx15
+      0.00  40   60%  1600 |  14   0    0   15 | kick-timeoutx15
+      0.00  40   80%   400 |  20   0    0   15 | kick-timeoutx15
+      0.00  40   80%   700 |  20   0    0   15 | kick-timeoutx15
+      0.00  40   80%  1100 |  19   0    0   15 | kick-timeoutx15
+      0.00  40   80%  1600 |  14   0    0   15 | kick-timeoutx15
+      0.00  40  100%   400 |  20  20    0   15 | kick-timeoutx15
+      0.00  40  100%   700 |  20  20    0   15 | kick-timeoutx15
+      0.00  40  100%  1100 |  19  19    0   15 | kick-timeoutx15
+      0.00  40  100%  1600 |  14  14    0   15 | kick-timeoutx15
+      0.00  40  120%   400 |  20  20    8   15 | kick-timeoutx7
+      0.00  40  120%   700 |  20  20    7   15 | kick-timeoutx7 lower-timeoutx1
+      0.00  40  120%  1100 |  19  19    5   15 | kick-timeoutx10
+      0.00  40  120%  1600 |  14  14    0   15 | lower-timeoutx9 kick-timeoutx6
+      0.08  20   60%   400 |  10   0    0   15 | kick-timeoutx15
+      0.08  20   60%   700 |  10   0    0   15 | kick-timeoutx15
+      0.08  20   60%  1100 |  10   0    0   15 | kick-timeoutx15
+      0.08  20   60%  1600 |  10   0    0   15 | kick-timeoutx15
+      0.08  20   80%   400 |  10  10    4   15 | kick-timeoutx11
+      0.08  20   80%   700 |  10  10    4   15 | kick-timeoutx11
+      0.08  20   80%  1100 |  10  10    0   15 | lower-timeoutx4 kick-timeoutx11
+      0.08  20   80%  1600 |  10  10    0   15 | lower-timeoutx4 kick-timeoutx11
+      0.08  20  100%   400 |  10  10    4   15 | kick-timeoutx11
+      0.08  20  100%   700 |  10  10    4   15 | kick-timeoutx11
+      0.08  20  100%  1100 |  10  10    0   15 | lower-timeoutx4 kick-timeoutx11
+      0.08  20  100%  1600 |  10  10    0   15 | lower-timeoutx4 kick-timeoutx11
+      0.08  20  120%   400 |  10  10    4   15 | kick-timeoutx11
+      0.08  20  120%   700 |  10  10    4   15 | kick-timeoutx11
+      0.08  20  120%  1100 |  10  10    0   15 | lower-timeoutx4 kick-timeoutx11
+      0.08  20  120%  1600 |  10  10    0   15 | lower-timeoutx4 kick-timeoutx11
+      0.08  30   60%   400 |  15   0    0   15 | kick-timeoutx15
+      0.08  30   60%   700 |  15   0    0   15 | kick-timeoutx15
+      0.08  30   60%  1100 |  15   0    0   15 | kick-timeoutx15
+      0.08  30   60%  1600 |  14   0    0   15 | kick-timeoutx15
+      0.08  30   80%   400 |  15  15   12   15 | kick-timeoutx3
+      0.08  30   80%   700 |  15  15   10   15 | lower-timeoutx2 kick-timeoutx3
+      0.08  30   80%  1100 |  15  15    0   15 | lower-timeoutx12 kick-timeoutx3
+      0.08  30   80%  1600 |  14  14    0   15 | lower-timeoutx8 kick-timeoutx7
+      0.08  30  100%   400 |  15  15   12   15 | kick-timeoutx3
+      0.08  30  100%   700 |  15  15   10   15 | lower-timeoutx2 kick-timeoutx3
+      0.08  30  100%  1100 |  15  15    0   15 | lower-timeoutx12 kick-timeoutx3
+      0.08  30  100%  1600 |  14  14    0   15 | lower-timeoutx9 kick-timeoutx6
+      0.08  30  120%   400 |  15  15   10   15 | lower-timeoutx2 kick-timeoutx3
+      0.08  30  120%   700 |  15  15   10   15 | lower-timeoutx2 kick-timeoutx3
+      0.08  30  120%  1100 |  15  15    0   15 | lower-timeoutx12 kick-timeoutx3
+      0.08  30  120%  1600 |  14  14    0   15 | lower-timeoutx10 kick-timeoutx5
+      0.08  40   60%   400 |  20   0    0   15 | kick-timeoutx15
+      0.08  40   60%   700 |  20   0    0   15 | kick-timeoutx15
+      0.08  40   60%  1100 |  19   0    0   15 | kick-timeoutx15
+      0.08  40   60%  1600 |  14   0    0   15 | kick-timeoutx15
+      0.08  40   80%   400 |  20  20    8   15 | kick-timeoutx7
+      0.08  40   80%   700 |  20  20    7   15 | kick-timeoutx7 lower-timeoutx1
+      0.08  40   80%  1100 |  19  19    0   15 | lower-timeoutx5 kick-timeoutx10
+      0.08  40   80%  1600 |  14  14    0   15 | lower-timeoutx8 kick-timeoutx7
+      0.08  40  100%   400 |  20  20    8   15 | kick-timeoutx7
+      0.08  40  100%   700 |  20  20    7   15 | kick-timeoutx7 lower-timeoutx1
+      0.08  40  100%  1100 |  19  19    0   15 | lower-timeoutx5 kick-timeoutx10
+      0.08  40  100%  1600 |  14  14    0   15 | lower-timeoutx9 kick-timeoutx6
+      0.08  40  120%   400 |  20  20    7   15 | kick-timeoutx7 lower-timeoutx1
+      0.08  40  120%   700 |  20  20    7   15 | kick-timeoutx7 lower-timeoutx1
+      0.08  40  120%  1100 |  19  19    0   15 | lower-timeoutx7 kick-timeoutx8
+      0.08  40  120%  1600 |  14  14    0   15 | lower-timeoutx10 kick-timeoutx5
+      0.18  20   60%   400 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  20   60%   700 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  20   60%  1100 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  20   60%  1600 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  20   80%   400 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  20   80%   700 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  20   80%  1100 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  20   80%  1600 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  20  100%   400 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  20  100%   700 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  20  100%  1100 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  20  100%  1600 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  20  120%   400 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  20  120%   700 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  20  120%  1100 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  20  120%  1600 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  30   60%   400 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  30   60%   700 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  30   60%  1100 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  30   60%  1600 |  14  14    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  30   80%   400 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  30   80%   700 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  30   80%  1100 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  30   80%  1600 |  14  14    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  30  100%   400 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  30  100%   700 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  30  100%  1100 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  30  100%  1600 |  14  14    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  30  120%   400 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  30  120%   700 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  30  120%  1100 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  30  120%  1600 |  14  14    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  40   60%   400 |  20  20    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  40   60%   700 |  20  20    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  40   60%  1100 |  19  19    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  40   60%  1600 |  14  14    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  40   80%   400 |  20  20    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  40   80%   700 |  20  20    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  40   80%  1100 |  19  19    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  40   80%  1600 |  14  14    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  40  100%   400 |  20  20    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  40  100%   700 |  20  20    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  40  100%  1100 |  19  19    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  40  100%  1600 |  14  14    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  40  120%   400 |  20  20    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  40  120%   700 |  20  20    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  40  120%  1100 |  19  19    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.18  40  120%  1600 |  14  14    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  20   60%   400 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  20   60%   700 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  20   60%  1100 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  20   60%  1600 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  20   80%   400 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  20   80%   700 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  20   80%  1100 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  20   80%  1600 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  20  100%   400 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  20  100%   700 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  20  100%  1100 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  20  100%  1600 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  20  120%   400 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  20  120%   700 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  20  120%  1100 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  20  120%  1600 |  10  10    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  30   60%   400 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  30   60%   700 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  30   60%  1100 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  30   60%  1600 |  14  14    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  30   80%   400 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  30   80%   700 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  30   80%  1100 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  30   80%  1600 |  14  14    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  30  100%   400 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  30  100%   700 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  30  100%  1100 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  30  100%  1600 |  14  14    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  30  120%   400 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  30  120%   700 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  30  120%  1100 |  15  15    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  30  120%  1600 |  14  14    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  40   60%   400 |  20  20    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  40   60%   700 |  20  20    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  40   60%  1100 |  19  19    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  40   60%  1600 |  14  14    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  40   80%   400 |  20  20    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  40   80%   700 |  20  20    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  40   80%  1100 |  19  19    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  40   80%  1600 |  14  14    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  40  100%   400 |  20  20    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  40  100%   700 |  20  20    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  40  100%  1100 |  19  19    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  40  100%  1600 |  14  14    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  40  120%   400 |  20  20    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  40  120%   700 |  20  20    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  40  120%  1100 |  19  19    0   15 | lower-timeoutx2 kick-timeoutx13
+      0.30  40  120%  1600 |  14  14    0   15 | lower-timeoutx2 kick-timeoutx13
