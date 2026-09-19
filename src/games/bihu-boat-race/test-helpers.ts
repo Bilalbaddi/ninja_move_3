@@ -328,6 +328,35 @@ export function scriptedElbowsFlarePerformer() {
   return cleanPerformerFrame;
 }
 
+/** A genuine SLOW performer: full-amplitude strokes with a ~40% slower ramp
+ *  (ramp 170ms / hold 100ms; pull completes ~410ms after the cue vs ~300ms
+ *  for the clean performer). Still lands inside every window's non-late part.
+ *  OPEN ITEM (frozen cue timeline, not changed): the LAST base cue sits only
+ *  625ms before the Final Stretch, so its window is 700ms with the late
+ *  margin starting at 525ms; a performer needing ~590ms per stroke (ramp
+ *  220ms) is credited 'late' on that one cue (measured 14/15). */
+export function scriptedSlowPerformer() {
+  const schedule = mirroredSchedule();
+  return (elapsedMs: number): RawLandmark[] => {
+    const idx = _cueIndexAt(schedule, elapsedMs);
+    if (idx === -1) return restPronePose();
+    const frac = _strokeFrac(elapsedMs - schedule[idx].timeMs, 170, 100);
+    return pronePose({ elbowAngleDeg: _angleAtFrac(frac) });
+  };
+}
+
+/** A genuine SPECIAL-MOMENT performer: rests through the base strokes, then
+ *  performs every Final Stretch stroke cleanly at full amplitude. */
+export function scriptedFinalStretchOnlyPerformer() {
+  const schedule = mirroredSchedule();
+  return (elapsedMs: number): RawLandmark[] => {
+    const idx = _cueIndexAt(schedule, elapsedMs);
+    if (idx === -1 || !schedule[idx].isFinalStretch) return restPronePose();
+    const frac = _strokeFrac(elapsedMs - schedule[idx].timeMs);
+    return pronePose({ elbowAngleDeg: _angleAtFrac(frac) });
+  };
+}
+
 /** Never moves at all. */
 export function staticPronePose(visibility = 1): RawLandmark[] {
   return restPronePose(visibility);

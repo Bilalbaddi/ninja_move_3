@@ -175,9 +175,11 @@ export function drawFinalStretchOverlay(
   w: number,
   h: number,
   now: number,
+  reducedMotion = false,
 ): void {
   ctx.save();
-  const pulse = 0.10 + 0.06 * Math.sin(now / 130);
+  // Reduced motion: a steady tint, no pulsing.
+  const pulse = reducedMotion ? 0.10 : 0.10 + 0.06 * Math.sin(now / 130);
   const grd = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.2, w / 2, h / 2, Math.max(w, h) * 0.75);
   grd.addColorStop(0, 'rgba(255,122,69,0)');
   grd.addColorStop(1, `rgba(255,122,69,${pulse})`);

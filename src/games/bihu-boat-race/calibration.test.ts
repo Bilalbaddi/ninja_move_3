@@ -167,6 +167,22 @@ describe('bihu-boat-race calibration', () => {
     }
   });
 
+  it('C5b: heavy jitter (worst case, sigma 0.025) — asserted outcome', () => {
+    clock = installFakeClock(0);
+    const h = makeHarness();
+    h.engine.start();
+    const rand = seededRandom(42);
+    expect(() => runFrames(clock, 10000, 25, h.feed, () => applyJitter(restPronePose(), 'heavy', rand))).not.toThrow();
+    // Measured (seeds 42, 1, 7): heavy jitter still completes calibration, once,
+    // well inside the 30s timeout (first at 2.25s, others at 0.73s). The gate
+    // has no pass-frame smoothing, so it is tolerant, not fragile, under noise.
+    expect(h.onTimeout).not.toHaveBeenCalled();
+    expect(h.onComplete).toHaveBeenCalledTimes(1);
+    const data = h.onComplete.mock.calls[0][0];
+    expect(Number.isFinite(data.shoulderWidth)).toBe(true);
+    expect(data.shoulderWidth).toBeLessThan(0.10); // side-on baseline, never a garbage width
+  });
+
   it('C6: a 300ms dropout mid-hold never crashes and never completes with a garbage baseline', () => {
     clock = installFakeClock(0);
     const h = makeHarness();
@@ -220,7 +236,11 @@ describe('bihu-boat-race calibration', () => {
       path.resolve(__dirname, '../../components/games/bihu-boat-race/game-layer.tsx'),
       'utf8',
     );
-    expect(src).toContain('Put the phone on the floor to your side, about 2 metres away. Lie face down with your arms stretched forward.');
+    expect(src).toContain('Put the phone on the floor to your side, about 2 metres away. Lie face down with your elbows bent in close, and keep your shoulders, elbows and wrists in view.');
+    // Consistent with what calibration actually detects (side-on view, elbows
+    // bent at rest) and with the config's own description.
+    expect(src).not.toContain('arms stretched forward');
+    expect(src).not.toMatch(/bchinb|lower back/i);
   });
 
   it('C9: retry after a completed calibration starts fresh with no leaked baseline', () => {

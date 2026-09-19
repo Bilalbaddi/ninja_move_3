@@ -26,6 +26,7 @@ import {
   makeActivityHarness, driveRound, cleanPerformerFrame, staticPronePose,
   scriptedPartialReachPerformer, scriptedOffRhythmPerformer, scriptedChestLiftOnlyPerformer,
   scriptedOneArmOnlyPerformer, scriptedNinetyPercentReachPerformer,
+  scriptedSlowPerformer, scriptedFinalStretchOnlyPerformer, scriptedStrokeWithNaturalChestLiftPerformer,
   STREAK_TARGET, MAX_REEDS,
 } from './test-helpers';
 import type { RawGameData } from './types';
@@ -43,6 +44,9 @@ const PROFILES: { name: string; poseAt: (t: number) => RawLandmark[] | null }[] 
   { name: 'one arm only', poseAt: scriptedOneArmOnlyPerformer() },
   { name: 'does nothing', poseAt: () => staticPronePose() },
   { name: 'stops at 15s', poseAt: stopsAt15s },
+  { name: 'slow performer', poseAt: scriptedSlowPerformer() },
+  { name: 'final-stretch only', poseAt: scriptedFinalStretchOnlyPerformer() },
+  { name: 'stroke + natural chest lift', poseAt: scriptedStrokeWithNaturalChestLiftPerformer() },
 ];
 
 function wireRealFunLayer(bus: GameEventBus): void {

@@ -4,6 +4,16 @@
 
 let audioCtx: AudioContext | null = null;
 
+// Module-level mute flag. Guards EVERY sound this file can make (tones,
+// chimes, sfx, speech), so the Mute button silences the engines' direct calls
+// too, not just the fun layer's. Set from game-layer.tsx.
+let muted = false;
+export function setMuted(m: boolean): void {
+  muted = m;
+  if (m) cancelAllSpeech();
+}
+export function isMuted(): boolean { return muted; }
+
 function getCtx(): AudioContext {
   if (!audioCtx) {
     audioCtx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
@@ -18,6 +28,7 @@ function getCtx(): AudioContext {
 }
 
 function playTone(freq: number, durationMs: number, type: OscillatorType = 'sine', gain = 0.3): void {
+  if (muted) return;
   try {
     const ctx = getCtx();
     const osc = ctx.createOscillator();
@@ -76,6 +87,7 @@ export function playCalibrationBeep(): void {
 
 // Rising tone during calibration hold progress.
 export function playRisingTone(durationMs = 500): void {
+  if (muted) return;
   try {
     const ctx = getCtx();
     const osc = ctx.createOscillator();
@@ -111,7 +123,7 @@ let safetyTimeoutId: ReturnType<typeof setTimeout> | null = null;
 const hasSpeech                 = typeof window !== 'undefined' && 'speechSynthesis' in window;
 
 export function speak(text: string, priority: 'high' | 'normal' = 'normal'): void {
-  if (!hasSpeech) return;
+  if (!hasSpeech || muted) return;
   if (priority === 'high') {
     window.speechSynthesis.cancel();
     if (safetyTimeoutId) clearTimeout(safetyTimeoutId);

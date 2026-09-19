@@ -83,7 +83,7 @@ export function buildReportProps(
   const primaryCta =
     delta.delta < -3 || delta.delta > 3
       ? { label: 'Run it again', href: '/app/games/bihu-boat-race' }
-      : { label: 'Play again and lock it in', href: '/app/games/bihu-boat-race' };
+      : { label: 'Perform again and lock it in', href: '/app/games/bihu-boat-race' };
 
   return {
     testLabel: 'Mobility · The Bihu Boat Race',
@@ -108,6 +108,6 @@ export function buildReportProps(
     celebrate,
     focus,
     primaryCta,
-    secondaryCta: { label: 'More games', href: '/' },
+    secondaryCta: { label: 'More activities', href: '/' },
   };
 }

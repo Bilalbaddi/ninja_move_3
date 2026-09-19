@@ -21,11 +21,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createCalibrationEngine, type CalibrationEngine } from '@/games/bihu-boat-race/calibration';
 import {
-  createActivityEngine, GAME, REACHABLE_REEDS, _buildSchedule, type ActivityEngine,
+  createActivityEngine, GAME, REACHABLE_REEDS, _buildSchedule, roundTimerText, type ActivityEngine,
 } from '@/games/bihu-boat-race/activity';
 import { BONUS_CEILING } from '@/games/bihu-boat-race/scoring';
 import { TEN_WORLDS_BASE_CEILING } from '@/lib/scoring/ten-worlds-spine';
-import { cancelAllSpeech, speak } from '@/games/bihu-boat-race/audio';
+import { cancelAllSpeech, speak, setMuted as setAudioMuted } from '@/games/bihu-boat-race/audio';
+import { acquireWakeLock, releaseWakeLock } from '@/lib/game/wake-lock';
 import type {
   RawGameData, FrameCallback, CalibrationUIState, HUDState, JointCheckItem, NormalizedLandmark,
 } from '@/games/bihu-boat-race/types';
@@ -44,7 +45,7 @@ import { recordRun, getTrophyShelf, type TrophyShelfRecord } from '@/lib/fun/tro
 import { pickCosmetics, type CosmeticPick, type SafeWindow } from '@/lib/fun/cosmetic-scheduler';
 import { SpotlightRenderer } from '@/lib/joint-focus/spotlight';
 import { rangeGaugePercent } from '@/lib/joint-focus/range-gauge';
-import { BODY_MAP_IDLE, type BodyMapState } from '@/lib/joint-focus/body-map';
+import { BODY_MAP_IDLE, type BodyMapState, type BodyRegion } from '@/lib/joint-focus/body-map';
 
 type Phase = 'init' | 'loading' | 'calib' | 'playing' | 'done';
 
@@ -81,6 +82,44 @@ const COSMETIC_LABELS: Record<string, string> = {
   'rhino-grazing-far-bank': 'A rhino grazes on the far bank',
 };
 
+const TROPHY_ICON_CAP = 6;
+
+/** A small oar: blade + shaft + handle. Shape carries the meaning; it is also
+ *  named in text next to it. */
+function OarIcon({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <line x1="5" y1="19" x2="17" y2="7" stroke="#E8B04B" strokeWidth="2.5" strokeLinecap="round" />
+      <ellipse cx="18.5" cy="5.5" rx="2.2" ry="4.2" transform="rotate(45 18.5 5.5)" fill="#E8B04B" stroke="#FFFFFF" strokeWidth="1" />
+      <circle cx="4.5" cy="19.5" r="2" fill="#FFFFFF" />
+    </svg>
+  );
+}
+
+/** Small front-view figure; working regions are filled AND outlined. */
+function BodyMapFigure({ regions }: { regions: BodyRegion[] }) {
+  const on = (r: BodyRegion) => regions.includes(r);
+  const part = (r: BodyRegion) => ({
+    fill: on(r) ? '#E8B04B' : 'rgba(255,255,255,0.18)',
+    stroke: on(r) ? '#FFFFFF' : 'rgba(255,255,255,0.5)',
+    strokeWidth: on(r) ? 2 : 1,
+  });
+  return (
+    <svg width="34" height="44" viewBox="0 0 34 44" role="img" aria-label={`Working: ${regions.join(', ')}`}>
+      <circle cx="17" cy="5" r="4" {...part('neck')} />
+      <rect x="11" y="11" width="12" height="15" rx="3" {...part('core')} />
+      <circle cx="9" cy="12" r="3.2" {...part('left-shoulder')} />
+      <circle cx="25" cy="12" r="3.2" {...part('right-shoulder')} />
+      <rect x="3" y="15" width="4" height="12" rx="2" {...part('left-arm')} />
+      <rect x="27" y="15" width="4" height="12" rx="2" {...part('right-arm')} />
+      <circle cx="13" cy="28" r="2.8" {...part('left-hip')} />
+      <circle cx="21" cy="28" r="2.8" {...part('right-hip')} />
+      <rect x="10.5" y="31" width="5" height="12" rx="2" {...part('left-leg')} />
+      <rect x="18.5" y="31" width="5" height="12" rx="2" {...part('right-leg')} />
+    </svg>
+  );
+}
+
 export interface GameLayerProps {
   age: number;
   gender: string;
@@ -107,7 +146,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     showTimeout: false,
   });
   const [hud, setHud] = useState<HUDState>({
-    timerText: '30s', reedsText: `0/${GAME.MAX_REEDS}`, streakText: `0/${GAME.STREAK_TARGET}`,
+    timerText: roundTimerText(GAME.DURATION_MS), reedsText: `0/${GAME.MAX_REEDS}`, streakText: `0/${GAME.STREAK_TARGET}`,
     finalStretchActive: false,
     remainingMs: GAME.DURATION_MS, countValue: 0, countTotal: GAME.BASE_STROKES,
     streakLit: 0, streakSize: GAME.STREAK_TARGET, bonusCount: 0,
@@ -154,7 +193,12 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   ));
 
   const mutedRef = useRef(muted);
-  useEffect(() => { mutedRef.current = muted; }, [muted]);
+  useEffect(() => {
+    mutedRef.current = muted;
+    // Module-level flag in audio.ts: silences the engines' direct sfx/speech
+    // too, and cancels any speech already in flight.
+    setAudioMuted(muted);
+  }, [muted]);
 
   // Read fresh each frame by the fun-layer's own rAF loop below — kept out of
   // React state so per-frame updates never trigger a re-render.
@@ -167,6 +211,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   // Read-only diagnostics state — written on completion / during calibration,
   // never read back by any scoring or detection decision.
   const lastRawDataRef = useRef<RawGameData | null>(null);
+  const activityRef = useRef<ActivityEngine | null>(null);
   const calibLogRef = useRef<{ atMs: number; message: string }[]>([]);
 
   // window.__KRIYA_DIAG() — per-rep log, calibration log and the run's seed.
@@ -185,7 +230,8 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       finalStretchStrokeCount: GAME.FINAL_STRETCH_STROKES,
       cosmetics,
       calibrationLog: calibLogRef.current,
-      repLog: lastRawDataRef.current?.repLog ?? [],
+      // Live while playing (the engine's own read-only snapshot), else the last run's.
+      repLog: activityRef.current?.getRawData().repLog ?? lastRawDataRef.current?.repLog ?? [],
       rawData: lastRawDataRef.current,
     });
     return () => { delete w.__KRIYA_DIAG; };
@@ -205,6 +251,9 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     let fpsBuffer: number[]        = [];
     let adaptiveSkip               = 1;
     let frameCount                 = 0;
+    let roundStarted               = false;
+    let cameraEnded                = false;
+    let videoTrack: MediaStreamTrack | null = null;
 
     const engines: { calib?: CalibrationEngine; activity?: ActivityEngine } = {};
 
@@ -323,13 +372,14 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               const cx = r.x * canvas.width;
               const cy = r.y * canvas.height;
               ctx.save();
-              ctx.globalAlpha = r.alpha * (activePhase === 'pull' ? 0.6 : 1);
+              const calm = reducedMotionRef.current;
+              ctx.globalAlpha = (calm ? 1 : r.alpha) * (activePhase === 'pull' ? 0.6 : 1);
               ctx.beginPath();
               ctx.arc(cx, cy, Math.max(10, canvas.width * 0.025), 0, Math.PI * 2);
               ctx.strokeStyle = '#7DE3FF';
               ctx.lineWidth = 3;
               ctx.shadowColor = '#7DE3FF';
-              ctx.shadowBlur = 12;
+              ctx.shadowBlur = calm ? 0 : 12; // reduced motion: no glow
               ctx.stroke();
               ctx.restore();
             }
@@ -407,6 +457,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     function finishGame(rawData: RawGameData) {
       if (!alive) return;
       stopDetLoop();
+      void releaseWakeLock();
       if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
       cancelAllSpeech();
       lastRawDataRef.current = rawData; // read-only, for window.__KRIYA_DIAG()
@@ -433,7 +484,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       }
       onCompleteRef.current({
         rawScore,
-        duration: 30,
+        duration: GAME.DURATION_MS / 1000,
         rawData: rawData as unknown as Record<string, unknown>,
       });
     }
@@ -459,14 +510,18 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       onTimeout:         ()    => { if (alive) setCalibUI(p => ({ ...p, showTimeout: true })); },
       onComplete: (calData) => {
         if (!alive) return;
+        // A double-tapped Start / duplicate completion starts the round once.
+        if (roundStarted) return;
+        roundStarted = true;
         setPhase('playing');
+        void acquireWakeLock();
         // The intro line, once per session: short, skippable (the Mute button
         // is already on screen), and never repeated on a replay.
         if (funEnabled) {
           let introSeen = false;
           try { introSeen = window.sessionStorage.getItem(INTRO_SEEN_KEY) === '1'; } catch { introSeen = false; }
           if (!introSeen) {
-            speak('Keep your chin down and lift gently — don\'t arch your lower back hard.', 'normal');
+            speak('Lie face down with the camera at your side, and move gently. Stop if you feel any pain.', 'normal');
             try { window.sessionStorage.setItem(INTRO_SEEN_KEY, '1'); } catch { /* private mode */ }
           }
         }
@@ -480,8 +535,10 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       stopDetectionLoop:  stopDetLoop,
       onHUDUpdate: hudState => { if (alive) setHud(hudState); },
       onPoseLost:  lost     => { if (alive) setPoseLost(lost); },
+      isReducedMotion: () => reducedMotionRef.current,
       onComplete:  rawData  => { if (alive) finishGame(rawData); },
     }, bus);
+    activityRef.current = engines.activity;
 
     // Tab-hidden auto-pause — THIS game's own layer only (never the shared
     // shell). Wires straight to the activity engine's existing pause()/
@@ -490,9 +547,18 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     function onVisibilityChange() {
       if (!engines.activity) return;
       if (document.hidden) engines.activity.pause();
-      else engines.activity.resume();
+      else if (!cameraEnded) engines.activity.resume();
     }
     document.addEventListener('visibilitychange', onVisibilityChange);
+
+    // The camera can be lost mid-session (unplugged, revoked, taken by another
+    // app). Pause the round and say so kindly, with a way to retry.
+    function onTrackEnded() {
+      if (!alive || cameraEnded) return;
+      cameraEnded = true;
+      engines.activity?.pause();
+      setCameraError('The camera stopped — check it and tap Retry.');
+    }
 
     async function init() {
       setPhase('loading');
@@ -508,6 +574,8 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         }
 
         if (!alive) { stream?.getTracks().forEach(t => t.stop()); return; }
+        videoTrack = stream?.getVideoTracks?.()[0] ?? null;
+        videoTrack?.addEventListener('ended', onTrackEnded);
         const video = videoRef.current;
         if (!video) return;
         video.srcObject = stream;
@@ -560,6 +628,12 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     return () => {
       alive = false;
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      videoTrack?.removeEventListener('ended', onTrackEnded);
+      videoTrack = null;
+      activityRef.current = null;
+      void releaseWakeLock();
+      cancelAllSpeech();
+      setAudioMuted(false);
       engines.activity?.stop();
       stopDetLoop();
       if (animFrameId !== null) { cancelAnimationFrame(animFrameId); animFrameId = null; }
@@ -580,15 +654,26 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     (c) => elapsedMs >= c.atMs && elapsedMs < c.atMs + COSMETIC_VISIBLE_MS,
   );
 
+  const gaugePercent = hud.liveRangeFrac === null ? null : rangeGaugePercent(hud.liveRangeFrac, 1);
+  const activeRegions: BodyRegion[] = hud.activePhase
+    ? [...BIHU_BOAT_RACE_THEME.jointMap[hud.activePhase].bodyRegions]
+    : bodyMapState.regions;
+  const bodyLabel = hud.activePhase
+    ? BIHU_BOAT_RACE_THEME.jointMap[hud.activePhase].bodyLabel
+    : bodyMapState.label;
+
   return (
     <div className="relative w-full bg-black overflow-hidden" style={{ height: '100dvh' }}>
 
       {cameraError && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0A0E17] z-50 gap-5 px-6">
-          <p className="text-red-400 text-[14px] text-center max-w-xs leading-relaxed">{cameraError}</p>
+          <p className="flex items-start gap-2 text-white text-[18px] text-center max-w-xs leading-relaxed">
+            <span aria-hidden="true" className="mt-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[#E8B04B] text-[14px] font-black text-[#E8B04B]">i</span>
+            <span>{cameraError}</span>
+          </p>
           <button type="button"
             onClick={() => { if (typeof window !== 'undefined') window.location.reload(); }}
-            className="px-6 py-2.5 rounded-lg bg-accent-teal text-[#0A0E17] font-bold text-[14px]">
+            className="px-6 py-2.5 rounded-lg bg-accent-teal text-[#0A0E17] font-bold text-[18px]">
             Retry
           </button>
         </div>
@@ -614,7 +699,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
             checklist={calibUI.checklist}
             progress={calibUI.progress}
             showTimeout={calibUI.showTimeout}
-            timeoutMessage="Put the phone on the floor to your side, about 2 metres away. Lie face down with your arms stretched forward."
+            timeoutMessage="Put the phone on the floor to your side, about 2 metres away. Lie face down with your elbows bent in close, and keep your shoulders, elbows and wrists in view."
             onRetry={() => { if (typeof window !== 'undefined') window.location.reload(); }}
           />
           {funEnabled && phase === 'calib' && calibUI.jointChecklist.length > 0 && (
@@ -625,7 +710,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               {calibUI.jointChecklist.map((item: JointCheckItem) => (
                 <span
                   key={item.jointLabel}
-                  className="rounded-full px-3 py-1 text-[13px] font-semibold"
+                  className="rounded-full px-3 py-1 text-[18px] font-semibold"
                   style={{
                     background: item.pass ? 'rgba(34,197,94,0.25)' : 'rgba(232,176,75,0.25)',
                     color: item.pass ? '#22C55E' : '#E8B04B',
@@ -656,7 +741,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
           />
           {hud.finalStretchActive && (
             <p
-              className="absolute left-1/2 -translate-x-1/2 z-20 text-[13px] font-black uppercase tracking-widest pointer-events-none"
+              className="absolute left-1/2 -translate-x-1/2 z-20 text-[18px] font-black uppercase tracking-widest pointer-events-none"
               style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 44}px + env(safe-area-inset-top, 0px))`, color: 'var(--gold)' }}
             >
               Final Stretch
@@ -667,7 +752,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
             <>
               {/* Act banner (visual only; timings are the frozen
                   0/10000/20000 boundaries — no cue timing changes). */}
-              {actState.showBanner && currentAct && (
+              {actState.showBanner && currentAct && !reducedMotion && (
                 <p
                   className="absolute inset-x-0 top-1/3 z-20 text-center text-[20px] font-black uppercase tracking-widest text-white pointer-events-none"
                   style={{ textShadow: '0 2px 12px rgba(0,0,0,0.8)' }}
@@ -677,31 +762,34 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               )}
 
               {/* Mini body map — always visible, even when the arms leave
-                  the frame at full reach and the spotlight ring has faded. */}
+                  the frame at full reach and the spotlight ring has faded.
+                  A small figure with the working regions filled AND ringed,
+                  plus the plain-language label (never colour alone). */}
               <div
-                className="absolute z-20 rounded-lg bg-black/50 px-3 py-2 pointer-events-none"
+                className="absolute z-20 flex items-center gap-2 rounded-lg bg-black/50 px-3 py-2 pointer-events-none"
                 style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', left: '16px' }}
               >
-                <p className="text-[18px] font-semibold text-white">
-                  {hud.activePhase === 'pull'
-                    ? BIHU_BOAT_RACE_THEME.jointMap.pull.bodyLabel
-                    : hud.activePhase === 'reach'
-                      ? BIHU_BOAT_RACE_THEME.jointMap.reach.bodyLabel
-                      : bodyMapState.label}
-                </p>
+                <BodyMapFigure regions={activeRegions} />
+                <p className="text-[18px] font-semibold text-white">{bodyLabel}</p>
               </div>
 
-              {/* Range gauge readout — how far the reach/pull has travelled
-                  toward the target, the SAME signal detection reads. The
-                  ring itself is drawn on funCanvasRef with the same transform. */}
-              {hud.liveRangeFrac !== null && (
+              {/* Range gauge — how far the reach/pull has travelled toward the
+                  target, the SAME signal detection reads. A filled bar with a
+                  target tick, plus the percentage in text. */}
+              {gaugePercent !== null && (
                 <div
-                  className="absolute z-20 rounded-lg bg-black/50 px-3 py-1 pointer-events-none"
+                  className="absolute z-20 flex items-center gap-2 rounded-lg bg-black/50 px-3 py-1 pointer-events-none"
                   style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', right: '16px' }}
                 >
-                  <p className="text-[18px] font-semibold text-white">
-                    {Math.round(rangeGaugePercent(hud.liveRangeFrac, 1) ?? 0)}%
-                  </p>
+                  <div
+                    role="img"
+                    aria-label={`Reach ${Math.round(gaugePercent)} percent`}
+                    className="relative h-4 w-24 overflow-hidden rounded-full border-2 border-white/80 bg-white/10"
+                  >
+                    <div className="h-full bg-[#7DE3FF]" style={{ width: `${gaugePercent}%` }} />
+                    <div className="absolute right-0 top-0 h-full w-[3px] bg-white" />
+                  </div>
+                  <p className="text-[18px] font-semibold text-white">{Math.round(gaugePercent)}%</p>
                 </div>
               )}
 
@@ -757,7 +845,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               <button
                 type="button"
                 onClick={() => { setMuted((m) => !m); cancelAllSpeech(); }}
-                className="absolute z-30 rounded-full bg-black/50 px-3 py-1.5 text-[13px] font-semibold text-white"
+                className="absolute z-30 rounded-full bg-black/50 px-3 py-1.5 text-[18px] font-semibold text-white"
                 style={{ top: 'calc(12px + env(safe-area-inset-top, 0px))', right: '12px' }}
               >
                 {muted ? 'Unmute' : 'Mute'}
@@ -768,17 +856,29 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       )}
 
       {phase === 'done' && funEnabled && endScreenExtra && (
-        <div className="absolute inset-x-0 bottom-28 z-30 flex flex-col items-center gap-1 px-6 text-center pointer-events-none">
-          {endScreenExtra.bihuOarEarned && (
-            <p className="text-[18px] font-black text-[color:var(--gold)]">The Bihu Oar earned!</p>
-          )}
-          <p className="text-[18px] text-white">
-            {endScreenExtra.reeds} river {endScreenExtra.reeds === 1 ? 'reed' : 'reeds'} ·{' '}
-            {endScreenExtra.cleanStrokes} clean {endScreenExtra.cleanStrokes === 1 ? 'stroke' : 'strokes'} in rhythm
-          </p>
-          <p className="text-[18px] text-white/80">
-            Your best so far: {endScreenExtra.shelf.bestScore} · Oars collected: {endScreenExtra.shelf.pinsCollected}
-          </p>
+        <div className="absolute inset-x-0 bottom-28 z-30 flex flex-col items-center gap-2 px-6 text-center">
+          <div className="flex max-w-sm flex-col items-center gap-2 rounded-xl bg-black/60 px-4 py-3">
+            {endScreenExtra.bihuOarEarned && (
+              <p className="flex items-center gap-2 text-[18px] font-black text-[color:var(--gold)]">
+                <OarIcon size={28} />
+                The Bihu Oar earned!
+              </p>
+            )}
+            <p className="text-[18px] text-white">
+              {endScreenExtra.reeds} river {endScreenExtra.reeds === 1 ? 'reed' : 'reeds'} ·{' '}
+              {endScreenExtra.cleanStrokes} clean {endScreenExtra.cleanStrokes === 1 ? 'stroke' : 'strokes'} in rhythm
+            </p>
+            <p className="text-[18px] text-white/90">Your best so far: {endScreenExtra.shelf.bestScore}</p>
+            {/* Trophy shelf: one oar icon per oar collected, plus the count. */}
+            <div className="flex items-center gap-1.5" aria-label={`Oars collected: ${endScreenExtra.shelf.pinsCollected}`}>
+              {Array.from({ length: Math.min(endScreenExtra.shelf.pinsCollected, TROPHY_ICON_CAP) }, (_, i) => (
+                <OarIcon key={i} size={26} />
+              ))}
+              <span className="text-[18px] text-white/90">
+                Oars collected: {endScreenExtra.shelf.pinsCollected}
+              </span>
+            </div>
+          </div>
         </div>
       )}
 

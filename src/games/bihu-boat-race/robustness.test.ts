@@ -33,6 +33,7 @@ import {
   scriptedPartialReachPerformer, scriptedOffRhythmPerformer,
   scriptedChestLiftOnlyPerformer, scriptedStrokeWithNaturalChestLiftPerformer,
   scriptedOneArmOnlyPerformer, scriptedNinetyPercentReachPerformer,
+  scriptedSlowPerformer, scriptedFinalStretchOnlyPerformer,
   fixtureCalibrationData, BASE_STROKES, FINAL_STRETCH_STROKES,
 } from './test-helpers';
 import type { RawGameData } from './types';
@@ -53,6 +54,8 @@ const PROFILES: Profile[] = [
   { name: 'stroke + natural chest lift', poseAt: scriptedStrokeWithNaturalChestLiftPerformer() },
   { name: 'does nothing', poseAt: () => staticPronePose() },
   { name: 'stops at 15s', poseAt: stopsAt15s },
+  { name: 'slow performer (genuine)', poseAt: scriptedSlowPerformer() },
+  { name: 'final-stretch only (genuine)', poseAt: scriptedFinalStretchOnlyPerformer() },
 ];
 
 type NoiseSpec = { name: string; wrap: (poseAt: (t: number) => RawLandmark[] | null) => (t: number) => RawLandmark[] | null };
@@ -99,7 +102,7 @@ interface Row {
 // OPEN ITEM note below the matrix assertion for why heavy jitter alone can
 // occasionally credit it, and why a fix was tried and reverted.
 const TRICK_PROFILES = new Set(['chest lift only (trick)', 'does nothing']);
-const GENUINE_PROFILES = new Set(['perfect', '90% reach (steady)', 'stroke + natural chest lift']);
+const GENUINE_PROFILES = new Set(['perfect', '90% reach (steady)', 'stroke + natural chest lift', 'slow performer (genuine)']);
 
 describe('bihu-boat-race detection robustness matrix (reports current code, does not gate it)', () => {
   let clock: FakeClock;
@@ -138,6 +141,29 @@ describe('bihu-boat-race detection robustness matrix (reports current code, does
     expect(perfectNoNoise.clean).toBe(BASE_STROKES);
     expect(perfectNoNoise.finalStretch).toBe(FINAL_STRETCH_STROKES);
 
+
+    // Row 7 — genuine movement must lose ZERO reps when the room is clean
+    // (none) or bright (light): a real performer is never penalised.
+    for (const r of rows.filter((x) => GENUINE_PROFILES.has(x.profile) && (x.noise === 'none' || x.noise === 'light-jitter'))) {
+      expect(`${r.profile} @ ${r.noise}: missed ${r.missedReps}`).toBe(`${r.profile} @ ${r.noise}: missed 0`);
+    }
+    // The special-moment (Final Stretch) genuine profile: all 6 Final Stretch
+    // strokes credited at none and light.
+    for (const r of rows.filter((x) => x.profile === 'final-stretch only (genuine)' && (x.noise === 'none' || x.noise === 'light-jitter'))) {
+      expect(`${r.noise}: final ${r.finalStretch}`).toBe(`${r.noise}: final ${FINAL_STRETCH_STROKES}`);
+    }
+
+    // Row 6 — chest-lift-only trick, committed before/after.
+    //   AFTER (asserted): 0 clean strokes at EVERY noise level, incl. dropout.
+    //   BEFORE: no code fix was needed, so there is no "before" column to
+    //   report. The detector reads the shoulder-elbow-wrist ANGLE, which is
+    //   translation-invariant: lifting the chest moves all three landmarks
+    //   together and the angle does not change, so the trick never registered.
+    //   (Not stating a hypothetical "score if it used chest translation" —
+    //   that detector does not exist and any number would be invented.)
+    for (const r of rows.filter((x) => x.profile === 'chest lift only (trick)')) {
+      expect(`${r.noise}: clean ${r.clean}`).toBe(`${r.noise}: clean 0`);
+    }
     // Every "no real reach/pull travel" or trick profile must score zero at
     // EVERY noise level up to heavy.
     for (const name of ['does nothing', 'chest lift only (trick)']) {

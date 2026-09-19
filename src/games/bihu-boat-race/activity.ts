@@ -44,6 +44,14 @@ export const GAME = {
   LATE_MARGIN_FRAC:             0.25, // last quarter of a stroke's window counts as late
 };
 
+/** Base-score ceiling, derived — 15 strokes x 8 pts = 120. */
+export const BASE_CEILING_PTS = GAME.BASE_STROKES * GAME.PTS_STROKE;
+
+/** "30s" style label derived from the round length, never a literal. */
+export function roundTimerText(remainingMs: number): string {
+  return Math.max(0, Math.ceil(remainingMs / 1000)) + 's';
+}
+
 /**
  * How many river reeds a perfect run can ACTUALLY collect — derived, never
  * hand-typed. A reed is earned once per STREAK_TARGET clean strokes in a
@@ -159,6 +167,9 @@ export interface ActivityCallbacks {
   onHUDUpdate: (hud: HUDState) => void;
   onPoseLost:  (lost: boolean) => void;
   onComplete:  (rawData: RawGameData) => void;
+  /** Read-only, cosmetic: true when the player prefers reduced motion. Only
+   *  ever read by the Final Stretch canvas overlay's pulse. */
+  isReducedMotion?: () => boolean;
 }
 
 export interface ActivityEngine extends PausableActivity {
@@ -349,7 +360,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   }
 
   function _getRawData(): RawGameData {
-    const baseScore = Math.max(0, Math.min(120, cleanStrokesCompleted * GAME.PTS_STROKE));
+    const baseScore = Math.max(0, Math.min(BASE_CEILING_PTS, cleanStrokesCompleted * GAME.PTS_STROKE));
     const bonusScore = riverReedsCollected * GAME.PTS_REED + finalStretchStrokesCompleted * GAME.PTS_FINAL;
     return {
       cleanStrokesCompleted, strokesEarlyOrLate, riverReedsCollected, finalStretchStrokesCompleted,
@@ -419,7 +430,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
     }
 
     ctx.clearRect(0, 0, w, h);
-    if (finalStretchActive) drawFinalStretchOverlay(ctx, w, h, now);
+    if (finalStretchActive) drawFinalStretchOverlay(ctx, w, h, now, !!callbacks.isReducedMotion?.());
     if (lm) drawSkeleton(lm, ctx, w, h);
 
     if (activeStroke && !activeStroke.resolved) {
@@ -442,7 +453,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
         : null;
 
     callbacks.onHUDUpdate({
-      timerText: Math.max(0, Math.ceil((GAME.DURATION_MS - elapsed) / 1000)) + 's',
+      timerText: roundTimerText(GAME.DURATION_MS - elapsed),
       reedsText: `${riverReedsCollected}/${GAME.MAX_REEDS}`,
       streakText: `${currentStreak}/${GAME.STREAK_TARGET}`,
       finalStretchActive,
@@ -460,6 +471,9 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
   const engine: ActivityEngine = {
     startGame(calData: CalibrationData) {
       void calData;
+      // A double-tapped Start (or a duplicate calibration-complete) must not
+      // start a second round, re-register, or re-speak the intro.
+      if (running) return;
       running = true;
       clock.start();
       framingProbe.reset();
@@ -468,7 +482,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks, eventBus?: Ga
       _resetState();
 
       callbacks.onHUDUpdate({
-        timerText: '30s',
+        timerText: roundTimerText(GAME.DURATION_MS),
         reedsText: `0/${GAME.MAX_REEDS}`,
         streakText: `0/${GAME.STREAK_TARGET}`,
         finalStretchActive: false,

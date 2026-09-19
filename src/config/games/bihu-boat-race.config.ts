@@ -39,7 +39,7 @@ export const bihuBoatRaceConfig: GameConfig = {
   },
   sortOrder: 22,
   description:
-    'Lying face down, mime a rowing pull — reach forward with straight arms, then drive your elbows back to your hips. 30 seconds, with an unconditional Final Stretch of rapid race-pace strokes in the last 8 seconds.',
+    'Lying face down, mime a rowing pull — reach forward with straight arms, then drive your elbows back to your hips. 30 seconds, with an unconditional 8-second Final Stretch of rapid race-pace strokes starting at 0:20.',
 
   basicInfo: {
     tagline:
@@ -71,9 +71,9 @@ export const bihuBoatRaceConfig: GameConfig = {
       'When the oar-handle target appears, reach forward with straight arms.',
       'Then drive your elbows back down to your hips to complete the stroke.',
       'Five clean strokes in a row, in identical rhythm, ties a river reed into your cord.',
-      'Stay ready for the Final Stretch — a burst of rapid race-pace strokes in the last 8 seconds.',
+      'Stay ready for the Final Stretch — a burst of rapid race-pace strokes for 8 seconds, starting at 0:20.',
     ],
-    safetyNotice: 'Avoid if you have active pain. Consult a physician first. This game trains lying face down — a mat or soft flooring is recommended; position your camera to see you from the side, not head-on.',
+    safetyNotice: 'Avoid if you have active pain. Consult a physician first. This activity is performed lying face down — a mat or soft flooring is recommended; position your camera to see you from the side, not head-on.',
     imageSteps: [
       { image: '/games/bihu-boat-race/step-1.png', caption: 'Rest — elbows bent in, camera to your side', stepTag: 'Step 1' },
       { image: '/games/bihu-boat-race/step-2.png', caption: 'Reach forward — straight arms', stepTag: 'Step 2' },
