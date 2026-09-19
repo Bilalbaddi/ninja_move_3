@@ -12,11 +12,14 @@ vi.mock('./audio', () => ({
 }));
 
 import { standingPose } from '@/lib/testing/pose-landmarks';
+import { buildFrames, withPause } from '@/lib/testing/rep-scenarios';
+import { runFrames } from '@/lib/testing/session-replay';
 import {
-  auditCases, runCase, runCaseSeeds, CUE_TIMES, TOTAL_CUES, kickPose, type AuditCase,
+  auditCases, runCase, runCaseSeeds, CUE_TIMES, TOTAL_CUES, kickPose, createEngineFor, type AuditCase,
 } from './audit-cases';
 import { GAME } from './activity';
-import { restPose, TEST_HIP_X, TEST_HIP_Y, TEST_THIGH_LEN } from './test-helpers';
+import { restPose, fixtureCalibrationData, TEST_HIP_X, TEST_HIP_Y, TEST_THIGH_LEN } from './test-helpers';
+import type { RawGameData } from './types';
 
 const byName = (name: string): AuditCase => {
   const c = auditCases().find((x) => x.name === name);
@@ -126,5 +129,25 @@ describe('sanity of the audit fixtures themselves', () => {
     const rest = restPose();
     const kicked = standingPose({ hipX: TEST_HIP_X, hipY: TEST_HIP_Y, thighLen: TEST_THIGH_LEN, leftKneeBack: 1.3 * GAME.EXTENSION_TARGET_K * TEST_THIGH_LEN });
     expect(rest[25].x - kicked[25].x).toBeGreaterThan(GAME.EXTENSION_TARGET_K * TEST_THIGH_LEN);
+  });
+});
+
+describe('pause and resume mid-rep', () => {
+  // Pause 30 s in the middle of rep 5's kick, and again in the middle of its
+  // lowering: the frozen span is not round time, so the rep neither drops nor
+  // double-counts, and the round still ends with every cue accounted for.
+  const c = () => byName('middle of window');
+  it.each([
+    ['rising', CUE_TIMES[4] + 450],
+    ['lowering', CUE_TIMES[4] + 300 + 400 + 200 + 150],
+  ])('paused while %s => still 15/15, once each', (_label, atMs) => {
+    const frames = buildFrames(c().poseAt, { seed: 1234 });
+    const { frames: paused, events } = withPause(frames, atMs, 30_000);
+    const out = runFrames<ReturnType<typeof fixtureCalibrationData>, RawGameData>(createEngineFor, fixtureCalibrationData(), paused, { events });
+    expect(out.completed).toBe(true);
+    const raw = out.raw!;
+    expect(raw.cleanKicksCompleted + raw.baisakhiBeatKicksCompleted).toBe(TOTAL_CUES);
+    expect(raw.repLog).toHaveLength(TOTAL_CUES);
+    expect(new Set(raw.repLog.map((r) => `${r.mode}:${r.idx}`)).size).toBe(TOTAL_CUES);
   });
 });

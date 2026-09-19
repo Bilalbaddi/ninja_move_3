@@ -10,7 +10,11 @@ vi.mock('./audio', () => ({
   speak: vi.fn(), cancelAllSpeech: vi.fn(), playCalibrationBeep: vi.fn(), playRisingTone: vi.fn(),
 }));
 
-import { auditCases, runCase, runCaseSeeds, TOTAL_CUES, type AuditCase } from './audit-cases';
+import { buildFrames, withPause } from '@/lib/testing/rep-scenarios';
+import { runFrames } from '@/lib/testing/session-replay';
+import { auditCases, runCase, runCaseSeeds, TOTAL_CUES, CUE_TIMES, createEngineFor, type AuditCase } from './audit-cases';
+import { fixtureCalibrationData } from './test-helpers';
+import type { RawGameData } from './types';
 import { GAME } from './activity';
 
 const byName = (name: string): AuditCase => {
@@ -108,5 +112,25 @@ describe('tracking dropout and the end of the round', () => {
     expect(r.outcomes).not.toContain('.');
     expect(r.hudTally).toBe(r.baseCredited);
     expect(r.logClean).toBe(r.credited);
+  });
+});
+
+describe('pause and resume mid-rep', () => {
+  // Pause 30 s in the middle of rep 5's rise, and again in the middle of its
+  // lowering: the frozen span is not round time, so the rep neither drops nor
+  // double-counts, and the round still ends with every cue accounted for.
+  const c = () => byName('middle of window');
+  it.each([
+    ['rising', CUE_TIMES[4] + 550],
+    ['lowering', CUE_TIMES[4] + 300 + 500 + 200 + 250],
+  ])('paused while %s => still 13/13, once each', (_label, atMs) => {
+    const frames = buildFrames(c().poseAt, { seed: 1234 });
+    const { frames: paused, events } = withPause(frames, atMs, 30_000);
+    const out = runFrames<ReturnType<typeof fixtureCalibrationData>, RawGameData>(createEngineFor, fixtureCalibrationData(), paused, { events });
+    expect(out.completed).toBe(true);
+    const raw = out.raw!;
+    expect(raw.cleanTucksCompleted + raw.finalRaidTucksCompleted).toBe(TOTAL_CUES);
+    expect(raw.repLog).toHaveLength(TOTAL_CUES);
+    expect(new Set(raw.repLog.map((r) => `${r.mode}:${r.idx}`)).size).toBe(TOTAL_CUES);
   });
 });

@@ -91,3 +91,25 @@ export function buildFrames(
   }
   return frames;
 }
+
+/**
+ * Inserts a pause of `forMs` at round time `atMs`: frames from `atMs` on are
+ * pushed later by `forMs` (the camera keeps delivering while paused — those
+ * frames are dropped from the stream the engine sees after the pause, but the
+ * engine's own paused-clock ignores time spent frozen either way), and the
+ * matching pause/resume events are returned for the replay driver.
+ */
+export function withPause(
+  frames: readonly TimedFrame[], atMs: number, forMs: number,
+): { frames: TimedFrame[]; events: { t: number; type: 'pause' | 'resume' }[] } {
+  const out: TimedFrame[] = [];
+  for (const f of frames) out.push(f.t >= atMs ? { ...f, t: f.t + forMs } : f);
+  // Frames the camera kept sending during the pause: identical to the last one.
+  const last = [...frames].reverse().find((f) => f.t < atMs);
+  const held: TimedFrame[] = [];
+  if (last) for (let t = atMs; t < atMs + forMs; t += 100) held.push({ ...last, t });
+  return {
+    frames: [...out.filter((f) => f.t < atMs), ...held, ...out.filter((f) => f.t >= atMs + forMs)],
+    events: [{ t: atMs, type: 'pause' }, { t: atMs + forMs, type: 'resume' }],
+  };
+}
