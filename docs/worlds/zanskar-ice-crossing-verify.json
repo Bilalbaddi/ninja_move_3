@@ -1,0 +1,46 @@
+{
+  "slug": "zanskar-ice-crossing",
+  "when": "2026-09-19T15:19:46.352Z",
+  "pixelAudit": {
+    "checked": 6957927,
+    "violations": []
+  },
+  "flash500": {
+    "maxReversalsPerSecond": 0,
+    "samples": 163
+  },
+  "flash250": {
+    "maxReversalsPerSecond": 0,
+    "samples": 54
+  },
+  "perf": {
+    "cpu1x": {
+      "before": {
+        "frames": 104,
+        "avgMs": 0.020528847351670265,
+        "p95Ms": 0.05500000715255737,
+        "maxMs": 0.125
+      },
+      "after": {
+        "frames": 82,
+        "avgMs": 0.1714024371126803,
+        "p95Ms": 0.32499998807907104,
+        "maxMs": 0.5250000059604645
+      }
+    },
+    "cpu4x": {
+      "before": {
+        "frames": 17,
+        "avgMs": 0.09499999793136821,
+        "p95Ms": 0.20000000298023224,
+        "maxMs": 0.20000000298023224
+      },
+      "after": {
+        "frames": 16,
+        "avgMs": 0.6390625005587935,
+        "p95Ms": 1.020000010728836,
+        "maxMs": 1.020000010728836
+      }
+    }
+  }
+}

@@ -43,12 +43,17 @@ import { ParticlePool } from '@/lib/fun/particles';
 import { AudioManager } from '@/lib/fun/audio-manager';
 import { recordRun, getTrophyShelf, type TrophyShelfRecord } from '@/lib/fun/trophy-shelf';
 import { SpotlightRenderer } from '@/lib/joint-focus/spotlight';
-import { rangeGaugePercent } from '@/lib/joint-focus/range-gauge';
+import { arcFillFrom, drawRangeArc } from '@/lib/joint-focus/range-arc';
+import { createWorldRuntime, type WorldRuntime } from '@/lib/fun/scene/world-runtime';
+import { isSceneEnabled } from '@/lib/fun/scene/scene-flag';
+import { WorldOverlay } from '@/components/games/shared/world/world-overlay';
+import { WorldEndScreen } from '@/components/games/shared/world/end-screen';
+import { useWorldUi } from '@/components/games/shared/world/use-world-ui';
 import { createOrbRuntime, type OrbRuntime } from '@/lib/joint-focus/orb-runtime';
 import { setOrbTonesMuted } from '@/lib/joint-focus/orb-tones';
 import { withPairsSwapped } from '@/lib/joint-focus/pair-identity';
 import { createZanskarOrbRules, zanskarOrbScale } from '@/config/games/zanskar-ice-crossing.orbs';
-import { bodyMapStateFor, BODY_MAP_IDLE, type BodyMapState, type BodyRegion } from '@/lib/joint-focus/body-map';
+import { bodyMapStateFor, BODY_MAP_IDLE, type BodyMapState } from '@/lib/joint-focus/body-map';
 
 /** Every left/right pair the engine reads — shoulders, hips, knees, ankles. */
 const SWAP_PAIRS = [[11, 12], [23, 24], [25, 26], [27, 28]] as const;
@@ -70,71 +75,6 @@ export const CALIBRATION_TIMEOUT_TIP =
 
 const AMBER = '#E8B04B';
 const ICE = '#7DD8F0';
-
-/** Range gauge: a bar that fills as the knee travels toward the mark, with the
- *  numeric percentage alongside (text + shape, never colour alone). */
-function RangeGauge({ frac }: { frac: number }) {
-  const pct = Math.round(rangeGaugePercent(frac, 1) ?? 0);
-  return (
-    <div
-      className="absolute z-20 rounded-lg bg-black/60 px-3 py-1.5 pointer-events-none flex items-center gap-2"
-      style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', right: '16px' }}
-      role="img"
-      aria-label={`Knee lift ${pct} percent of the way to the mark`}
-      data-testid="range-gauge"
-    >
-      <svg width="72" height="16" viewBox="0 0 72 16" aria-hidden="true">
-        <rect x="1" y="3" width="70" height="10" rx="5" fill="rgba(255,255,255,0.18)" stroke="rgba(255,255,255,0.55)" strokeWidth="1" />
-        <rect x="1" y="3" width={Math.max(0, Math.min(70, (70 * pct) / 100))} height="10" rx="5" fill={pct >= 100 ? '#22C55E' : ICE} />
-        <line x1="71" y1="0" x2="71" y2="16" stroke="#FFFFFF" strokeWidth="2" />
-      </svg>
-      <span className="text-[18px] font-semibold text-white">{pct}%</span>
-    </div>
-  );
-}
-
-type RegionShape = { cx?: number; cy?: number; r?: number; x?: number; y?: number; w?: number; h?: number };
-const REGION_SHAPES: Record<BodyRegion, RegionShape> = {
-  'neck': { x: 27, y: 15, w: 6, h: 5 },
-  'left-shoulder': { cx: 16, cy: 24, r: 5 },
-  'right-shoulder': { cx: 44, cy: 24, r: 5 },
-  'left-arm': { x: 8, y: 26, w: 6, h: 22 },
-  'right-arm': { x: 46, y: 26, w: 6, h: 22 },
-  'core': { x: 21, y: 24, w: 18, h: 22 },
-  'left-hip': { cx: 24, cy: 52, r: 6 },
-  'right-hip': { cx: 36, cy: 52, r: 6 },
-  'left-leg': { x: 19, y: 58, w: 9, h: 30 },
-  'right-leg': { x: 32, y: 58, w: 9, h: 30 },
-};
-
-/** Small human figure with the active region(s) shaded (patient's own left on
- *  the screen's left — the camera view is mirrored). The text label stays. */
-function BodyMap({ state }: { state: BodyMapState }) {
-  const active = new Set<BodyRegion>(state.regions);
-  const all = Object.keys(REGION_SHAPES) as BodyRegion[];
-  return (
-    <div
-      className="absolute z-20 rounded-lg bg-black/60 px-3 py-2 pointer-events-none flex items-center gap-2"
-      style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', left: '16px' }}
-      data-testid="body-map"
-    >
-      <svg width="34" height="52" viewBox="0 0 60 92" aria-hidden="true">
-        <circle cx="30" cy="9" r="7" fill="rgba(255,255,255,0.25)" stroke="rgba(255,255,255,0.6)" strokeWidth="1.5" />
-        {all.map((region) => {
-          const sh = REGION_SHAPES[region];
-          const on = active.has(region);
-          const fill = on ? '#FFA552' : 'rgba(255,255,255,0.18)';
-          const stroke = on ? '#FFFFFF' : 'rgba(255,255,255,0.45)';
-          const strokeWidth = on ? 2 : 1;
-          return sh.r !== undefined
-            ? <circle key={region} cx={sh.cx} cy={sh.cy} r={sh.r} fill={fill} stroke={stroke} strokeWidth={strokeWidth} />
-            : <rect key={region} x={sh.x} y={sh.y} width={sh.w} height={sh.h} rx={3} fill={fill} stroke={stroke} strokeWidth={strokeWidth} />;
-        })}
-      </svg>
-      <p className="text-[18px] font-semibold text-white">{state.label}</p>
-    </div>
-  );
-}
 
 export interface GameLayerProps {
   age: number;
@@ -178,8 +118,12 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   const [muted, setMuted] = useState(false);
   const [bodyMapState, setBodyMapState] = useState<BodyMapState>(BODY_MAP_IDLE);
   const [endScreenExtra, setEndScreenExtra] = useState<{
-    shelf: TrophyShelfRecord; scarfEarned: boolean; crystals: number;
+    shelf: TrophyShelfRecord; scarfEarned: boolean; crystals: number; score: number; isNewBest: boolean;
   } | null>(null);
+  const worldUi = useWorldUi();
+  const [sceneEnabled] = useState(() => isSceneEnabled());
+  const pendingResultRef = useRef<GameResult | null>(null);
+  const deliveredRef = useRef(false);
 
   // ?debug=1 — the diagnostics overlay and window.__KRIYA_DIAG(). Read once.
   const [debugEnabled] = useState(() => {
@@ -269,6 +213,22 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     });
     const particles = new ParticlePool(48);
     const spotlight = new SpotlightRenderer();
+    // The painted world: reacts to the same bus events, draws behind the spotlight/orbs/particles.
+    let world: WorldRuntime | null = null;
+    if (funEnabled) {
+      world = createWorldRuntime({
+        bus, scene: ZANSKAR_ICE_CROSSING_THEME.scene, particles,
+        reducedMotion: () => reducedMotionRef.current, sceneEnabled,
+        getJoint: () => {
+          const lm = lastLandmarksRef.current; const side = hudRef.current.activeSide;
+          if (!lm || !side) return null;
+          const k = swappedView(lm, hudRef.current.kneesSwapped)[side === 'left' ? 25 : 26];
+          return k ? { x: k.x, y: k.y } : null;
+        },
+        onCaption: worldUi.onCaption, onCollectArrive: worldUi.onCollectArrive,
+        cosmeticSeed: runSeed,
+      });
+    }
     // Green orb / red hip line — built at calibration (it needs the patient's scale),
     // and only when the fun layer is on. A picture of engine events, never a source of them.
     let orbRuntime: OrbRuntime | null = null;
@@ -353,6 +313,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.clearRect(0, 0, canvas.width, canvas.height);
+          world?.frame(ctx, canvas.width, canvas.height, performance.now());
           const activeSide = hudRef.current.activeSide;
           // The engine's own left/right assignment (it corrects a transient label swap).
           const swapped = hudRef.current.kneesSwapped;
@@ -371,15 +332,22 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               ctx.globalAlpha = r.alpha;
               ctx.beginPath();
               ctx.arc(cx, cy, Math.max(10, canvas.width * 0.02), 0, Math.PI * 2);
-              ctx.strokeStyle = ICE;
+              ctx.strokeStyle = ZANSKAR_ICE_CROSSING_THEME.scene.spotlightColor;
               ctx.lineWidth = 3;
               // prefers-reduced-motion: a plain ring, no glow.
               if (!reducedMotionRef.current) {
-                ctx.shadowColor = ICE;
+                ctx.shadowColor = ZANSKAR_ICE_CROSSING_THEME.scene.spotlightColor;
                 ctx.shadowBlur = 12;
               }
               ctx.stroke();
               ctx.restore();
+            }
+            // The arc beside the working knee — the engine's own live lift fraction, unchanged.
+            const fill = arcFillFrom(hudRef.current.liveLiftFrac);
+            const knee = rendered[0];
+            if (fill !== null && knee) {
+              drawRangeArc(ctx, knee.x * canvas.width, knee.y * canvas.height, canvas.width * 0.045, fill,
+                ZANSKAR_ICE_CROSSING_THEME.scene.spotlightColor, knee.alpha, reducedMotionRef.current);
             }
           }
           if (orbRuntime) {
@@ -388,16 +356,6 @@ export function GameLayer({ onComplete }: GameLayerProps) {
               : null;
             orbRuntime.frame(ctx, canvas.width, canvas.height, performance.now(), sample);
           }
-          if (!reducedMotionRef.current) particles.update(16);
-          particles.forEachActive((p) => {
-            ctx.save();
-            ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-            ctx.fillStyle = '#FFA552';
-            ctx.beginPath();
-            ctx.arc(p.x * canvas.width, p.y * canvas.height, 3, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-          });
         }
       }
       animFrameId = requestAnimationFrame(funRenderLoop);
@@ -473,20 +431,26 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       const totalPoints = rawData.baseScore + rawData.bonusScore;
       const rawScore = Math.round(Math.min(100, Math.max(0, (totalPoints / TOTAL_CEILING) * 100)));
       setPhase('done');
-      if (funEnabled) {
-        const scarfEarned = rawData.iceCrystalsCollected >= ZANSKAR_ICE_CROSSING_THEME.chadarScarfThreshold;
-        try {
-          const shelf = recordRun(TROPHY_SHELF_GAME_ID, { score: rawScore, pinsEarnedThisRun: scarfEarned ? 1 : 0 });
-          setEndScreenExtra({ shelf, scarfEarned, crystals: rawData.iceCrystalsCollected });
-        } catch {
-          setEndScreenExtra({ shelf: getTrophyShelf(TROPHY_SHELF_GAME_ID), scarfEarned, crystals: rawData.iceCrystalsCollected });
-        }
-      }
-      onCompleteRef.current({
+      const result: GameResult = {
         rawScore,
         duration: GAME.DURATION_MS / 1000,
         rawData: rawData as unknown as Record<string, unknown>,
-      });
+      };
+      if (funEnabled) {
+        const scarfEarned = rawData.iceCrystalsCollected >= ZANSKAR_ICE_CROSSING_THEME.chadarScarfThreshold;
+        const prevBest = getTrophyShelf(TROPHY_SHELF_GAME_ID).bestScore;
+        let shelf: TrophyShelfRecord;
+        try {
+          shelf = recordRun(TROPHY_SHELF_GAME_ID, { score: rawScore, pinsEarnedThisRun: scarfEarned ? 1 : 0 });
+        } catch {
+          shelf = getTrophyShelf(TROPHY_SHELF_GAME_ID);
+        }
+        setEndScreenExtra({ shelf, scarfEarned, crystals: rawData.iceCrystalsCollected, score: rawScore, isNewBest: rawScore > prevBest });
+        // The end screen is shown first; the results card follows when it hands over.
+        pendingResultRef.current = result;
+        return;
+      }
+      onCompleteRef.current(result);
     }
 
     engines.calib = createCalibrationEngine({
@@ -520,7 +484,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         void acquireWakeLock();
         if (funEnabled) speak('Lift your hips — let\'s cross the ice.', 'normal');
         engines.activity!.startGame(calData);
-        if (funEnabled) { animFrameId = requestAnimationFrame(funRenderLoop); }
+        if (funEnabled) { world?.start(performance.now()); animFrameId = requestAnimationFrame(funRenderLoop); }
       },
     }, bus);
 
@@ -629,10 +593,20 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       stopDetLoop();
       if (animFrameId !== null) { cancelAnimationFrame(animFrameId); animFrameId = null; }
       orbRuntime?.dispose();
+      world?.dispose();
       bus.removeAllListeners();
       if (stream) stream.getTracks().forEach(t => t.stop());
     };
   }, [funEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Hands the finished round to the parent (the results card) — once, after the end screen. */
+  function deliverResult(): void {
+    if (deliveredRef.current) return;
+    const r = pendingResultRef.current;
+    if (!r) return;
+    deliveredRef.current = true;
+    onCompleteRef.current(r);
+  }
 
   const showCalibOverlay = phase === 'init' || phase === 'loading' || phase === 'calib';
   const showHUD          = phase === 'playing';
@@ -783,31 +757,18 @@ export function GameLayer({ onComplete }: GameLayerProps) {
                 </p>
               )}
 
-              {/* Mini body map, always visible even in poor framing. */}
-              <BodyMap state={bodyMapShown} />
-
-              {/* Range gauge — how far the knee has travelled toward the mark,
-                  the SAME signal detection reads. */}
-              {hud.liveLiftFrac !== null && <RangeGauge frac={hud.liveLiftFrac} />}
-
-              {/* Streak meter dots — "body-warmth" toward the next ice
-                  crystal. Shape AND fill, never colour alone. */}
-              <div
-                className="absolute z-20 flex items-center gap-1.5 pointer-events-none"
-                style={{ top: `calc(${HUD_ROW2_TOP_CSS} + 40px)`, left: '16px' }}
-              >
-                {Array.from({ length: ZANSKAR_ICE_CROSSING_THEME.streakWindow }, (_, i) => (
-                  <span
-                    key={i}
-                    className="block rounded-full"
-                    style={{
-                      width: 8, height: 8,
-                      background: i < streakState.progress ? '#FFA552' : 'rgba(255,255,255,0.25)',
-                      border: i < streakState.progress ? '1px solid #FFFFFF' : '1px solid rgba(255,255,255,0.35)',
-                    }}
-                  />
-                ))}
-              </div>
+              {/* The world's DOM pieces: body map (front + back), charging warmth meter,
+                  crystal tally that pops, and the short encouraging caption. The range
+                  arc is drawn on the fun canvas beside the working knee. */}
+              <WorldOverlay
+                scene={ZANSKAR_ICE_CROSSING_THEME.scene}
+                bodyMap={bodyMapShown}
+                streak={{ progress: streakState.progress, window: ZANSKAR_ICE_CROSSING_THEME.streakWindow }}
+                streakLabel="Warmth"
+                collect={{ count: worldUi.collectCount, max: REACHABLE_CRYSTALS, popKey: worldUi.popKey }}
+                caption={worldUi.caption}
+                reducedMotion={reducedMotion}
+              />
 
               {/* Hip-drop encouragement — display only, throttled by the
                   engine's own repMissed events, never a score input. */}
@@ -832,37 +793,16 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       )}
 
       {phase === 'done' && funEnabled && endScreenExtra && (
-        <div
-          className="absolute inset-x-0 bottom-28 z-30 flex flex-col items-center gap-2 px-6"
-          data-testid="trophy-shelf"
-        >
-          {endScreenExtra.scarfEarned && (
-            <p className="text-[18px] font-black text-[color:var(--gold)]">The Chadar Scarf earned!</p>
-          )}
-          <div className="flex flex-col items-center gap-1.5 rounded-xl bg-black/65 px-4 py-3 border border-white/25">
-            <div className="flex items-center gap-1.5" role="img" aria-label={`${endScreenExtra.crystals} of ${REACHABLE_CRYSTALS} ice crystals collected`}>
-              {Array.from({ length: REACHABLE_CRYSTALS }, (_, i) => {
-                const on = i < endScreenExtra.crystals;
-                return (
-                  <svg key={i} width="22" height="26" viewBox="0 0 22 26" aria-hidden="true">
-                    <polygon points="11,1 20,9 16,25 6,25 2,9" fill={on ? ICE : 'rgba(255,255,255,0.12)'}
-                      stroke={on ? '#FFFFFF' : 'rgba(255,255,255,0.5)'} strokeWidth={on ? 2 : 1.5}
-                      strokeDasharray={on ? undefined : '3 2'} />
-                  </svg>
-                );
-              })}
-            </div>
-            <p className="text-[18px] text-white">
-              Ice crystals: {endScreenExtra.crystals} of {REACHABLE_CRYSTALS}
-            </p>
-            <p className="text-[18px] text-white/85">
-              Best so far: {endScreenExtra.shelf.bestScore} · Crystals collected in all: {endScreenExtra.shelf.pinsCollected}
-            </p>
-          </div>
-          <p className="text-[18px] font-semibold text-white text-center">
-            Ready for another go? Tap Perform again to build on it.
-          </p>
-        </div>
+        <WorldEndScreen
+          scene={ZANSKAR_ICE_CROSSING_THEME.scene}
+          gameName={GAME_NAME}
+          haul={{ count: endScreenExtra.crystals, max: REACHABLE_CRYSTALS }}
+          earned={endScreenExtra.scarfEarned ? ZANSKAR_ICE_CROSSING_THEME.earnedItem : null}
+          best={{ bestScore: endScreenExtra.shelf.bestScore, thisScore: endScreenExtra.score, isNewBest: endScreenExtra.isNewBest }}
+          reducedMotion={reducedMotion}
+          onPerformAgain={() => { if (typeof window !== 'undefined') window.location.reload(); }}
+          onContinue={deliverResult}
+        />
       )}
 
       {/* ?debug=1 — diagnostics overlay. Read-only; window.__KRIYA_DIAG()

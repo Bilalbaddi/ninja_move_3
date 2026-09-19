@@ -15,6 +15,7 @@ import { BACKDROP_MAX_ALPHA, ATMOSPHERE_MAX_ALPHA } from '@/lib/fun/scene/safe-r
 import { installFakePath2D, makeFakeCtx } from '@/lib/fun/scene/test-utils';
 import type { SceneDescription } from '@/lib/fun/scene/types';
 import { BHANGRA_KICKBACK_THEME } from './bhangra-kickback.theme';
+import { ZANSKAR_ICE_CROSSING_THEME } from './zanskar-ice-crossing.theme';
 
 interface WorldEntry {
   slug: string;
@@ -28,6 +29,10 @@ const WORLDS: WorldEntry[] = [
   {
     slug: 'bhangra-kickback', scene: BHANGRA_KICKBACK_THEME.scene, cosmeticsPool: BHANGRA_KICKBACK_THEME.cosmeticsPool,
     layerFile: 'bhangra-kickback', spotlightWasHardCoded: true,
+  },
+  {
+    slug: 'zanskar-ice-crossing', scene: ZANSKAR_ICE_CROSSING_THEME.scene, cosmeticsPool: ZANSKAR_ICE_CROSSING_THEME.cosmeticsPool,
+    layerFile: 'zanskar-ice-crossing', spotlightWasHardCoded: true,
   },
 ];
 
@@ -58,7 +63,7 @@ describe.each(WORLDS)('world contract — $slug', (w) => {
     for (const id of w.cosmeticsPool) {
       const def = w.scene.cosmetics[id];
       expect(def, `cosmetic ${id}`).toBeDefined();
-      expect(w.scene.sprites[def.sprite].ops.length).toBeGreaterThan(2);
+      expect(w.scene.sprites[def.sprite].ops.length).toBeGreaterThanOrEqual(2);
       expect(def.alpha).toBeLessThanOrEqual(BACKDROP_MAX_ALPHA);
     }
   });

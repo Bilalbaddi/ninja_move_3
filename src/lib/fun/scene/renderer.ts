@@ -649,21 +649,18 @@ export class SceneRenderer {
       // creep: frost from the edges; every clean rep pushes it back.
       const fp = this.frostPath; const fi = this.frostInner;
       if (fp && fi) {
-        const cover = clamp01(0.15 + vs * 0.85);
+        const cover = clamp01(0.08 + vs * 0.92);
         ctx.save();
-        ctx.globalAlpha = Math.min(0.5, 0.5 * wgt) * (0.55 + 0.45 * cover);
-        ctx.fillStyle = col(pal, 'light');
-        ctx.scale(cover, 1); ctx.fill(fp); ctx.restore();
-        ctx.save();
-        ctx.globalAlpha = 0.28 * wgt; ctx.fillStyle = col(pal, 'far');
-        ctx.scale(cover, 1); ctx.fill(fi); ctx.restore();
-        ctx.save();
-        ctx.translate(w, 0); ctx.scale(-1, 1);
-        ctx.globalAlpha = Math.min(0.5, 0.5 * wgt) * (0.55 + 0.45 * cover);
-        ctx.fillStyle = col(pal, 'light');
-        ctx.scale(cover, 1); ctx.fill(fp);
-        ctx.globalAlpha = 0.28 * wgt; ctx.fillStyle = col(pal, 'far');
-        ctx.fill(fi); ctx.restore();
+        for (let side = 0; side < 2; side++) {
+          ctx.save();
+          if (side === 1) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+          ctx.scale(cover, 1);
+          ctx.globalAlpha = BACKDROP_MAX_ALPHA * wgt; ctx.fillStyle = col(pal, 'light');
+          ctx.fill(fp);
+          ctx.globalAlpha = 0.5 * wgt; ctx.fillStyle = col(pal, 'light');
+          ctx.fill(fi);
+          ctx.restore();
+        }
       }
       if (you) {
         const warm = this.poseYou.pulse;

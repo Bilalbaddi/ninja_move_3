@@ -11,6 +11,7 @@
  */
 import { GAME } from '@/games/zanskar-ice-crossing/activity';
 import type { BodyRegion } from '@/lib/joint-focus/body-map';
+import { ZANSKAR_SCENE } from './zanskar-ice-crossing.scene';
 
 export interface ZanskarActDef {
   index: number;
@@ -68,6 +69,11 @@ export const ZANSKAR_ICE_CROSSING_THEME = {
 
   /** The Chadar Scarf — earned in any run with at least 1 ice crystal. */
   chadarScarfThreshold: 1,
+  /** The keepsake the end screen presents when the run earned it. */
+  earnedItem: { name: 'The Chadar Scarf', spriteId: 'scarf' },
+
+  /** The painted world: frozen gorge, creeping frost, warmth, first light. */
+  scene: ZANSKAR_SCENE,
 
   /** Voice lines, few and non-overlapping. No assetUrl for any of these yet
    *  (no pre-recorded audio exists in this repo) — the asset map built in

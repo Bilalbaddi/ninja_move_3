@@ -110,3 +110,16 @@ bent, feet planted, mat or soft flooring recommended.
 - [ ] Does the green orb disappear while the line is red, and come back once the line is blue?
 - [ ] Is the orb and the line readable at arm's length on a phone (size, contrast, word size)?
 - [ ] With `?fun=0`: no orbs, and the original hip line and knee ring are shown as before.
+
+## World (Prompt E)
+
+Contact sheet: `docs/worlds/zanskar-ice-crossing-contact-sheet/`. Real-browser gates: `docs/worlds/zanskar-ice-crossing-verify.json`.
+
+- [ ] Does the world react to every rep? (burst at the knee, warmth halo pulses on the trekker, the frost at the edges is pushed back)
+- [ ] Can you tell the three acts apart without reading the banner? (blue before dawn, grey morning, windy pale light)
+- [ ] Does the finale feel bigger? (snow sweeps across, the sky warms to first light over the gorge)
+- [ ] Can you complete the whole activity with your eyes closed (lying on your back)? Every cue, clean march, ice crystal, act change, the finale and "Lift your hips" must be audible and distinct.
+- [ ] Does an ice crystal fly to the top-right tally, and does the tally pop once?
+- [ ] "Almost — keep marching!" is the only reaction to a miss (no red, no cross, no buzzer).
+- [ ] `?scene=0` removes the backdrop only; `?fun=0` removes everything; reduced motion keeps a visible fade per rep.
+- [ ] End screen: crystals count up, Chadar Scarf shown when earned, "Your best so far", one large "Perform again".

@@ -5,6 +5,7 @@
 import type { SceneDescription } from '@/lib/fun/scene/types';
 import { BODY_MAP_IDLE, bodyMapStateFor, type BodyMapState } from '@/lib/joint-focus/body-map';
 import { BHANGRA_KICKBACK_THEME } from '@/config/games/bhangra-kickback.theme';
+import { ZANSKAR_ICE_CROSSING_THEME } from '@/config/games/zanskar-ice-crossing.theme';
 
 export interface HarnessGame {
   slug: string;
@@ -35,5 +36,19 @@ export const HARNESS_GAMES: Record<string, HarnessGame> = {
       return null;
     },
     actLabels: BHANGRA_KICKBACK_THEME.acts.map((a) => a.label),
+  },
+  'zanskar-ice-crossing': {
+    slug: 'zanskar-ice-crossing', name: 'The Zanskar Ice Crossing', scene: ZANSKAR_ICE_CROSSING_THEME.scene,
+    streakWindow: ZANSKAR_ICE_CROSSING_THEME.streakWindow, streakLabel: 'Warmth', maxCollectibles: ZANSKAR_ICE_CROSSING_THEME.maxCollectibles,
+    tallyLabel: 'marches', earned: ZANSKAR_ICE_CROSSING_THEME.earnedItem,
+    bodyMapFor: (name, p) => {
+      if (name === 'sideCalled') {
+        const m = ZANSKAR_ICE_CROSSING_THEME.jointMap[String(p.side).toLowerCase() as 'left' | 'right'];
+        return bodyMapStateFor([...m.bodyRegions], m.bodyLabel);
+      }
+      if (name === 'specialEnd') return BODY_MAP_IDLE;
+      return null;
+    },
+    actLabels: ZANSKAR_ICE_CROSSING_THEME.acts.map((a) => a.label),
   },
 };

@@ -105,6 +105,32 @@ adapters.push({
   },
 });
 
+adapters.push({
+  slug: 'zanskar-ice-crossing',
+  async run({ clock, bus, begin, frame }) {
+    const h = await import('@/games/zanskar-ice-crossing/test-helpers');
+    const harness = h.makeActivityHarness(bus);
+    const poseAt = h.scriptedBasePerformer(new Set([5, 12]));
+    begin();
+    harness.engine.startGame(h.fixtureCalibrationData());
+    for (let t = 0; t <= 35000; t += 20) {
+      if (harness.onComplete.mock.calls.length > 0) break;
+      clock.advance(20);
+      const lm = poseAt(t);
+      harness.feed(lm);
+      const calls = harness.onHUDUpdate.mock.calls;
+      const hud = (calls.length ? calls[calls.length - 1][0] : {}) as unknown as Record<string, unknown>;
+      frame(lm, { ...hud, liveRangeFrac: hud.liveLiftFrac ?? null });
+    }
+  },
+  joint(lm, hud) {
+    const side = hud.activeSide as string | null | undefined;
+    if (!side) return null;
+    const k = lm[side === 'left' ? 25 : 26];
+    return k ? [k.x, k.y] : null;
+  },
+});
+
 const writing = process.env.RECORD_TIMELINES === '1';
 
 describe.skipIf(!writing)('record real-engine event timelines', () => {

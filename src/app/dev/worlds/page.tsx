@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { WorldHarness } from './harness';
+import { HarnessClient } from './harness-client';
 
 /**
  * Dev-only world harness (used by scripts/worlds to capture contact sheets and to
@@ -8,5 +8,5 @@ import { WorldHarness } from './harness';
  */
 export default function WorldsHarnessPage() {
   if (process.env.NODE_ENV === 'production' && process.env.NEXT_PUBLIC_WORLD_HARNESS !== '1') notFound();
-  return <WorldHarness />;
+  return <HarnessClient />;
 }

@@ -211,7 +211,7 @@ describe('zanskar-ice-crossing GameLayer (component level)', () => {
     await mount();
     await finishVideoMetadata();
     await act(async () => { calibCapture.callbacks!.onComplete(fixtureCalibrationData()); await flush(); });
-    const map = container.querySelector('[data-testid="body-map"]');
+    const map = container.querySelector('[data-testid="world-body-map"]');
     expect(map).toBeTruthy();
     expect(map!.querySelector('svg')).toBeTruthy();
     expect(map!.textContent).toContain('Core steady');
@@ -255,14 +255,14 @@ describe('zanskar-ice-crossing GameLayer (component level)', () => {
     expect(GL_SRC).toContain('timeoutMessage={CALIBRATION_TIMEOUT_TIP}');
   });
 
-  it('Z4: the end-screen trophy shelf is a visible, interactive panel (crystal icons + text) and prompts "Perform again"', () => {
-    const i = GL_SRC.indexOf('data-testid="trophy-shelf"');
-    expect(i).toBeGreaterThan(0);
-    const block = GL_SRC.slice(i - 200, GL_SRC.indexOf('{/* ?debug=1', i));
-    expect(block).not.toContain('pointer-events-none');
-    expect(block).toContain('<svg');
-    expect(block).toContain('Perform again');
-    expect(block).toContain('Best so far');
+  it('Z4: the end screen is a visible, interactive panel (drawn crystal icons + text) and prompts "Perform again"', () => {
+    // The shelf is now the shared world end screen: crystal icons (drawn), best-so-far, one large button.
+    expect(GL_SRC).toContain('<WorldEndScreen');
+    const end = fs.readFileSync(path.resolve(__dirname, '../../components/games/shared/world/end-screen.tsx'), 'utf8');
+    expect(end).toContain('<SpriteSvg');
+    expect(end).toContain('Perform again');
+    expect(end).toContain('Your best so far');
+    expect(end).not.toContain('pointer-events-none');
   });
 
   it('G9: the initial HUD and the round length come from GAME, not literals', () => {
