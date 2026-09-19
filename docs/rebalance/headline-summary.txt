@@ -1,0 +1,26 @@
+192 192
+== bhangra
+  ALL 192 rows                                                           before: 1503/2752 =  54.6% of performed |  54.6% of min(performed, offered)
+  ALL 192 rows                                                           after : 1442/2752 =  52.4% of performed |  56.0% of min(performed, offered)
+  full-range (120%) rows                                                 before: 506/688 =  73.5% of performed |  73.5% of min(performed, offered)
+  full-range (120%) rows                                                 after : 483/688 =  70.2% of performed |  75.0% of min(performed, offered)
+  comfortable pace: 20-30 rpm, range>=100%, any lowering, any rest       before: 544/792 =  68.7% of performed |  68.7% of min(performed, offered)
+  comfortable pace: 20-30 rpm, range>=100%, any lowering, any rest       after : 522/792 =  65.9% of performed |  65.9% of min(performed, offered)
+  comfortable + controlled lowering (1100/1600ms), rest at 0             before: 30/98 =  30.6% of performed |  30.6% of min(performed, offered)
+  comfortable + controlled lowering (1100/1600ms), rest at 0             after : 33/98 =  33.7% of performed |  33.7% of min(performed, offered)
+  comfortable + controlled lowering, ANY rest offset                     before: 263/392 =  67.1% of performed |  67.1% of min(performed, offered)
+  comfortable + controlled lowering, ANY rest offset                     after : 254/392 =  64.8% of performed |  64.8% of min(performed, offered)
+  120%-range rows crediting ZERO: before 0 after 0 of 48
+192 192
+== kabaddi
+  ALL 192 rows                                                           before: 1501/2688 =  55.8% of performed |  55.8% of min(performed, offered)
+  ALL 192 rows                                                           after : 1291/2688 =  48.0% of performed |  50.7% of min(performed, offered)
+  full-range (120%) rows                                                 before: 559/672 =  83.2% of performed |  83.2% of min(performed, offered)
+  full-range (120%) rows                                                 after : 450/672 =  67.0% of performed |  70.8% of min(performed, offered)
+  comfortable pace: 20-30 rpm, range>=100%, any lowering, any rest       before: 534/784 =  68.1% of performed |  68.1% of min(performed, offered)
+  comfortable pace: 20-30 rpm, range>=100%, any lowering, any rest       after : 475/784 =  60.6% of performed |  60.6% of min(performed, offered)
+  comfortable + controlled lowering (1100/1600ms), rest at 0             before: 35/96 =  36.5% of performed |  36.5% of min(performed, offered)
+  comfortable + controlled lowering (1100/1600ms), rest at 0             after : 25/96 =  26.0% of performed |  26.0% of min(performed, offered)
+  comfortable + controlled lowering, ANY rest offset                     before: 246/384 =  64.1% of performed |  64.1% of min(performed, offered)
+  comfortable + controlled lowering, ANY rest offset                     after : 215/384 =  56.0% of performed |  56.0% of min(performed, offered)
+  120%-range rows crediting ZERO: before 0 after 0 of 48

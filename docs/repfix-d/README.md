@@ -17,6 +17,8 @@ offered, `lto(b/s)` lower-timeouts in the base round / the special moment, then 
 histogram from the per-rep log. The patient is self-paced (20 / 30 / 40 reps a minute),
 kicks whichever leg is marked when a rep starts, and never follows the cue schedule.
 
+> Prompt D-bis reversed D3 (20 cues) — see `docs/rebalance/README.md`.
+
 Interpretations to know about:
 
 - **Cadence.** The spec's "2.1 / 1.7 / 1.3 s" cannot be literal for 20 base cues before
