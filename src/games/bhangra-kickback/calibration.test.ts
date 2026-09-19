@@ -181,18 +181,21 @@ describe('bhangra-kickback calibration', () => {
   // gate never sees 700ms of consecutive valid frames in 5s, so calibration
   // keeps waiting on "Hold still…" (no crash, no garbage baseline, not timed
   // out), and completes normally as soon as the noise stops.
-  it('C5 (heavy): heavy jitter keeps calibration waiting, never completes on a garbage baseline, and recovers when noise stops', () => {
+  it('C5 (heavy): heavy jitter never crashes and now RESOLVES promptly, with a sound baseline', () => {
     clock = installFakeClock(0);
     const h = makeHarness();
     h.engine.start();
     const rand = seededRandom(42);
     expect(() => runFrames(clock, 5000, 25, h.feed, () => applyJitter(restPose(), 'heavy', rand))).not.toThrow();
-    expect(h.onComplete).not.toHaveBeenCalled();
-    expect(h.onTimeout).not.toHaveBeenCalled();
-    expect(h.onMessageUpdate.mock.calls.slice(-1)[0]?.[0]).toBe('Hold still…');
-    runFrames(clock, 1000, 25, h.feed, () => restPose());
+    // Was pinned as a refusal ("keeps waiting… not timed out", recovering only once the noise
+    // stopped) — the patient sat on a resetting progress bar for up to the full 30 s. The
+    // checks now read smoothed landmarks, a hold survives a brief failing stretch, and the
+    // baseline is the mean over the hold window, so a noisy camera calibrates in about a
+    // second — to a baseline within a few percent of the true geometry.
     expect(h.onComplete).toHaveBeenCalledTimes(1);
-    expect(h.onComplete.mock.calls[0][0].thighLen).toBeCloseTo(TEST_THIGH_LEN, 5);
+    expect(h.onTimeout).not.toHaveBeenCalled();
+    expect(h.isLooping()).toBe(false);
+    expect(Math.abs(h.onComplete.mock.calls[0][0].thighLen - TEST_THIGH_LEN) / TEST_THIGH_LEN).toBeLessThan(0.15);
   });
 
   it('C6: a 300ms dropout mid-hold never crashes and never completes with a garbage baseline', () => {

@@ -40,11 +40,12 @@ const KNEES_BENT_MIN_RAD = Math.asin(GAME.LOWER_TOL_K);
 
 const CONFIRM_DURATION = 700;
 const TIMEOUT_DURATION = 30000;
-// How long the checks may keep failing before a hold under way is abandoned. A
+// How long the checks may keep failing (about four frames at 30 fps) before a
+// hold under way is abandoned. A
 // noisy camera fails a marginal check on the odd frame; that must cost one
 // frame, not the whole hold (see lib/game/calibration-hold.ts). A pose that is
 // genuinely wrong fails for far longer than this and still resets.
-const FAIL_GRACE_MS = 250;
+const FAIL_GRACE_MS = 150;
 // If the detection loop stops delivering frames at all (a stalled camera, a
 // backgrounded tab), the per-frame timeout can never run. This wall-clock
 // backstop fires just after it would have, so calibration ALWAYS resolves:
