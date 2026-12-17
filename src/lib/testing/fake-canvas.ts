@@ -21,7 +21,7 @@ export function createFakeCanvasContext(): CanvasRenderingContext2D {
   const ctx: Record<string, unknown> = {
     save: noop, restore: noop,
     beginPath: noop, closePath: noop,
-    moveTo: noop, lineTo: noop, arc: noop, arcTo: noop, roundRect: noop,
+    moveTo: noop, lineTo: noop, arc: noop, ellipse: noop, quadraticCurveTo: noop, bezierCurveTo: noop, arcTo: noop, roundRect: noop,
     fill: noop, stroke: noop, clearRect: noop, fillRect: noop,
     fillText: noop, strokeText: noop, rect: noop, clip: noop, strokeRect: noop, measureText: () => ({ width: 0 }),
     scale: noop, translate: noop, rotate: noop, setLineDash: noop,

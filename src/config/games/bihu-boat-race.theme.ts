@@ -77,7 +77,7 @@ export const BIHU_BOAT_RACE_THEME = {
   /** The keepsake the end screen presents when the run earned it. */
   earnedItem: { name: 'The Bihu Oar', spriteId: 'oar' },
 
-  /** The painted world: the Brahmaputra, the rival boat, the riverbank crowd, the Final Stretch. */
+  /** The painted world: the Brahmaputra, its wildlife and banks, the Final Stretch. */
   /** The audio asset map: real files for every cue, rep, collectible, special moment and voice line. */
   audio: AUDIO_SPECS['bihu-boat-race'],
 
@@ -98,7 +98,7 @@ export const BIHU_BOAT_RACE_THEME = {
   },
 
   /** Encouraging miss copy — never "OUT", never "Wrong", never "Fail". */
-  missLine: 'The rival edges ahead — catch the next stroke!',
+  missLine: 'Almost — catch the next stroke!',
 } as const;
 
 export type BihuCuePhase = 'reach' | 'pull';

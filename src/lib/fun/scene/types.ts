@@ -95,6 +95,9 @@ export interface GoalDef {
   driftPerS: number;
   /** Sprite height as a fraction of screen height. */
   heightFrac: number;
+  /** `creep` only: false = the renderer does not draw its own event-stepped edge frost (a game
+   *  paints its own through the world runtime's `painter` hook). Default true. */
+  edgeFrost?: boolean;
 }
 
 export type AmbientKind = 'embers' | 'petals' | 'snow' | 'wind' | 'bunting';
@@ -139,7 +142,8 @@ export interface SceneDescription {
   actStartsMs: readonly number[];
   backdrop: readonly BackdropLayer[];
   sprites: Readonly<Record<string, VectorSprite>>;
-  goal: GoalDef;
+  /** The stake element (tug-of-war, defenders, ...). Omitted = the world has no stake element. */
+  goal?: GoalDef;
   finale: FinaleDef;
   /** Cosmetic id → drawable definition. Ids match the theme's `cosmeticsPool`. */
   cosmetics: Readonly<Record<string, CosmeticDef>>;

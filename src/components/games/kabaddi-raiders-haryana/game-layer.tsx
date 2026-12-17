@@ -39,6 +39,10 @@ import type { GameResult } from '@/lib/game/use-game-store';
 import { CalibrationOverlay } from '@/components/games/shared/calibration-overlay-iso';
 import ActivityHud from '@/components/games/shared/activity-hud';
 import { HUD_BELOW_MESSAGE_PX, HUD_ROW2_TOP_CSS, HUD_SCORE_RIGHT_CSS } from '@/lib/game/hud-regions';
+import { GameMessageSlot } from '@/components/games/shared/game-message-slot';
+import { pickMessage, trackingLostMessage, type GameMessage } from '@/lib/game/game-message';
+import { PlaySafetyLine } from '@/components/games/shared/play-safety-line';
+import { getGamePalette } from '@/config/games/palette';
 import { KABADDI_RAIDERS_HARYANA_THEME } from '@/config/games/kabaddi-raiders-haryana.theme';
 import { isFunLayerEnabled } from '@/lib/fun/kill-switch';
 import { GameEventBus } from '@/lib/fun/event-bus';
@@ -50,7 +54,7 @@ import { setOrbTonesMuted } from '@/lib/joint-focus/orb-tones';
 import { createKabaddiOrbRules, kabaddiOrbScale } from '@/config/games/kabaddi-raiders-haryana.orbs';
 import { AudioManager } from '@/lib/fun/audio-manager';
 import { recordRun, getTrophyShelf, type TrophyShelfRecord } from '@/lib/fun/trophy-shelf';
-import { pickCosmetics, type CosmeticPick, type SafeWindow } from '@/lib/fun/cosmetic-scheduler';
+import type { CosmeticPick, SafeWindow } from '@/lib/fun/cosmetic-scheduler';
 import { SpotlightRenderer } from '@/lib/joint-focus/spotlight';
 import { arcFillFrom, drawRangeArc } from '@/lib/joint-focus/range-arc';
 import { createWorldRuntime, type WorldRuntime } from '@/lib/fun/scene/world-runtime';
@@ -59,6 +63,19 @@ import { WorldOverlay } from '@/components/games/shared/world/world-overlay';
 import { WorldEndScreen } from '@/components/games/shared/world/end-screen';
 import { useWorldUi } from '@/components/games/shared/world/use-world-ui';
 import { bodyMapStateFor, BODY_MAP_IDLE, type BodyMapState } from '@/lib/joint-focus/body-map';
+import { ActCard } from '@/components/games/shared/world/act-card';
+import { ProgressStrip } from '@/components/games/shared/world/diegetic';
+import type { ActId } from '@/lib/fun/narrative/acts';
+import { finaleWindows, isHeldBeat, shouldShowHold } from '@/lib/fun/narrative/finale';
+import {
+  createVoiceGateState, canSpeakAmbient, canRepeat, noteAmbientSpoken, noteLineSpoken,
+} from '@/lib/fun/narrative/voice-budget';
+import {
+  KABADDI_ACTS, KABADDI_FINALE_CARDS, KABADDI_VOICE_LINES, KABADDI_VOICE_BUDGET, pickKabaddiCosmetics,
+} from '@/config/games/kabaddi-raiders-haryana.narrative';
+
+/** Lower-third act/finale card state — mounted on a transition, self-unmounted by ActCard's own `onDone`. */
+interface CardState { key: string; numeral: string; name: string; beat: string; accent: string; eyebrow?: string }
 
 type Phase = 'init' | 'loading' | 'calib' | 'playing' | 'done';
 
@@ -87,18 +104,6 @@ export const COSMETIC_SAFE_WINDOWS: SafeWindow[] = _buildBaseSchedule()
   }))
   .filter((w) => w.endMs - w.startMs > 250 && w.endMs <= GAME.FINAL_RAID_START_MS);
 
-/** How long one cosmetic stays on screen. */
-const COSMETIC_VISIBLE_MS = 1600;
-
-const COSMETIC_LABELS: Record<string, string> = {
-  'tractor-passing': 'A tractor trundles past behind the ground',
-  'distant-fireworks': 'Fireworks, somewhere across the fields',
-  'village-dog': 'A village dog trots across the line',
-  kite: 'A kite drifts over the floodlights',
-  'kid-drumming-on-a-tin': 'A kid drums on a tin by the fence',
-  'lassi-stall': 'The lassi stall opens up',
-};
-
 export interface GameLayerProps {
   age: number;
   gender: string;
@@ -106,6 +111,7 @@ export interface GameLayerProps {
 }
 
 const GAME_NAME = 'The Kabaddi Raiders of Haryana';
+const PALETTE = getGamePalette('kabaddi-raiders-haryana');
 
 export function GameLayer({ onComplete }: GameLayerProps) {
   const videoRef  = useRef<HTMLVideoElement>(null);
@@ -125,9 +131,9 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     showTimeout: false,
   });
   const [hud, setHud] = useState<HUDState>({
-    timerText: '30s', tucksText: `0/${REP_OPPORTUNITIES_TOTAL}`, streakText: '0',
+    timerText: `${GAME.DURATION_MS / 1000}s`, tucksText: `0/${REP_OPPORTUNITIES_TOTAL}`, streakText: '0',
     raidPointsText: `0/${REACHABLE_RAID_POINTS}`, finalRaidActive: false,
-    remainingMs: 30000, countValue: 0, countTotal: REP_OPPORTUNITIES_TOTAL,
+    remainingMs: GAME.DURATION_MS, countValue: 0, countTotal: REP_OPPORTUNITIES_TOTAL,
     streakLit: 0, streakSize: GAME.STREAK_WINDOW, bonusCount: 0,
     liveRangeFrac: null, activePhase: null, restHint: false,
   });
@@ -139,8 +145,8 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   const [actState, setActState] = useState<ActBannerState>({ actIndex: 0, showBanner: false });
   const [streakState, setStreakState] = useState<StreakMeterState>({ progress: 0, collections: 0 });
   const [missMessage, setMissMessage] = useState<string | null>(null);
-  const [defendersSlipped, setDefendersSlipped] = useState(0);
   const [muted, setMuted] = useState(false);
+  const [card, setCard] = useState<CardState | null>(null);
   const [bodyMapState, setBodyMapState] = useState<BodyMapState>(BODY_MAP_IDLE);
   const [endScreenExtra, setEndScreenExtra] = useState<{
     shelf: TrophyShelfRecord; kambalEarned: boolean; raidPoints: number; cleanTucks: number; score: number; isNewBest: boolean;
@@ -168,12 +174,10 @@ export function GameLayer({ onComplete }: GameLayerProps) {
    *  and the seed is printed in the diagnostics dump so a session can be
    *  reproduced exactly. Never read by anything that scores. */
   const [cosmeticSeed] = useState(() => Math.floor(Math.random() * 1_000_000_000));
-  const [cosmetics] = useState<CosmeticPick[]>(() => pickCosmetics(
-    cosmeticSeed,
-    [...KABADDI_RAIDERS_HARYANA_THEME.cosmeticsPool],
-    COSMETIC_SAFE_WINDOWS,
-    3,
-  ));
+  // Act-scoped, not just seeded: each cosmetic only ever fires in the act
+  // it's written for (kabaddi-raiders-haryana.narrative.ts's
+  // KABADDI_ACT_COSMETICS) — never floats loose across the whole run.
+  const [cosmetics] = useState<CosmeticPick[]>(() => pickKabaddiCosmetics(cosmeticSeed, COSMETIC_SAFE_WINDOWS));
 
   const mutedRef = useRef(muted);
   // Mute silences EVERYTHING: the module-level flag in audio.ts guards every
@@ -294,7 +298,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
           return { x: ((lm[25]?.x ?? 0) + (lm[26]?.x ?? 0)) / 2, y: ((lm[25]?.y ?? 0) + (lm[26]?.y ?? 0)) / 2 };
         },
         onCaption: worldUi.onCaption, onCollectArrive: worldUi.onCollectArrive,
-        cosmeticSeed,
+        cosmeticSeed, cosmeticPicks: cosmetics,
       });
     }
     const spotlight = new SpotlightRenderer();
@@ -305,24 +309,18 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     // appear, tuck scored, momentum fault, raid point, Final Raid start,
     // complete chime) keeps firing from there unchanged — wiring the same
     // sound here too would double-play it. No assetUrl anywhere yet, so
-    // every key falls back to the existing speak()/tone helpers.
+    // every key falls back to the existing speak()/tone helpers. Act-change
+    // and raid-point speech are budgeted narration (see the voice gate
+    // below) and are spoken directly, never through this manager.
     const audioManager = new AudioManager({
       assets: {
-        [KABADDI_RAIDERS_HARYANA_THEME.voiceLineKeys.actChange]: {
-          kind: 'voice',
-          synthFallback: () => { if (!mutedRef.current) speak('The floodlights come on over the ground.', 'normal'); },
-        },
-        [KABADDI_RAIDERS_HARYANA_THEME.voiceLineKeys.raidPoint]: {
-          kind: 'voice',
-          synthFallback: () => { if (!mutedRef.current) speak('Raid point!', 'normal'); },
-        },
         [KABADDI_RAIDERS_HARYANA_THEME.voiceLineKeys.lowerSlowly]: {
           kind: 'voice',
-          synthFallback: () => { if (!mutedRef.current) speak('Lower slowly', 'normal'); },
+          synthFallback: () => { if (!mutedRef.current) speak(KABADDI_VOICE_LINES.lowerSlowly, 'normal'); },
         },
         [KABADDI_RAIDERS_HARYANA_THEME.voiceLineKeys.finalRaidEnd]: {
           kind: 'voice',
-          synthFallback: () => { if (!mutedRef.current) speak('Back over the line — the crowd is up.', 'normal'); },
+          synthFallback: () => { if (!mutedRef.current) speak(KABADDI_VOICE_LINES.finalRaidEnd, 'normal'); },
         },
         collect: {
           kind: 'sfx',
@@ -333,13 +331,55 @@ export function GameLayer({ onComplete }: GameLayerProps) {
 
     let lastLowerSlowlySpeechMs = -Infinity;
 
+    // ── Narration budget (see voice-budget.ts): always redundant to a
+    // visual cue that stands on its own, and a new line always replaces
+    // (cancelAllSpeech()) rather than queues. Never narrates a miss. This
+    // gate is entirely separate from the "Lower slowly" form cue above
+    // (still routed through `audioManager`, still exempt from this budget —
+    // see voice-budget.test.ts).
+    const voiceGate = createVoiceGateState();
+    let lastCardActIndex = -1;
+    let firstRaidPointSpoken = false;
+    function speakAmbient(text: string, lineKey: string, nowS: number, insideFinalRaid: boolean): void {
+      if (mutedRef.current) return;
+      if (!canSpeakAmbient(KABADDI_VOICE_BUDGET, voiceGate, nowS, insideFinalRaid)) return;
+      if (!canRepeat(KABADDI_VOICE_BUDGET, voiceGate, lineKey, nowS)) return;
+      cancelAllSpeech(); // replace, never queue
+      speak(text, 'normal');
+      noteAmbientSpoken(voiceGate, nowS);
+      noteLineSpoken(voiceGate, lineKey, nowS);
+    }
+    function speakAlways(text: string, lineKey: string, nowS: number): void {
+      if (mutedRef.current) return;
+      if (!canRepeat(KABADDI_VOICE_BUDGET, voiceGate, lineKey, nowS)) return;
+      cancelAllSpeech(); // may interrupt — the Final Raid's own beats always speak
+      speak(text, 'normal');
+      noteLineSpoken(voiceGate, lineKey, nowS);
+    }
+
+    // The candidate hold window (900ms) ending exactly at FINAL_RAID_START_MS,
+    // and whether the REAL gap in this game's own base cue schedule is long
+    // enough to show it at all — see finale-windows.test.ts for the measured
+    // value. Neither this nor the raid card below can move a cue timestamp,
+    // the tuck count or any point value: the window is read from GAME, never
+    // re-declared.
+    const finaleWindow = finaleWindows(GAME.DURATION_MS, GAME.FINAL_RAID_START_MS, GAME.FINAL_RAID_END_MS);
+    const lastBaseCueMs = Math.max(..._buildBaseSchedule().map((c) => c.timeMs));
+    const showHoldCard = shouldShowHold(GAME.FINAL_RAID_START_MS - lastBaseCueMs);
+    let holdCardArmed = false;
+
     if (funEnabled) {
       bus.on('phaseChanged', (p) => {
         const next = acts.update(p.phaseIndex * 10000);
         setActState(next);
-        if (next.showBanner) {
-          sfxActChange(); // a distinct sting for the act change, then the voice line
-          audioManager.play(KABADDI_RAIDERS_HARYANA_THEME.voiceLineKeys.actChange);
+        const meta = KABADDI_ACTS[(next.actIndex + 1) as ActId];
+        if (next.actIndex !== lastCardActIndex && meta) {
+          lastCardActIndex = next.actIndex;
+          sfxActChange(); // a distinct sting for the act change, then (budget permitting) the voice line
+          setCard({ key: `act-${meta.id}`, numeral: meta.numeral, name: meta.name, beat: meta.beat, accent: meta.accent });
+          const elapsedNow = GAME.DURATION_MS - hudRef.current.remainingMs;
+          const insideFinalRaid = elapsedNow >= GAME.FINAL_RAID_START_MS && elapsedNow < GAME.FINAL_RAID_END_MS;
+          speakAmbient(meta.beat, `act-${meta.id}`, elapsedNow / 1000, insideFinalRaid);
         }
       });
       bus.on('cue', () => {
@@ -350,10 +390,8 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         ));
       });
       bus.on('repScored', () => {
-        // A clean tuck: the raider ducks under a lunging arm and the defender
-        // grabs air. Display only — never a score input.
+        // Never a second, separately-tracked number here (see stake-resolution.test.ts).
         streakMeter.onClean();
-        setDefendersSlipped((n) => n + 1);
         // prefers-reduced-motion: the whiff burst is the only moving cosmetic
         // here, so it is simply not spawned rather than animated slower.
         // (the burst itself now bursts from the orb — orb-runtime.ts)
@@ -363,7 +401,9 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         setMissMessage(KABADDI_RAIDERS_HARYANA_THEME.missLine);
         setTimeout(() => { if (alive) setMissMessage(null); }, 1800);
         // "Lower slowly" only when the code actually measured a dropped or
-        // uncontrolled return — never a generic nag.
+        // uncontrolled return — never a generic nag. A form cue, not
+        // narration: never routed through the voice gate above, and never
+        // suppressed by its ambient budget (see voice-budget.test.ts).
         if (p.reason === 'lower-timeout') {
           const now = performance.now();
           if (now - lastLowerSlowlySpeechMs >= 6000) {
@@ -376,17 +416,32 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         setStreakState(streakMeter.state);
         if (e.type === 'filled') {
           audioManager.play('collect'); // no-op fallback; sfxRaidPointCollected already played
-          audioManager.play(KABADDI_RAIDERS_HARYANA_THEME.voiceLineKeys.raidPoint);
+          // The coach's call, once per run — the chalk board (the shared
+          // collect tally) carries every raid point after the first.
+          if (!firstRaidPointSpoken) {
+            firstRaidPointSpoken = true;
+            const nowS = (GAME.DURATION_MS - hudRef.current.remainingMs) / 1000;
+            speakAlways(KABADDI_VOICE_LINES.raidPoint, 'raid-point', nowS);
+          }
         }
       });
-      bus.on('specialStart', () => { setBodyMapState(BODY_MAP_IDLE); });
+      bus.on('specialStart', () => {
+        setBodyMapState(BODY_MAP_IDLE);
+        const meta = KABADDI_ACTS[3];
+        setCard({
+          key: 'final-raid', numeral: meta.numeral, name: KABADDI_FINALE_CARDS.raid.name,
+          beat: KABADDI_FINALE_CARDS.raid.beat, accent: meta.accent, eyebrow: KABADDI_FINALE_CARDS.raid.eyebrow,
+        });
+        speakAlways(KABADDI_FINALE_CARDS.raid.beat, 'final-raid', GAME.FINAL_RAID_START_MS / 1000);
+      });
       bus.on('specialEnd', () => {
         setBodyMapState(BODY_MAP_IDLE);
         audioManager.play(KABADDI_RAIDERS_HARYANA_THEME.voiceLineKeys.finalRaidEnd);
       });
       bus.on('gameEnd', () => {
-        // Recorded in finishGame() (display-only) — never read back into any
-        // score.
+        // No-op for this scene (it has no goal) — kept so the shared
+        // resolution path stays uniform across worlds; see stake-resolution.test.ts.
+        world?.renderer.freezeGoal();
       });
     }
 
@@ -394,6 +449,21 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       if (!alive || !funEnabled) return;
       const canvas = funCanvasRef.current;
       const lm = lastLandmarksRef.current;
+      // The hold card: only if the real gap before the Final Raid measured
+      // out at >= 900ms (see finale-windows.test.ts) — never invented, and
+      // never re-timed against anything but the engine's own clock.
+      if (showHoldCard && !holdCardArmed) {
+        const elapsedNow = GAME.DURATION_MS - hudRef.current.remainingMs;
+        if (isHeldBeat(elapsedNow, finaleWindow)) {
+          holdCardArmed = true;
+          const meta = KABADDI_ACTS[3];
+          setCard({
+            key: 'final-raid-hold', numeral: meta.numeral, name: KABADDI_FINALE_CARDS.hold.name,
+            beat: KABADDI_FINALE_CARDS.hold.beat, accent: meta.accent, eyebrow: KABADDI_FINALE_CARDS.hold.eyebrow,
+          });
+          speakAlways(KABADDI_FINALE_CARDS.hold.beat, 'final-raid-hold', elapsedNow / 1000);
+        }
+      }
       if (canvas) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
@@ -542,7 +612,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       setPhase('done');
       const result: GameResult = {
         rawScore,
-        duration: 30,
+        duration: GAME.DURATION_MS / 1000,
         rawData: rawData as unknown as Record<string, unknown>,
       };
       if (funEnabled) {
@@ -741,7 +811,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
 
   const showCalibOverlay = phase === 'init' || phase === 'loading' || phase === 'calib';
   const showHUD          = phase === 'playing';
-  const currentAct = KABADDI_RAIDERS_HARYANA_THEME.acts[actState.actIndex];
+  const currentActMeta = KABADDI_ACTS[Math.max(1, Math.min(3, actState.actIndex + 1)) as ActId];
   // ?debug=1 "count check": read from the per-rep log — the same log the score
   // is built from — so a person doing the activity sees, cue by cue, whether
   // the rep they just did was credited.
@@ -749,26 +819,32 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     ? countCheck(lastRawDataRef.current?.repLog ?? (phase === 'playing' ? activityRef.current?.getRawData().repLog : undefined) ?? [])
     : null;
 
-  // Cosmetic surprises: purely presentational, driven off the HUD's own round
-  // clock, confined to COSMETIC_SAFE_WINDOWS (between cues, never in the Final
-  // Raid) and drawn off-centre. Never read by anything that scores.
-  const elapsedMs = 30000 - hud.remainingMs;
-  const activeCosmetic = cosmetics.find(
-    (c) => elapsedMs >= c.atMs && elapsedMs < c.atMs + COSMETIC_VISIBLE_MS,
-  );
+  const elapsedMs = GAME.DURATION_MS - hud.remainingMs;
+  const runProgress = Math.max(0, Math.min(1, elapsedMs / GAME.DURATION_MS));
+
+  // One message slot, arbitrated by tier — see game-message.ts. Tier 1
+  // (tracking lost) beats tier 2 (the rest-hint action cue) beats tier 3
+  // (the encouraging post-miss nudge).
+  const message: GameMessage | null = pickMessage([
+    poseLost && trackingLostMessage(),
+    hud.restHint
+      ? { tier: 2, key: 'rest-hint', text: 'Lower your knees all the way down, then curl up again', tone: 'action' }
+      : null,
+    missMessage ? { tier: 3, key: 'miss', text: missMessage, tone: 'nudge' } : null,
+  ]);
 
   return (
     <div className="relative w-full bg-black overflow-hidden" style={{ height: '100dvh' }}>
 
       {cameraError && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0A0E17] z-50 gap-5 px-6">
-          <div role="alert" className="max-w-xs rounded-lg border-2 border-[#E8B04B] bg-black/40 px-4 py-3 text-center">
-            <p className="text-[18px] font-bold text-[#E8B04B]">Camera check</p>
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-background z-50 gap-5 px-6">
+          <div role="alert" className="max-w-xs rounded-lg border-2 border-accent-amber bg-black/40 px-4 py-3 text-center">
+            <p className="text-[18px] font-bold text-accent-amber">Camera check</p>
             <p className="text-[18px] text-white leading-relaxed">{cameraError}</p>
           </div>
           <button type="button"
             onClick={() => { if (typeof window !== 'undefined') window.location.reload(); }}
-            className="px-6 py-2.5 rounded-lg bg-accent-teal text-[#0A0E17] font-bold text-[18px]">
+            className="px-6 py-2.5 rounded-lg bg-accent-teal text-background font-bold text-[18px]">
             Retry
           </button>
         </div>
@@ -807,9 +883,9 @@ export function GameLayer({ onComplete }: GameLayerProps) {
                   key={item.jointLabel}
                   className="rounded-full px-3 py-1 text-[18px] font-semibold"
                   style={{
-                    background: item.pass ? 'rgba(34,197,94,0.25)' : 'rgba(232,176,75,0.25)',
-                    color: item.pass ? '#22C55E' : '#E8B04B',
-                    border: `1px solid ${item.pass ? '#22C55E' : '#E8B04B'}`,
+                    background: item.pass ? 'color-mix(in srgb, var(--color-accent-green) 25%, transparent)' : 'color-mix(in srgb, var(--color-accent-amber) 25%, transparent)',
+                    color: item.pass ? 'var(--color-accent-green)' : 'var(--color-accent-amber)',
+                    border: `1px solid ${item.pass ? 'var(--color-accent-green)' : 'var(--color-accent-amber)'}`,
                   }}
                 >
                   {item.pass ? '✓ ' : '• '}{item.jointLabel}
@@ -824,45 +900,62 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         <>
           <ActivityHud
             remainMs={hud.remainingMs}
-            durationMs={30000}
+            durationMs={GAME.DURATION_MS}
             phase={{ label: 'Streak', count: hud.streakSize, lit: hud.streakLit }}
             score={null}
             tally={{ value: hud.countValue, total: hud.countTotal, label: 'tucks' }}
-            chips={[{ id: 'bonus', count: hud.bonusCount, label: 'Raid point', tone: 'gain' }]}
+            chips={[
+              { id: 'bonus', count: hud.bonusCount, label: 'Raid point', tone: 'gain' },
+            ]}
             paused={false}
             scoreRightCss={HUD_SCORE_RIGHT_CSS}
             row2TopCss={HUD_ROW2_TOP_CSS}
             belowMessageTopCss={`calc(${HUD_BELOW_MESSAGE_PX}px + env(safe-area-inset-top, 0px))`}
           />
-          {hud.restHint && (
-            <p
-              className="absolute left-1/2 -translate-x-1/2 z-20 text-[18px] font-semibold text-center pointer-events-none px-4"
-              style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 76}px + env(safe-area-inset-top, 0px))`, color: 'var(--gold)' }}
-            >
-              Lower your knees all the way down, then curl up again
-            </p>
-          )}
           {hud.finalRaidActive && (
             <p
               className="absolute left-1/2 -translate-x-1/2 z-20 text-[18px] font-black uppercase tracking-widest pointer-events-none"
-              style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 44}px + env(safe-area-inset-top, 0px))`, color: 'var(--gold)' }}
+              style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 44}px + env(safe-area-inset-top, 0px))`, color: PALETTE.secondary }}
             >
               Final Raid
             </p>
           )}
 
+          <PlaySafetyLine elapsedMs={elapsedMs} />
+
           {funEnabled && (
             <>
-              {/* Act banner (visual only; timings are the frozen
-                  0/10000/20000 boundaries — no cue timing changes). */}
-              {actState.showBanner && currentAct && (
-                <p
-                  className="absolute inset-x-0 top-1/3 z-20 text-center text-[20px] font-black uppercase tracking-widest text-white pointer-events-none"
-                  style={reducedMotion ? undefined : { textShadow: '0 2px 12px rgba(0,0,0,0.8)' }}
-                >
-                  {currentAct.label}
-                </p>
+              {/* Act / finale card — lower third, pointer-events-none, self-
+                  unmounts on its own animationend. Timings are still the
+                  frozen 0/10000/20000 boundaries and the engine's own Final
+                  Raid window — nothing here changes cue timing. */}
+              {card && (
+                <ActCard
+                  key={card.key}
+                  numeral={card.numeral}
+                  name={card.name}
+                  beat={card.beat}
+                  accent={card.accent}
+                  eyebrow={card.eyebrow}
+                  reduced={reducedMotion}
+                  onDone={() => setCard(null)}
+                />
               )}
+
+              {/* Ten short chalk ticks along the top, filling as the run
+                  goes — never a number. */}
+              <div
+                className="absolute z-20 pointer-events-none"
+                style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 70}px + env(safe-area-inset-top, 0px))`, right: '16px' }}
+              >
+                <ProgressStrip
+                  segments={10}
+                  progress={runProgress}
+                  palette={{ lit: currentActMeta.accent, unlit: 'rgba(255,255,255,0.18)' }}
+                  shape="M0.4 0.05 H0.6 V0.95 H0.4 Z"
+                  size={12}
+                />
+              </div>
 
               {/* The world's DOM pieces: body map (front + back), the breath meter charging
                   toward the next raid point, the raid-point tally that pops, and the caption.
@@ -876,35 +969,6 @@ export function GameLayer({ onComplete }: GameLayerProps) {
                 caption={worldUi.caption}
                 reducedMotion={reducedMotion}
               />
-
-              {/* Defenders slipped — display only, never a score. */}
-              {hud.finalRaidActive && (
-                <p
-                  className="absolute z-20 text-[18px] font-bold text-white bg-black/50 rounded-lg px-3 py-1 pointer-events-none"
-                  style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 70}px + env(safe-area-inset-top, 0px))`, right: '16px' }}
-                >
-                  Defenders slipped: {defendersSlipped}
-                </p>
-              )}
-
-              {/* A miss: never "OUT", never red, never a cross. */}
-              {missMessage && (
-                <p className="absolute inset-x-0 bottom-24 z-20 text-center text-[18px] font-semibold text-white bg-black/60 mx-auto max-w-xs rounded-lg py-2 px-3 pointer-events-none">
-                  {missMessage}
-                </p>
-              )}
-
-              {/* Replay variety: 2-3 seeded cosmetic events per run, only in
-                  the gaps between cue windows, never during the Final Raid,
-                  never at screen centre, never loud. */}
-              {activeCosmetic && (
-                <p
-                  className="absolute z-10 text-[18px] font-medium text-white/85 bg-black/40 rounded-lg px-3 py-1.5 pointer-events-none"
-                  style={{ top: `calc(${HUD_ROW2_TOP_CSS} + 92px)`, right: '16px', maxWidth: '58%' }}
-                >
-                  {COSMETIC_LABELS[activeCosmetic.cosmeticId] ?? activeCosmetic.cosmeticId}
-                </p>
-              )}
 
               {/* Mute toggle, always visible — silences everything. */}
               <button
@@ -939,7 +1003,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       {debugEnabled && (
         <>
         <pre
-          className="absolute z-40 rounded bg-black/75 px-2 py-1.5 text-[11px] leading-tight text-[#7CFFB2] pointer-events-none"
+          className="absolute z-40 rounded bg-black/75 px-2 py-1.5 text-[11px] leading-tight text-accent-green pointer-events-none"
           style={{ top: 'calc(56px + env(safe-area-inset-top, 0px))', left: '8px', maxWidth: '62%' }}
         >
 {`cue #      ${check?.cueNumber ?? 1}   credited ${check?.credited ?? 0}   missed ${check?.faulted ?? 0}
@@ -964,7 +1028,7 @@ __KRIYA_DIAG() for the full dump`}
           <button
             type="button"
             onClick={() => { if (sessionRef.current) downloadSession(sessionRef.current); }}
-            className="absolute z-40 rounded bg-black/75 px-3 py-2 font-semibold text-[#7CFFB2]"
+            className="absolute z-40 rounded bg-black/75 px-3 py-2 font-semibold text-accent-green"
             style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', left: '8px', fontSize: 14 }}
           >
             Download session ({sessionRef.current.frames.length} frames)
@@ -973,11 +1037,7 @@ __KRIYA_DIAG() for the full dump`}
         </>
       )}
 
-      {poseLost && (
-        <div className="absolute bottom-20 left-1/2 -translate-x-1/2 bg-black/70 backdrop-blur-sm text-white text-[18px] font-semibold px-4 py-2 rounded-lg shadow-lg pointer-events-none">
-          Come back into view
-        </div>
-      )}
+      <GameMessageSlot message={message} />
     </div>
   );
 }

@@ -98,16 +98,22 @@ export function WorldHarness() {
     const particles = new ParticlePool(48);
     const meter = new StreakMeter({ windowSize: game.streakWindow, maxCollections: game.maxCollectibles });
     let jointNow: [number, number] | null = null;
+    let tNow = 0; // timeline ms since the run started — the game clock, for a game's own painter
     const world: WorldRuntime = createWorldRuntime({
       bus, scene: game.scene, particles, reducedMotion: () => reduced, sceneEnabled: sceneOn,
       getJoint: () => (jointNow ? { x: jointNow[0], y: jointNow[1] } : null),
       onCaption: (t) => uiRef.current.onCaption(t),
       onCollectArrive: (n) => uiRef.current.onCollectArrive(n),
       cosmeticSeed: 12345,
+      ...(game.worldExtras?.(() => tNow / 30000) ?? {}),
     });
     bus.on('repScored', () => { meter.onClean(); setStreak(meter.state.progress); });
     bus.on('repMissed', () => { meter.onMiss(); setStreak(meter.state.progress); });
-    return { bus, particles, world, setJoint: (j: [number, number] | null) => { jointNow = j; } };
+    return {
+      bus, particles, world,
+      setJoint: (j: [number, number] | null) => { jointNow = j; },
+      setTime: (t: number) => { tNow = t; },
+    };
   }, [game, reduced, sceneOn]);
 
   const paintFrame = useCallback((world: WorldRuntime, t: number, fr: TimelineFrame | null, mode: 'after' | 'before', particles: ParticlePool): number => {
@@ -165,6 +171,7 @@ export function WorldHarness() {
         while (ei < tl.events.length && tl.events[ei].t <= t) applyEvent(b, ei++);
         last = frameAt(tl, t);
         b.setJoint(last?.joint ?? null);
+        b.setTime(t);
         paintFrame(b.world, t, last, 'after', b.particles);
       }
       const cam = camRef.current?.getContext('2d');
@@ -182,6 +189,7 @@ export function WorldHarness() {
         while (ei < tl.events.length && tl.events[ei].t <= t) applyEvent(b, ei++);
         const fr = frameAt(tl, t);
         b.setJoint(fr?.joint ?? null);
+        b.setTime(t);
         costs.push(paintFrame(b.world, t, fr, mode, b.particles));
         if (t < ms) requestAnimationFrame(tick);
         else {
@@ -234,6 +242,7 @@ export function WorldHarness() {
       const tick = (): void => {
         const t = performance.now() - t0;
         while (nextRep <= t) { b.bus.emit('cue', { cueId: 'p', windowMs: 400 }); b.bus.emit('repScored', { cueId: 'p' }); nextRep += cadenceMs; }
+        b.setTime(t);
         paintFrame(b.world, t, null, 'after', b.particles);
         pc.fillStyle = '#404040'; pc.fillRect(0, 0, 24, 48);
         if (funRef.current) pc.drawImage(funRef.current, 0, 0, 24, 48);

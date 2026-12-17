@@ -76,7 +76,7 @@ export const KABADDI_RAIDERS_HARYANA_THEME = {
   /** The keepsake the end screen presents when the run earned it. */
   earnedItem: { name: 'The Raider’s Kambal', spriteId: 'kambal' },
 
-  /** The painted world: floodlit mud pitch, the defender line, the crowd, the Final Raid. */
+  /** The painted world: floodlit mud pitch, the crowd, the Final Raid. */
   /** The audio asset map: real files for every cue, rep, collectible, special moment and voice line. */
   audio: AUDIO_SPECS['kabaddi-raiders-haryana'],
 

@@ -350,6 +350,11 @@ export const HUD_DISCLAIMER: HudRect = {
   h: 26,
 };
 
+/** `HUD_DISCLAIMER`'s `bottom` offset as a CSS value, notch-safe. */
+export const HUD_DISCLAIMER_BOTTOM_CSS = `calc(${
+  HUD_REF_HEIGHT - (HUD_DISCLAIMER.y + HUD_DISCLAIMER.h)
+}px + env(safe-area-inset-bottom, 0px))`;
+
 /**
  * The ghost pace chip's own sub-region (ADR-201, OPEN_GATES B11).
  *

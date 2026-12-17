@@ -25,6 +25,10 @@ export interface WorldOverlayProps {
   collect: { count: number; max: number; popKey: number };
   caption: string | null;
   reducedMotion: boolean;
+  /** Optional picture that replaces the tally's icon + "n/max" count (e.g. a vessel that fills),
+   *  for a game whose tally should be an object from its world rather than a number. The tally
+   *  box, its pop and its accessible label are unchanged. */
+  tallyArt?: React.ReactNode;
 }
 
 const CSS = `
@@ -91,11 +95,13 @@ export function WorldOverlay(p: WorldOverlayProps) {
         data-testid="world-tally"
       >
         <span key={p.collect.popKey} className={p.collect.popKey > 0 ? 'world-pop' : undefined} style={{ display: 'inline-flex' }}>
-          {icon ? <SpriteSvg sprite={icon} palette={pal} size={34} /> : null}
+          {p.tallyArt ?? (icon ? <SpriteSvg sprite={icon} palette={pal} size={34} /> : null)}
         </span>
-        <span className="text-[20px] font-black text-white" data-testid="world-tally-count">
-          {p.collect.count}/{p.collect.max}
-        </span>
+        {p.tallyArt ? null : (
+          <span className="text-[20px] font-black text-white tabular-nums" data-testid="world-tally-count">
+            {p.collect.count}/{p.collect.max}
+          </span>
+        )}
       </div>
 
       {p.caption && (

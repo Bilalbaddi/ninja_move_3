@@ -10,7 +10,7 @@ import {
   PARAMS_ALL,
   PARAM_COLOUR,
   fiveInOrder,
-  paramFor,
+  activityParam,
   type Param,
 } from '@/config/isotropy/five-activities';
 
@@ -61,7 +61,7 @@ function sentenceCase(s: string): string {
 export function buildFiveGamesModel(configs: readonly GameConfig[]): FiveGamesModel {
   const games: GameCardModel[] = [];
   for (const config of fiveInOrder(configs)) {
-    const param = paramFor(config);
+    const param = activityParam(config);
     if (!param || config.durationSeconds <= 0 || !config.isotropySetup) continue;
     games.push({
       id: config.id,

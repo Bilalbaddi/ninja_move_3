@@ -155,3 +155,47 @@ describe('world runtime — the world reacts to the engine events', () => {
     expect(world.stats().frames).toBe(5);
   });
 });
+
+describe('world runtime — the optional painter / progress / collectBurst hooks', () => {
+  it('calls painter.under before the scene and painter.over after the particles, with the game-clock progress', () => {
+    const order: string[] = [];
+    const seen: number[] = [];
+    const { world, ctx } = setup({
+      progress: () => 0.42,
+      painter: {
+        under: (_c, _w, _h, f) => { order.push('under'); seen.push(f.progress); expect(f.bandClip).not.toBeNull(); },
+        over: () => { order.push('over'); },
+      },
+    });
+    world.frame(ctx, 375, 812, 0);
+    world.frame(ctx, 375, 812, 16);
+    expect(order).toEqual(['under', 'over', 'under', 'over']);
+    expect(seen).toEqual([0.42, 0.42]);
+  });
+
+  it('clamps a NaN / out-of-range progress to 0..1', () => {
+    const seen: number[] = [];
+    let p = NaN;
+    const { world, ctx } = setup({ progress: () => p, painter: { under: (_c, _w, _h, f) => { seen.push(f.progress); } } });
+    world.frame(ctx, 375, 812, 0); p = 7; world.frame(ctx, 375, 812, 16); p = -1; world.frame(ctx, 375, 812, 32);
+    expect(seen).toEqual([0, 1, 0]);
+  });
+
+  it('collectBurst: false — no particle burst for a collectible, the flight to the tally still lands', () => {
+    const { bus, spawn, world, ctx, arrivals } = setup({ collectBurst: false });
+    world.frame(ctx, 375, 812, 0);
+    const before = spawn.mock.calls.length;
+    bus.emit('collectibleEarned', { collectibleId: 'x', count: 1, max: 4 });
+    for (let t = 16; t < 1200; t += 16) world.frame(ctx, 375, 812, t);
+    expect(spawn.mock.calls.length).toBe(before);
+    expect(arrivals).toEqual([1]);
+  });
+
+  it('without the new options nothing changes: a collectible still bursts', () => {
+    const { bus, spawn, world, ctx } = setup();
+    world.frame(ctx, 375, 812, 0);
+    const before = spawn.mock.calls.length;
+    bus.emit('collectibleEarned', { collectibleId: 'x', count: 1, max: 4 });
+    expect(spawn.mock.calls.length).toBeGreaterThan(before);
+  });
+});

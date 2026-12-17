@@ -3,6 +3,9 @@
  * that is not in a timeline. Everything is read from the game's own theme.
  */
 import type { SceneDescription } from '@/lib/fun/scene/types';
+import type { WorldOptions } from '@/lib/fun/scene/world-runtime';
+import { createGorgePainter } from '@/components/games/zanskar-ice-crossing/gorge-painter';
+import { ZANSKAR_FROST, ZANSKAR_LIGHT } from '@/config/games/zanskar-ice-crossing.scene';
 import { BODY_MAP_IDLE, bodyMapStateFor, type BodyMapState } from '@/lib/joint-focus/body-map';
 import { BHANGRA_KICKBACK_THEME } from '@/config/games/bhangra-kickback.theme';
 import { ZANSKAR_ICE_CROSSING_THEME } from '@/config/games/zanskar-ice-crossing.theme';
@@ -23,6 +26,9 @@ export interface HarnessGame {
   bodyMapFor: (name: string, payload: Record<string, unknown>) => BodyMapState | null;
   /** How the layer reads the working joint's spotlight colour etc. lives in the scene. */
   actLabels: readonly string[];
+  /** Extra world-runtime options the real play screen passes (e.g. a game's own painter), given
+   *  the harness's run progress 0..1. */
+  worldExtras?: (progress: () => number) => Partial<WorldOptions>;
 }
 
 export const HARNESS_GAMES: Record<string, HarnessGame> = {
@@ -53,6 +59,14 @@ export const HARNESS_GAMES: Record<string, HarnessGame> = {
       return null;
     },
     actLabels: ZANSKAR_ICE_CROSSING_THEME.acts.map((a) => a.label),
+    // The light ramp and the frost, as the play screen paints them (no live hip signal here).
+    worldExtras: (progress) => ({
+      progress,
+      collectBurst: false,
+      painter: createGorgePainter({
+        light: ZANSKAR_LIGHT, frost: ZANSKAR_FROST, hipLineDown: () => false, liveLiftFrac: () => null,
+      }),
+    }),
   },
   'kabaddi-raiders-haryana': {
     slug: 'kabaddi-raiders-haryana', name: 'The Kabaddi Raiders of Haryana', scene: KABADDI_RAIDERS_HARYANA_THEME.scene,

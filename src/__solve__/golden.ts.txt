@@ -1,0 +1,677 @@
+
+// ── Level 2: the same lane at golden hour ──────────────────────────────
+
+/**
+ * The golden variant (`stapu-lane-golden.tsx`'s scene): the same lane later in
+ * the day, and the story has moved on. A low evening sun at the top left with
+ * long rays; a marigold garland (genda) swagged across the top, mango leaves
+ * at the ties; bougainvillea spilling magenta over the house wall; an evening
+ * kite flying, its string running down to a friend's spool. The champion is
+ * down on one knee with a stick of chalk at her right-hand side, the box of
+ * chalk beside them, drawing the court out; the two friends stand at the
+ * other side, one with the kite's spool (charkhi), one perched on a bicycle.
+ * The same paving, walls, step and chair as the afternoon, in a deep amber
+ * grade, with long soft shadows.
+ *
+ * The figures stand well back at the edges, behind her and behind the court,
+ * so nothing they do covers her legs, the reach path, the court or the stone.
+ * Each one carries named pivots the court props move (`GOLDEN_PIVOTS`): the
+ * champion nods when a box closes and sweeps the chalk as a box moves out;
+ * the friends cheer each new farthest reach and lean in at a miss.
+ */
+export const GOLDEN_PIVOTS = Object.freeze({
+  championHead: 'stapu-golden-champion-head',
+  championChalk: 'stapu-golden-champion-chalk',
+  spoolBody: 'stapu-golden-spool-body',
+  spoolArms: 'stapu-golden-spool-arms',
+  bikeBody: 'stapu-golden-bike-body',
+  bikeArm: 'stapu-golden-bike-arm',
+});
+
+/** A golden-hour sky: amber above, pale gold at the horizon, the sun low at the top left with long rays. */
+function goldenSkyTexture(look: LaneLook): THREE.CanvasTexture | null {
+  const k = canvas(512, 512);
+  if (!k) return null;
+  const { c, g } = k;
+  const grad = g.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, look.skyTop);
+  grad.addColorStop(0.6, '#fbc983');
+  grad.addColorStop(1, look.skyLow);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 512, 512);
+  const sx = 96;
+  const sy = 120;
+  // Long rays slanting down to the right.
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 9; i += 1) {
+    const a = 0.12 + i * 0.13 + (rand(i + 300) - 0.5) * 0.05;
+    const w = 0.03 + rand(i + 310) * 0.025;
+    g.fillStyle = `rgba(255,236,190,${0.07 + rand(i + 320) * 0.05})`;
+    g.beginPath();
+    g.moveTo(sx, sy);
+    g.lineTo(sx + Math.cos(a - w) * 760, sy + Math.sin(a - w) * 760);
+    g.lineTo(sx + Math.cos(a + w) * 760, sy + Math.sin(a + w) * 760);
+    g.closePath();
+    g.fill();
+  }
+  g.restore();
+  const sun = g.createRadialGradient(sx, sy, 6, sx, sy, 230);
+  sun.addColorStop(0, look.sun);
+  sun.addColorStop(0.12, 'rgba(255,226,160,0.85)');
+  sun.addColorStop(0.4, 'rgba(255,200,120,0.35)');
+  sun.addColorStop(1, 'rgba(255,200,120,0)');
+  g.fillStyle = sun;
+  g.fillRect(0, 0, 512, 512);
+  // A few warm streaks of cloud.
+  for (let i = 0; i < 5; i += 1) {
+    g.fillStyle = `rgba(255,214,170,${0.18 + rand(i + 340) * 0.12})`;
+    g.beginPath();
+    g.ellipse(200 + rand(i + 350) * 280, 60 + rand(i + 360) * 160, 70 + rand(i + 370) * 60, 6 + rand(i + 380) * 5, -0.05, 0, Math.PI * 2);
+    g.fill();
+  }
+  return texture(c);
+}
+
+/** A marigold garland in swags, mango leaves at the ties, on transparent ground. */
+function garlandTexture(): THREE.CanvasTexture | null {
+  const k = canvas(1024, 192);
+  if (!k) return null;
+  const { c, g } = k;
+  g.clearRect(0, 0, 1024, 192);
+  const ties = [0, 256, 512, 768, 1024];
+  for (let s = 0; s < ties.length - 1; s += 1) {
+    const x0 = ties[s];
+    const x1 = ties[s + 1];
+    const cx = (x0 + x1) / 2;
+    const cy = 120;
+    const at = (u: number): [number, number] => [(1 - u) ** 2 * x0 + 2 * (1 - u) * u * cx + u * u * x1, (1 - u) ** 2 * 26 + 2 * (1 - u) * u * cy + u * u * 26];
+    g.strokeStyle = 'rgba(90,60,30,0.8)';
+    g.lineWidth = 2;
+    g.beginPath();
+    for (let i = 0; i <= 30; i += 1) { const [x, y] = at(i / 30); if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
+    g.stroke();
+    for (let i = 1; i < 22; i += 1) {
+      const [x, y] = at(i / 22);
+      g.fillStyle = i % 2 ? STAPU_MARIGOLD : '#E8862A';
+      g.beginPath();
+      g.arc(x, y + 4, 9, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = 'rgba(200,100,30,0.45)';
+      g.beginPath();
+      g.arc(x + 2, y + 6, 4, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  // Mango leaves where the swags are tied.
+  for (const x of ties) {
+    for (const [dx, a] of [[-14, 0.5], [0, 0], [14, -0.5]] as const) {
+      g.fillStyle = '#3E7A2E';
+      g.beginPath();
+      g.ellipse(x + dx, 46, 6, 22, a, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = 'rgba(30,60,20,0.6)';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(x + dx - Math.sin(a) * 20, 46 - Math.cos(a) * 20);
+      g.lineTo(x + dx + Math.sin(a) * 20, 46 + Math.cos(a) * 20);
+      g.stroke();
+    }
+  }
+  return texture(c);
+}
+
+/** Bougainvillea spilling over a wall top: magenta bracts among dark leaves, hanging from the top. */
+function bougainvilleaTexture(seed: number): THREE.CanvasTexture | null {
+  const k = canvas(512, 256);
+  if (!k) return null;
+  const { c, g } = k;
+  g.clearRect(0, 0, 512, 256);
+  const pink = ['#C2185B', '#D63384', '#E05599', '#B0124E'];
+  for (let i = 0; i < 26; i += 1) {
+    const x = 20 + rand(seed + i + 400) * 470;
+    const len = 60 + rand(seed + i + 410) * 170 * (1 - Math.abs(x - 300) / 420);
+    g.strokeStyle = '#4A3320';
+    g.lineWidth = 2.2;
+    g.beginPath();
+    g.moveTo(x, 0);
+    g.quadraticCurveTo(x + 16, len * 0.5, x + (rand(seed + i + 420) - 0.5) * 30, len);
+    g.stroke();
+    for (let l = 0; l < 9; l += 1) {
+      const u = (l + 0.5) / 9;
+      const px = x + (rand(seed + i * 9 + l + 430) - 0.5) * 34;
+      const py = u * len;
+      g.fillStyle = l % 3 === 0 ? '#2F5A26' : pink[(i + l) % pink.length];
+      g.beginPath();
+      g.ellipse(px, py, l % 3 === 0 ? 7 : 9, l % 3 === 0 ? 4 : 7, rand(seed + i + l) * 3, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  return texture(c);
+}
+
+/** The evening kite, flying: a diamond in the kite colours with a ribbon tail. */
+function kiteTexture(): THREE.CanvasTexture | null {
+  const k = canvas(256, 384);
+  if (!k) return null;
+  const { c, g } = k;
+  g.clearRect(0, 0, 256, 384);
+  g.save();
+  g.translate(128, 120);
+  g.rotate(-0.25);
+  g.fillStyle = STAPU_KITE_PINK;
+  g.beginPath(); g.moveTo(0, -100); g.lineTo(76, 0); g.lineTo(0, 100); g.lineTo(-76, 0); g.closePath(); g.fill();
+  g.fillStyle = STAPU_MARIGOLD;
+  g.beginPath(); g.moveTo(0, -100); g.lineTo(76, 0); g.lineTo(0, 0); g.closePath(); g.fill();
+  g.fillStyle = STAPU_KITE_BLUE;
+  g.beginPath(); g.moveTo(0, 100); g.lineTo(-76, 0); g.lineTo(0, 0); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(80,50,30,0.75)';
+  g.lineWidth = 3;
+  g.beginPath(); g.moveTo(0, -100); g.lineTo(0, 100); g.moveTo(-76, 0); g.lineTo(76, 0); g.stroke();
+  g.fillStyle = STAPU_KITE_GREEN;
+  g.beginPath(); g.moveTo(0, 100); g.lineTo(-12, 124); g.lineTo(12, 124); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(244,239,230,0.9)';
+  g.lineWidth = 3;
+  g.beginPath(); g.moveTo(0, 124); g.bezierCurveTo(30, 170, -30, 210, 10, 260); g.stroke();
+  for (let i = 0; i < 4; i += 1) {
+    g.fillStyle = [STAPU_KITE_PINK, STAPU_MARIGOLD, STAPU_KITE_GREEN, STAPU_KITE_BLUE][i];
+    g.beginPath(); g.ellipse(8 - i * 4, 150 + i * 28, 9, 4, 0.6, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+  return texture(c);
+}
+
+/** A pivot group, named, so a prop layer can turn it. */
+function pivot(name: string, x: number, y: number, z: number): THREE.Group {
+  const p = new THREE.Group();
+  p.name = name;
+  p.position.set(x, y, z);
+  return p;
+}
+
+const cap = (r: number, len: number, m: THREE.Material): THREE.Mesh => new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 8), m);
+
+/** A head with hair, centred on its group's origin. */
+function head(skin: THREE.Material, crown: boolean): THREE.Group {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 12), skin));
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), std(0x1f1a24, 0.6));
+  hair.position.set(0, 0.012, -0.008);
+  g.add(hair);
+  if (crown) {
+    const gold = new THREE.MeshStandardMaterial({ fog: false, color: STAPU_MARIGOLD, emissive: new THREE.Color(STAPU_MARIGOLD), emissiveIntensity: 0.35, roughness: 0.4, metalness: 0.3 });
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.08, 0.04, 16, 1, true), gold);
+    band.position.set(0, 0.1, 0);
+    g.add(band);
+    for (let i = 0; i < 5; i += 1) {
+      const a = (i / 5) * Math.PI * 2;
+      const pt = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.05, 6), gold);
+      pt.position.set(Math.cos(a) * 0.075, 0.14, Math.sin(a) * 0.075);
+      g.add(pt);
+    }
+  }
+  return g;
+}
+
+/**
+ * The champion down on one knee, chalk in the right hand reaching to the
+ * floor in front, the left forearm on the raised knee, the little gold crown.
+ * Faces +Z of its own group.
+ */
+function kneelingChampion(): THREE.Group {
+  const root = new THREE.Group();
+  const shirt = std(0xb8402e);
+  const legs = std(0x2b2f55);
+  const skin = std(0xa86b45, 0.7);
+  // The right knee down, its shin back along the floor; the left foot forward, knee up.
+  const downThigh = cap(0.055, 0.3, legs);
+  downThigh.position.set(-0.08, 0.3, 0.02);
+  root.add(downThigh);
+  const downShin = cap(0.045, 0.3, legs);
+  downShin.rotation.x = Math.PI / 2;
+  downShin.position.set(-0.08, 0.06, -0.15);
+  root.add(downShin);
+  const upThigh = cap(0.055, 0.28, legs);
+  upThigh.rotation.x = Math.PI / 2;
+  upThigh.position.set(0.09, 0.47, 0.17);
+  root.add(upThigh);
+  const upShin = cap(0.045, 0.34, legs);
+  upShin.position.set(0.09, 0.24, 0.33);
+  root.add(upShin);
+  // The trunk, leaning a little forward toward the chalk.
+  const body = new THREE.Group();
+  body.position.set(0, 0.47, 0);
+  body.rotation.x = 0.28;
+  root.add(body);
+  const torso = cap(0.11, 0.26, shirt);
+  torso.position.set(0, 0.24, 0);
+  body.add(torso);
+  const neck = pivot(GOLDEN_PIVOTS.championHead, 0, 0.47, 0.02);
+  body.add(neck);
+  const h = head(skin, true);
+  h.position.set(0, 0.07, 0.01);
+  neck.add(h);
+  // The left forearm on the raised knee.
+  const restArm = cap(0.04, 0.28, shirt);
+  restArm.position.set(0.16, 0.24, 0.1);
+  restArm.rotation.set(0.9, 0, 0.2);
+  body.add(restArm);
+  // The chalk arm, pivoting at the right shoulder, reaching down and forward.
+  const shoulder = pivot(GOLDEN_PIVOTS.championChalk, -0.15, 0.38, 0.02);
+  body.add(shoulder);
+  const arm = cap(0.04, 0.42, shirt);
+  arm.position.set(0, -0.24, 0);
+  shoulder.add(arm);
+  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), skin);
+  hand.position.set(0, -0.49, 0);
+  shoulder.add(hand);
+  const chalk = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.08, 8), std(0xf4efe6, 0.9));
+  chalk.position.set(0, -0.54, 0.02);
+  chalk.rotation.x = 0.6;
+  shoulder.add(chalk);
+  shoulder.rotation.set(-0.95, 0, 0.12);
+  return root;
+}
+
+/** A box of chalk sticks. */
+function chalkBox(): THREE.Group {
+  const g = new THREE.Group();
+  const b = box(0.16, 0.06, 0.1, std(0xb58a54));
+  b.position.y = 0.03;
+  g.add(b);
+  for (let i = 0; i < 6; i += 1) {
+    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.07, 6), std(i % 3 === 0 ? STAPU_KITE_PINK : 0xf4efe6, 0.9));
+    s.position.set(-0.05 + (i % 3) * 0.05, 0.08, -0.02 + Math.floor(i / 3) * 0.04);
+    s.rotation.z = (rand(i + 500) - 0.5) * 0.4;
+    g.add(s);
+  }
+  return g;
+}
+
+/** A friend standing with the kite's spool (charkhi) held at the chest. */
+function spoolFriend(): THREE.Group {
+  const root = new THREE.Group();
+  const shirt = std(0x2f8f8b);
+  const legs = std(0x2b2f55);
+  const skin = std(0xb97a52, 0.7);
+  for (const sx of [-1, 1]) {
+    const leg = cap(0.055, 0.7, legs);
+    leg.position.set(sx * 0.07, 0.42, 0);
+    root.add(leg);
+  }
+  const body = pivot(GOLDEN_PIVOTS.spoolBody, 0, 0.8, 0);
+  root.add(body);
+  const torso = cap(0.11, 0.26, shirt);
+  torso.position.set(0, 0.22, 0);
+  body.add(torso);
+  const h = head(skin, false);
+  h.position.set(0, 0.52, 0.01);
+  body.add(h);
+  const arms = pivot(GOLDEN_PIVOTS.spoolArms, 0, 0.36, 0.04);
+  body.add(arms);
+  for (const sx of [-1, 1]) {
+    const arm = cap(0.04, 0.26, shirt);
+    arm.position.set(sx * 0.12, -0.12, 0.08);
+    arm.rotation.set(-0.9, 0, sx * -0.35);
+    arms.add(arm);
+  }
+  const spool = new THREE.Group();
+  spool.position.set(0, -0.18, 0.24);
+  const wood = std(0xb9822a, 0.6);
+  for (const dx of [-0.035, 0.035]) {
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.012, 16), wood);
+    disc.rotation.z = Math.PI / 2;
+    disc.position.x = dx;
+    spool.add(disc);
+  }
+  const thread = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.06, 16), std(0xf3d9a0, 0.8));
+  thread.rotation.z = Math.PI / 2;
+  spool.add(thread);
+  arms.add(spool);
+  return root;
+}
+
+/** A friend perched on a bicycle, one foot down, one hand on the bars. The bicycle runs along X. */
+function bikeFriend(): THREE.Group {
+  const root = new THREE.Group();
+  const frame = std(0x2b2a3e, 0.5);
+  const wheelM = std(0x222033, 0.6);
+  for (const x of [-0.42, 0.42]) {
+    const w = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.022, 8, 28), wheelM);
+    w.position.set(x, 0.32, 0);
+    root.add(w);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.05, 8), std(0xbdb6a8));
+    hub.rotation.x = Math.PI / 2;
+    hub.position.set(x, 0.32, 0);
+    root.add(hub);
+  }
+  const bar = (x0: number, y0: number, x1: number, y1: number): void => {
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, len, 8), frame);
+    m.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0);
+    m.rotation.z = Math.atan2(x0 - x1, y1 - y0);
+    root.add(m);
+  };
+  bar(-0.42, 0.32, -0.08, 0.32);
+  bar(-0.08, 0.32, -0.2, 0.68);
+  bar(-0.2, 0.68, 0.3, 0.68);
+  bar(-0.08, 0.32, 0.3, 0.68);
+  bar(0.3, 0.68, 0.42, 0.32);
+  bar(0.3, 0.68, 0.34, 0.86);
+  const handlebar = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.4, 8), frame);
+  handlebar.rotation.x = Math.PI / 2;
+  handlebar.position.set(0.34, 0.86, 0);
+  root.add(handlebar);
+  const saddle = box(0.18, 0.04, 0.1, std(0x3a384f));
+  saddle.position.set(-0.22, 0.73, 0);
+  root.add(saddle);
+  // The rider, sitting on the saddle facing +X, one foot down on the near side.
+  const shirt = std(STAPU_KITE_PINK);
+  const legs = std(0x8c2f4e);
+  const skin = std(0xc98b5e, 0.7);
+  const body = pivot(GOLDEN_PIVOTS.bikeBody, -0.22, 0.76, 0);
+  root.add(body);
+  const torso = cap(0.11, 0.26, shirt);
+  torso.position.set(0.02, 0.24, 0);
+  body.add(torso);
+  const h = head(skin, false);
+  h.position.set(0.04, 0.54, 0);
+  body.add(h);
+  const thigh = cap(0.05, 0.3, legs);
+  thigh.rotation.z = Math.PI / 2 - 0.3;
+  thigh.position.set(0.14, -0.02, 0.09);
+  body.add(thigh);
+  const shin = cap(0.045, 0.36, legs);
+  shin.position.set(0.3, -0.28, 0.09);
+  body.add(shin);
+  const down = cap(0.05, 0.6, legs);
+  down.position.set(0.0, -0.38, -0.16);
+  down.rotation.x = -0.25;
+  body.add(down);
+  const bars = cap(0.04, 0.42, shirt);
+  bars.rotation.z = Math.PI / 2 - 0.5;
+  bars.position.set(0.3, 0.2, 0.1);
+  body.add(bars);
+  // The free arm: raised to cheer by the court props.
+  const arm = pivot(GOLDEN_PIVOTS.bikeArm, 0.02, 0.38, -0.12);
+  body.add(arm);
+  const fore = cap(0.04, 0.3, shirt);
+  fore.position.set(0, -0.17, 0);
+  arm.add(fore);
+  arm.rotation.z = -0.2;
+  return root;
+}
+
+function buildGoldenLaneRoom(ctx: SceneWorldContext, stage: THREE.Object3D, floorFraction: number, bodyFraction: number): StapuLaneRoom {
+  const { scene } = ctx;
+  const look = LANE_LOOKS.golden;
+
+  const skyTex = goldenSkyTexture(look);
+  const sky = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ map: skyTex ?? undefined, color: skyTex ? 0xffffff : 0xf2a65a, fog: false, depthWrite: false }),
+  );
+  sky.renderOrder = -6;
+  scene.add(sky);
+
+  const flat = (): THREE.BufferGeometry => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+
+  const pavingTex = pavingTexture(look);
+  const ground = new THREE.Mesh(flat(), new THREE.MeshStandardMaterial({
+    fog: false, map: pavingTex ?? undefined, color: pavingTex ? 0xfff1dc : 0xc79b66, roughness: 0.97, metalness: 0,
+  }));
+  ground.renderOrder = -3;
+  stage.add(ground);
+
+  const dappleTex = dappleTexture(look);
+  const dapple = new THREE.Mesh(flat(), new THREE.MeshBasicMaterial({
+    map: dappleTex ?? undefined, transparent: true, opacity: dappleTex ? 1 : 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+  }));
+  dapple.renderOrder = -2;
+  stage.add(dapple);
+
+  const houseTex = houseTexture(look);
+  const house = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({
+    fog: false, map: houseTex ?? undefined, color: houseTex ? 0xffe9c8 : 0x8db49b, roughness: 0.95, metalness: 0,
+  }));
+  house.renderOrder = -4;
+  stage.add(house);
+
+  const neighbourTex = neighbourTexture(look);
+  const neighbour = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({
+    fog: false, map: neighbourTex ?? undefined, color: neighbourTex ? 0xffe4bf : 0xf4dcb2, roughness: 0.95, metalness: 0,
+  }));
+  neighbour.renderOrder = -4;
+  stage.add(neighbour);
+
+  const step = new THREE.Group();
+  const stepBlock = box(1, 1, 1, std(look.stepFront, 0.9));
+  step.add(stepBlock);
+  const stepCap = box(1, 0.06, 1, std(look.stepTop, 0.9));
+  step.add(stepCap);
+  stage.add(step);
+
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.085, 1, 14), std(look.pole, 0.6));
+  stage.add(pole);
+
+  const cutout = (tex: THREE.CanvasTexture | null): THREE.Mesh => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
+      map: tex ?? undefined, transparent: true, opacity: tex ? 1 : 0, depthWrite: false, fog: false, side: THREE.DoubleSide,
+    }));
+    m.renderOrder = -1;
+    stage.add(m);
+    return m;
+  };
+  const garland = cutout(garlandTexture());
+  const bougain = cutout(bougainvilleaTexture(0));
+  const bougain2 = cutout(bougainvilleaTexture(77));
+  const kite = cutout(kiteTexture());
+
+  const champion = kneelingChampion();
+  const chalks = chalkBox();
+  const spool = spoolFriend();
+  const bike = bikeFriend();
+  stage.add(champion, chalks, spool, bike);
+
+  // The kite string, from the spool up to the kite.
+  const kiteString = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 1, 0)]),
+    new THREE.LineBasicMaterial({ color: 0xfff4dc, transparent: true, opacity: 0.7, fog: false }),
+  );
+  stage.add(kiteString);
+
+  const chair = buildChair();
+  chair.visible = false;
+  stage.add(chair);
+
+  // Long soft shadows, falling away from the low sun at the top left.
+  const shadowCanvas = canvas(128, 64);
+  let shadowTex: THREE.CanvasTexture | null = null;
+  if (shadowCanvas) {
+    const { c, g } = shadowCanvas;
+    const grad = g.createRadialGradient(64, 32, 2, 64, 32, 62);
+    grad.addColorStop(0, 'rgba(80,40,16,0.5)');
+    grad.addColorStop(1, 'rgba(80,40,16,0)');
+    g.fillStyle = grad;
+    g.scale(1, 0.5);
+    g.beginPath();
+    g.arc(64, 64, 62, 0, Math.PI * 2);
+    g.fill();
+    shadowTex = texture(c);
+  }
+  const shadowOf = (opacity: number): THREE.Mesh => {
+    const m = new THREE.Mesh(flat(), new THREE.MeshBasicMaterial({
+      map: shadowTex ?? undefined, color: 0xffffff, transparent: true, opacity: shadowTex ? opacity : 0, depthWrite: false, fog: false,
+    }));
+    m.renderOrder = 0;
+    stage.add(m);
+    return m;
+  };
+  const feetShadow = shadowOf(0.6);
+  const chairShadow = shadowOf(0.65);
+  const figureShadows = [shadowOf(0.55), shadowOf(0.55), shadowOf(0.55)];
+
+  // Gold dust drifting in the light, high on the left.
+  let moteTex: THREE.CanvasTexture | null = null;
+  const moteCanvas = canvas(32, 32);
+  if (moteCanvas) {
+    const grad = moteCanvas.g.createRadialGradient(16, 16, 1, 16, 16, 16);
+    grad.addColorStop(0, 'rgba(255,236,180,0.9)');
+    grad.addColorStop(1, 'rgba(255,236,180,0)');
+    moteCanvas.g.fillStyle = grad;
+    moteCanvas.g.fillRect(0, 0, 32, 32);
+    moteTex = texture(moteCanvas.c);
+  }
+  const motes = Array.from({ length: 22 }, (_, i) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: moteTex ?? undefined, transparent: true, opacity: moteTex ? 0.5 : 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+    }));
+    s.userData.seed = i;
+    stage.add(s);
+    return s;
+  });
+
+  let floorY = 0;
+  let placed: { origin: THREE.Vector3; heading: number; metre: number } | null = null;
+
+  /** Her frame (metres, left +X, anterior +Z) to stage space. */
+  const her = (x: number, y: number, z: number, into = new THREE.Vector3()): THREE.Vector3 => {
+    if (!placed) return into.set(0, floorY, 0);
+    const { origin, heading, metre } = placed;
+    const c = Math.cos(heading);
+    const s = Math.sin(heading);
+    return into.set(origin.x + (x * c + z * s) * metre, floorY + y * metre, origin.z + (-x * s + z * c) * metre);
+  };
+  const standAt = (o: THREE.Object3D, x: number, z: number, scale: number, yaw = 0): void => {
+    if (!placed) return;
+    her(x, 0, z, o.position);
+    o.rotation.set(0, placed.heading + yaw, 0);
+    o.scale.setScalar(scale);
+  };
+  const plane = (m: THREE.Object3D, x: number, y: number, z: number, w: number, h: number): void => {
+    if (!placed) return;
+    her(x, y, z, m.position);
+    m.rotation.set(0, placed.heading, 0);
+    m.scale.set(w * placed.metre, h * placed.metre, 1);
+  };
+  const shadowAt = (m: THREE.Mesh, x: number, z: number, w: number, d: number): void => {
+    if (!placed) return;
+    her(x, 0, z, m.position).setY(floorY + placed.metre * 0.002);
+    // Long, slanting away from the sun: to the right and a little toward the reader.
+    m.rotation.set(0, placed.heading - 0.25, 0);
+    m.scale.set(w * placed.metre, 1, d * placed.metre);
+  };
+
+  // Where the figures stand, in her frame (m): well back, at the edges.
+  const CHAMPION = { x: -1.02, z: -0.95 };
+  const CHALK_BOX = { x: -1.3, z: -0.78 };
+  const SPOOL = { x: 1.12, z: -1.15 };
+  const BIKE = { x: 1.75, z: -1.6 };
+  const KITE = { x: 1.55, y: 2.85, z: -2.05 };
+
+  const layOut = (): void => {
+    if (!placed) return;
+    const { heading, metre } = placed;
+    chair.visible = true;
+    her(0, 0, 0, chair.position);
+    chair.rotation.set(0, heading, 0);
+    chair.scale.setScalar(metre);
+    shadowAt(feetShadow, 0.12, 0.1, 0.8, 0.42);
+    shadowAt(chairShadow, STAPU_CHAIR.x + 0.2, STAPU_CHAIR.z - STAPU_CHAIR.depth / 2, 0.95, 0.6);
+
+    const backZ = -2.4;
+    plane(house, -1.15, 2.7 / 2, backZ, 3.6, 2.7);
+    plane(neighbour, 2.3, 1.4, backZ - 0.05, 2.4, 2.8);
+    const stepH = 0.42;
+    her(-0.95, stepH / 2, backZ + 0.35, step.position);
+    step.rotation.set(0, heading, 0);
+    stepBlock.scale.set(1.8 * metre, stepH * metre, 0.7 * metre);
+    stepCap.scale.set(1.84 * metre, metre, 0.74 * metre);
+    stepCap.position.set(0, (stepH / 2) * metre, 0);
+    her(1.6, 1.6, backZ + 0.35, pole.position);
+    pole.scale.set(metre, 3.2 * metre, metre);
+    // Overhead: the garland swagged across; bougainvillea over the house and the neighbour's wall.
+    plane(garland, 0.2, 2.3, backZ + 0.55, 4.6, 0.86);
+    plane(bougain, 0.15, 2.4, backZ + 0.04, 1.7, 0.85);
+    plane(bougain2, 1.75, 2.62, backZ - 0.02, 1.2, 0.6);
+    plane(kite, KITE.x, KITE.y, KITE.z, 0.5, 0.75);
+
+    // The champion kneels at her right, behind the court, turned toward it; the chalk box beside.
+    standAt(champion, CHAMPION.x, CHAMPION.z, metre, 0.75);
+    standAt(chalks, CHALK_BOX.x, CHALK_BOX.z, metre, 0.3);
+    // The friends at the other side, further back.
+    standAt(spool, SPOOL.x, SPOOL.z, metre, -0.55);
+    standAt(bike, BIKE.x, BIKE.z, metre, -0.35);
+    shadowAt(figureShadows[0], CHAMPION.x + 0.3, CHAMPION.z, 0.9, 0.36);
+    shadowAt(figureShadows[1], SPOOL.x + 0.35, SPOOL.z, 1.0, 0.3);
+    shadowAt(figureShadows[2], BIKE.x + 0.3, BIKE.z, 1.4, 0.4);
+    // The kite string: from the spool (chest height) up to the kite's nose.
+    const a = her(SPOOL.x + 0.12, 0.98, SPOOL.z + 0.18);
+    const b = her(KITE.x - 0.05, KITE.y - 0.22, KITE.z + 0.02);
+    const pos = kiteString.geometry.getAttribute('position') as THREE.BufferAttribute;
+    pos.setXYZ(0, a.x, a.y, a.z);
+    pos.setXYZ(1, b.x, b.y, b.z);
+    pos.needsUpdate = true;
+    kiteString.geometry.computeBoundingSphere();
+  };
+
+  const placeMotes = (seconds: number): void => {
+    if (!placed) return;
+    for (const s of motes) {
+      const i = s.userData.seed as number;
+      const x = -1.6 + rand(i + 600) * 1.6 + Math.sin(seconds * 0.3 + i) * 0.05;
+      const y = 1.4 + rand(i + 610) * 1.2 + ((seconds * 0.04 + rand(i + 620)) % 1) * 0.15;
+      her(x, y, -1.6 + rand(i + 630) * 0.8, s.position);
+      const sc = (0.02 + rand(i + 640) * 0.02) * placed.metre;
+      s.scale.set(sc, sc, 1);
+    }
+  };
+
+  const fit = (width: number, height: number): void => {
+    floorY = -height * floorFraction;
+    const metre = (height * bodyFraction) / 1.7;
+    const camZ = ctx.rig.screenPlaneDistance;
+    const skyZ = -height * 3.2;
+    const k = (camZ - skyZ) / camZ;
+    const skyW = width * k * 1.4;
+    const skyH = height * k * 1.4;
+    sky.position.set(0, height * 0.2, skyZ);
+    sky.scale.set(skyW, skyH, 1);
+    if (skyTex) {
+      const a = skyW / skyH;
+      // The sun sits at the top left: on a narrow screen keep the texture's left side in view.
+      if (a >= 1) { skyTex.repeat.set(1, 1 / a); skyTex.offset.set(0, (1 - 1 / a) / 2); }
+      else { skyTex.repeat.set(a, 1); skyTex.offset.set((1 - a) * 0.15, 0); }
+    }
+    const groundDepth = height * 3;
+    const backZ = -metre * 2.4;
+    ground.position.set(0, floorY, backZ + groundDepth / 2);
+    ground.scale.set(width * 8, 1, groundDepth);
+    if (pavingTex) pavingTex.repeat.set((width * 8) / (metre * 1.2), groundDepth / (metre * 1.2));
+    dapple.position.set(0, floorY + metre * 0.001, backZ + groundDepth / 2);
+    dapple.scale.set(width * 8, 1, groundDepth);
+    if (dappleTex) dappleTex.repeat.set((width * 8) / (metre * 2.4), groundDepth / (metre * 2.4));
+    layOut();
+  };
+  fit(ctx.rig.viewport.width, ctx.rig.viewport.height);
+
+  return {
+    update(seconds: number): void {
+      if (dappleTex) dappleTex.offset.set(Math.sin(seconds * 0.25) * 0.01, Math.cos(seconds * 0.2) * 0.008);
+      placeMotes(seconds);
+      if (placed) {
+        // The kite rides the evening breeze.
+        her(KITE.x + Math.sin(seconds * 0.7) * 0.05, KITE.y + Math.sin(seconds * 1.1) * 0.04, KITE.z, kite.position);
+        kite.rotation.set(0, placed.heading, Math.sin(seconds * 0.9) * 0.08);
+      }
+    },
+    resize(width: number, height: number): void {
+      fit(width, height);
+    },
+    setBody(origin: THREE.Vector3, heading: number, metre: number): void {
+      placed = { origin: origin.clone(), heading, metre };
+      layOut();
+      placeMotes(0);
+    },
+  };
+}

@@ -24,14 +24,17 @@ import React from 'react';
 import Link from 'next/link';
 
 import MuscleAgeCard from '@/components/isotropy/muscle-age-card';
+import ResultCard from '@/components/isotropy/result-card';
 import MiniHeatMap from '@/components/isotropy/mini-heat-map';
 import TrendLine from '@/components/isotropy/trend-line';
 import MotionGlyph, { glyphFor } from '@/components/isotropy/motion-glyph';
 import { HealthDisclaimer } from '@/components/shared/health-disclaimer';
 import type { GameConfig } from '@/config/games/types';
-import { PARAM_COLOUR, fiveInOrder, paramFor, type Param } from '@/config/isotropy/five-activities';
+import { PARAM_COLOUR, fiveInOrder, activityParam, type Param } from '@/config/isotropy/five-activities';
 import { humanSecs } from '@/lib/isotropy/human-secs';
-import { FIVE_REPORT_ENTRIES, SIX_DIRECTIONS, type FiveReportEntry, type MeasuredRow } from '@/lib/isotropy/five-report-model';
+import {
+  FIVE_REPORT_ENTRIES, SIX_DIRECTIONS, type FiveReportEntry, type MeasuredRow, type PracticeVerdict, type ResultVerdict,
+} from '@/lib/isotropy/five-report-model';
 
 const band = (s: number): [string, string] =>
   s >= 90
@@ -54,6 +57,18 @@ export interface FiveReportScreenProps {
   musculage: number | null;
   /** Engine counts for "What we measured". */
   rows: MeasuredRow[];
+  /**
+   * A practice level's verdict ("Practice done." and one line), shown in
+   * place of a score: practice is recorded, not scored. Absent for a scored
+   * level.
+   */
+  practice?: PracticeVerdict | null;
+  /**
+   * The result of an activity whose Isotropy is "coming soon" (Strength): in
+   * plain units with its range, shown in place of the Muscle Age card and
+   * the score, which stay hidden until the Isotropy opens (Build Spec A9).
+   */
+  result?: ResultVerdict | null;
   onRetake: () => void;
   onHome: () => void;
   /** The next activity in play order, or null after the last one. */
@@ -76,12 +91,14 @@ export default function FiveReportScreen({
   score,
   musculage,
   rows,
+  practice = null,
+  result = null,
   onRetake,
   onHome,
   next,
   onNext,
 }: FiveReportScreenProps): React.ReactElement {
-  const param: Param = paramFor(config) ?? 'Balance';
+  const param: Param = activityParam(config) ?? 'Balance';
   const c = PARAM_COLOUR[param];
   const entry: FiveReportEntry = FIVE_REPORT_ENTRIES[config.id] ?? { ht: [], responseOnly: false, reads: '' };
   const hasReading = score !== null;
@@ -91,6 +108,9 @@ export default function FiveReportScreen({
   if (hasReading) entry.ht.forEach((r) => { values[r] = score; });
 
   const others = fiveInOrder(allConfigs).filter((g) => g.id !== config.id);
+  // The directions strip: the six, and this activity's own when it reads one
+  // beyond them (Endurance, coming soon).
+  const directions: readonly Param[] = SIX_DIRECTIONS.includes(param) ? SIX_DIRECTIONS : [...SIX_DIRECTIONS, param];
 
   return (
     <div className="iso" style={{ maxWidth: 'var(--shell, 748px)', margin: '0 auto', paddingBottom: 28 }}>
@@ -114,7 +134,10 @@ export default function FiveReportScreen({
           </span>
         </section>
 
-        {/* 1 · the number */}
+        {/* 1 · the number (or, while the Isotropy is coming soon, the result in plain units) */}
+        {result ? (
+          <ResultCard verdict={result} colour={c} param={param} />
+        ) : (
         <MuscleAgeCard
           age={musculage}
           actualAge={age}
@@ -124,7 +147,23 @@ export default function FiveReportScreen({
             ...SIX_DIRECTIONS.filter((p) => p !== param).map((p) => ({ name: p, value: null })),
           ].slice(0, 6)}
         />
+        )}
 
+        {result ? (
+          <p className="verdict">
+            <b style={{ color: c }}>{result.headline}</b> {result.line}{' '}
+            <span className="verdict-b" style={{ color: 'var(--lp-mute)' }}>
+              {result.band}
+            </span>
+          </p>
+        ) : practice ? (
+          <p className="verdict">
+            <b style={{ color: c }}>{practice.headline}</b> {practice.line}{' '}
+            <span className="verdict-b" style={{ color: 'var(--lp-mute)' }}>
+              {practice.band}
+            </span>
+          </p>
+        ) : (
         <p className="verdict">
           {musculage != null && age != null ? (
             <>
@@ -141,6 +180,7 @@ export default function FiveReportScreen({
             {bn}
           </span>
         </p>
+        )}
 
         {/* 2 · what was actually measured */}
         <section className="hm2-sec">
@@ -164,7 +204,7 @@ export default function FiveReportScreen({
         </section>
 
         {/* 3 · sides — combined, unless the activity reads each side on its own */}
-        {entry.sidesNote ? (
+        {practice ? null : entry.sidesNote ? (
           <div className="note">
             <b>Left and right.</b> {entry.sidesNote}
           </div>
@@ -203,13 +243,15 @@ export default function FiveReportScreen({
           </div>
         ) : null}
 
-        {/* 6 · continuity */}
-        <section className="hm2-sec">
-          <div className="hm2-head">
-            <span className="hm2-title">Your line</span>
-          </div>
-          <TrendLine history={hasReading ? [score] : []} colour={c} />
-        </section>
+        {/* 6 · continuity — a practice level adds nothing to the line */}
+        {practice || result ? null : (
+          <section className="hm2-sec">
+            <div className="hm2-head">
+              <span className="hm2-title">Your line</span>
+            </div>
+            <TrendLine history={hasReading ? [score] : []} colour={c} />
+          </section>
+        )}
 
         {/* 7 · what now */}
         <section className="hm2-sec">
@@ -223,14 +265,21 @@ export default function FiveReportScreen({
             onClick={onRetake}
           >
             <span className="act-i">↻</span>
-            <span className="act-b">
-              <b>Retest in 7 days</b>
-              <span>One reading is a number. Two is a direction — and the direction is the point.</span>
-            </span>
+            {practice ? (
+              <span className="act-b">
+                <b>{practice.again?.title ?? 'Walk it again'}</b>
+                <span>{practice.again?.line ?? 'Practise as often as you like. The next level times the same walk.'}</span>
+              </span>
+            ) : (
+              <span className="act-b">
+                <b>Retest in 7 days</b>
+                <span>One reading is a number. Two is a direction — and the direction is the point.</span>
+              </span>
+            )}
           </button>
           <div className="railx hm2-rail">
             {others.map((g) => {
-              const p = paramFor(g) ?? 'Balance';
+              const p = activityParam(g) ?? 'Balance';
               const gc = PARAM_COLOUR[p];
               return (
                 <Link key={g.id} className="gcard" href={`/app/games/${g.id}`} style={{ ['--gc' as string]: gc }}>
@@ -252,9 +301,9 @@ export default function FiveReportScreen({
         </section>
 
         <div className="iso-blk">
-          <span className="hero2-lab">One direction of six</span>
+          <span className="hero2-lab">One direction of {directions.length === 7 ? 'seven' : 'six'}</span>
           <div className="iso-d">
-            {SIX_DIRECTIONS.map((p) => (
+            {directions.map((p) => (
               <i key={p} className={p === param ? 'on' : ''} style={p === param ? { background: c } : undefined} />
             ))}
           </div>
@@ -265,7 +314,11 @@ export default function FiveReportScreen({
         </div>
 
         <p className="tiny" style={{ textAlign: 'center', marginTop: 14, color: 'var(--lp-faint)' }}>
-          Age-normalised against your cohort. A wellness reading, not a diagnosis.
+          {practice
+            ? 'Practice: recorded, not scored. A wellness reading, not a diagnosis.'
+            : result
+              ? `${param} is coming soon: your result is recorded and shown in plain units, with no ${param.toLowerCase()} score yet. A wellness reading, not a diagnosis.`
+            : 'Age-normalised against your cohort. A wellness reading, not a diagnosis.'}
         </p>
 
         <div style={{ marginTop: 14 }}>

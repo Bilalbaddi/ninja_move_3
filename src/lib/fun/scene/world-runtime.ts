@@ -43,11 +43,57 @@ export interface WorldOptions {
   onCollectArrive?: (count: number) => void;
   /** Streak charge 0..1 for the HUD meter. */
   onIntensity?: (v: number) => void;
-  /** Seed for the cosmetic surprises (logged by ?debug=1). */
+  /** Seed for the cosmetic surprises (logged by ?debug=1). Ignored when
+   *  `cosmeticPicks` is given. */
   cosmeticSeed?: number;
   /** How many cosmetic surprises this round (spec: 2-3). */
   cosmeticCount?: number;
+  /** Pre-computed cosmetic picks (id + ms since round start), for a caller
+   *  with its own, more precise safe-window logic — e.g. one derived from
+   *  the real cue schedule and scoped per act, rather than this runtime's
+   *  generic act-span trim. When given, this REPLACES the `cosmeticSeed`-
+   *  driven internal pick entirely; `cosmeticSeed` may still be passed for
+   *  diagnostics elsewhere, but plays no part in scheduling. */
+  cosmeticPicks?: CosmeticPick[];
   mirrored?: boolean;
+  /** Run progress 0..1 on the GAME clock (never wall time), handed to `painter` each frame.
+   *  Omitted = 0. Presentation only. */
+  progress?: () => number;
+  /** A game's own continuous paint (e.g. a light ramp and a live-signal vignette), called
+   *  inside `frame()` — see `WorldPainter`. The frame signature does not change. */
+  painter?: WorldPainter;
+  /** false = no particle burst when a collectible is earned or lands (the game's painter draws
+   *  its own single glint); the flight to the tally still plays. Default true. */
+  collectBurst?: boolean;
+}
+
+/** What a `WorldPainter` receives each frame. Every value is presentation state. */
+export interface WorldPaintFrame {
+  nowMs: number;
+  dtMs: number;
+  /** `WorldOptions.progress()`, clamped 0..1. */
+  progress: number;
+  /** 0..1 — the special moment's eased blend. */
+  finale: number;
+  reduced: boolean;
+  /** QualityGovernor level. */
+  quality: number;
+  /** false under `?scene=0`: paint no backdrop (reactions may still draw). */
+  sceneOn: boolean;
+  /** The renderer's clips (built on resize): atmosphere = bands, elements = safe cells. */
+  bandClip: Path2D | null;
+  safeClip: Path2D | null;
+}
+
+/**
+ * A game-supplied painter. `under` runs before the shared scene (behind every element),
+ * `over` after the scene, particles and collectible flights — still BEFORE whatever the caller
+ * draws after `world.frame()` (the spotlight, range arc and orbs), so it can never cover them.
+ * Events in, pixels out: a painter has no handle on any engine and nothing reads it back.
+ */
+export interface WorldPainter {
+  under?(ctx: CanvasRenderingContext2D, w: number, h: number, f: WorldPaintFrame): void;
+  over?(ctx: CanvasRenderingContext2D, w: number, h: number, f: WorldPaintFrame): void;
 }
 
 export interface WorldStats { frames: number; avgFrameMs: number; maxFrameMs: number; qualityLevel: number }
@@ -92,10 +138,15 @@ export function createWorldRuntime(o: WorldOptions): WorldRuntime {
   const input: SceneFrameInput = {
     nowMs: 0, dtMs: 16, intensity: 0, finale: 0, reduced: false, quality: 3, sceneOn: o.sceneEnabled,
   };
+  const collectBurst = o.collectBurst !== false;
+  const paint: WorldPaintFrame = {
+    nowMs: 0, dtMs: 16, progress: 0, finale: 0, reduced: false, quality: 3, sceneOn: o.sceneEnabled,
+    bandClip: null, safeClip: null,
+  };
 
   const reduced = (): boolean => o.reducedMotion();
   const anchor = (): JointPoint => ({
-    x: 0.5, y: BOTTOM_BAND_START + desc.goal.yFrac * (1 - BOTTOM_BAND_START),
+    x: 0.5, y: BOTTOM_BAND_START + (desc.goal?.yFrac ?? 0.5) * (1 - BOTTOM_BAND_START),
   });
   const workingPoint = (): JointPoint => o.getJoint() ?? anchor();
   const now = (): number => (lastNow >= 0 ? lastNow : 0);
@@ -182,7 +233,7 @@ export function createWorldRuntime(o: WorldOptions): WorldRuntime {
     }
     const f = flyers[flyerCursor]; flyerCursor = (flyerCursor + 1) % FLYER_SLOTS;
     f.live = true; f.x0 = from.x; f.y0 = from.y; f.x1 = target.x; f.y1 = target.y; f.at = t; f.count = p.count;
-    burst(from, 'collect', 8, 0.22);
+    if (collectBurst) burst(from, 'collect', 8, 0.22);
   }));
 
   offs.push(bus.on('streakChanged', (p) => {
@@ -209,7 +260,9 @@ export function createWorldRuntime(o: WorldOptions): WorldRuntime {
 
   offs.push(bus.on('gameEnd', () => { picks = []; }));
 
-  if (o.cosmeticSeed !== undefined) {
+  if (o.cosmeticPicks) {
+    picks = [...o.cosmeticPicks].sort((a, b) => a.atMs - b.atMs);
+  } else if (o.cosmeticSeed !== undefined) {
     const starts = desc.actStartsMs;
     const windows = starts.map((s, i) => {
       const end = i + 1 < starts.length ? starts[i + 1] : s + 10000;
@@ -241,7 +294,7 @@ export function createWorldRuntime(o: WorldOptions): WorldRuntime {
       const k = (t - f.at) / FLIGHT_MS;
       if (k >= 1) {
         f.live = false;
-        burst({ x: f.x1, y: f.y1 }, 'collect', 6, 0.12);
+        if (collectBurst) burst({ x: f.x1, y: f.y1 }, 'collect', 6, 0.12);
         o.onCollectArrive?.(f.count);
         continue;
       }
@@ -289,6 +342,14 @@ export function createWorldRuntime(o: WorldOptions): WorldRuntime {
       input.nowMs = nowMs; input.dtMs = dt; input.intensity = intensity; input.finale = finaleLevel;
       input.reduced = reduced(); input.quality = governor.level; input.sceneOn = o.sceneEnabled;
       scheduleCosmetics(nowMs);
+      const painter = o.painter;
+      if (painter) {
+        const pr = o.progress ? o.progress() : 0;
+        paint.nowMs = nowMs; paint.dtMs = dt; paint.progress = Number.isFinite(pr) ? Math.max(0, Math.min(1, pr)) : 0;
+        paint.finale = finaleLevel; paint.reduced = input.reduced; paint.quality = input.quality; paint.sceneOn = o.sceneEnabled;
+        paint.bandClip = renderer.bandClip; paint.safeClip = renderer.safeClip;
+        if (painter.under) { ctx.save(); painter.under(ctx, w, h, paint); ctx.restore(); ctx.globalAlpha = 1; }
+      }
       renderer.frame(ctx, input);
 
       // Particles — REAL frame delta, and reduced motion keeps them (as fades).
@@ -298,6 +359,7 @@ export function createWorldRuntime(o: WorldOptions): WorldRuntime {
       drawFlyers(ctx, w, h, nowMs);
       ctx.globalAlpha = 1;
       curCtx = null;
+      if (painter?.over) { ctx.save(); painter.over(ctx, w, h, paint); ctx.restore(); ctx.globalAlpha = 1; }
 
       const cost = (typeof performance !== 'undefined' ? performance.now() : 0) - t0;
       frames++; costSum += cost; if (cost > costMax) costMax = cost;

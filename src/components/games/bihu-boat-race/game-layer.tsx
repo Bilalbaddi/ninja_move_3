@@ -34,6 +34,10 @@ import type { GameResult } from '@/lib/game/use-game-store';
 import { CalibrationOverlay } from '@/components/games/shared/calibration-overlay-iso';
 import ActivityHud from '@/components/games/shared/activity-hud';
 import { HUD_BELOW_MESSAGE_PX, HUD_ROW2_TOP_CSS, HUD_SCORE_RIGHT_CSS } from '@/lib/game/hud-regions';
+import { GameMessageSlot } from '@/components/games/shared/game-message-slot';
+import { pickMessage, trackingLostMessage, type GameMessage } from '@/lib/game/game-message';
+import { PlaySafetyLine } from '@/components/games/shared/play-safety-line';
+import { getGamePalette } from '@/config/games/palette';
 import { BIHU_BOAT_RACE_THEME } from '@/config/games/bihu-boat-race.theme';
 import { isFunLayerEnabled } from '@/lib/fun/kill-switch';
 import { GameEventBus } from '@/lib/fun/event-bus';
@@ -53,6 +57,18 @@ import { createOrbRuntime, type OrbRuntime } from '@/lib/joint-focus/orb-runtime
 import { setOrbTonesMuted } from '@/lib/joint-focus/orb-tones';
 import { createBihuOrbRules, bihuOrbScale } from '@/config/games/bihu-boat-race.orbs';
 import { BODY_MAP_IDLE, bodyMapStateFor, type BodyMapState } from '@/lib/joint-focus/body-map';
+import { ActCard } from '@/components/games/shared/world/act-card';
+import { ProgressStrip } from '@/components/games/shared/world/diegetic';
+import type { ActId } from '@/lib/fun/narrative/acts';
+import {
+  createVoiceGateState, canSpeakAmbient, canRepeat, noteAmbientSpoken, noteLineSpoken,
+} from '@/lib/fun/narrative/voice-budget';
+import {
+  BIHU_ACTS, BIHU_FINALE_CARDS, BIHU_VOICE_LINES, BIHU_VOICE_BUDGET,
+} from '@/config/games/bihu-boat-race.narrative';
+
+/** Lower-third act/finale card state — mounted on a transition, self-unmounted by ActCard's own `onDone`. */
+interface CardState { key: string; numeral: string; name: string; beat: string; accent: string; eyebrow?: string }
 
 type Phase = 'init' | 'loading' | 'calib' | 'playing' | 'done';
 
@@ -71,6 +87,7 @@ export interface GameLayerProps {
 }
 
 const GAME_NAME = 'The Bihu Boat Race';
+const PALETTE = getGamePalette('bihu-boat-race');
 
 export function GameLayer({ onComplete }: GameLayerProps) {
   const videoRef  = useRef<HTMLVideoElement>(null);
@@ -104,8 +121,8 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   const [actState, setActState] = useState<ActBannerState>({ actIndex: 0, showBanner: false });
   const [streakState, setStreakState] = useState<StreakMeterState>({ progress: 0, collections: 0 });
   const [missMessage, setMissMessage] = useState<string | null>(null);
-  const [rivalAheadBy, setRivalAheadBy] = useState(0);
   const [muted, setMuted] = useState(false);
+  const [card, setCard] = useState<CardState | null>(null);
   const [bodyMapState, setBodyMapState] = useState<BodyMapState>(BODY_MAP_IDLE);
   const [endScreenExtra, setEndScreenExtra] = useState<{
     shelf: TrophyShelfRecord; bihuOarEarned: boolean; reeds: number; cleanStrokes: number; score: number; isNewBest: boolean;
@@ -236,20 +253,18 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     // appear, stroke scored, rhythm break, reed collected, Final Stretch
     // start, complete chime) keeps firing from there unchanged — wiring the
     // same sound here too would double-play it. No assetUrl anywhere yet, so
-    // every key falls back to the existing speak()/tone helpers.
+    // every key falls back to the existing speak()/tone helpers. Act-change
+    // speech is budgeted narration (see the voice gate below) and is spoken
+    // directly from the act's own beat, never through this manager.
     const audioManager = new AudioManager({
       assets: {
-        [BIHU_BOAT_RACE_THEME.voiceLineKeys.actChange]: {
-          kind: 'voice',
-          synthFallback: () => { if (!mutedRef.current) speak('The river widens ahead.', 'normal'); },
-        },
         [BIHU_BOAT_RACE_THEME.voiceLineKeys.reedCollected]: {
           kind: 'voice',
-          synthFallback: () => { if (!mutedRef.current) speak('A river reed, tied onto the cord!', 'normal'); },
+          synthFallback: () => { if (!mutedRef.current) speak(BIHU_VOICE_LINES.firstReed, 'normal'); },
         },
         [BIHU_BOAT_RACE_THEME.voiceLineKeys.finalStretchEnd]: {
           kind: 'voice',
-          synthFallback: () => { if (!mutedRef.current) speak('Across the line — the crew is cheering.', 'normal'); },
+          synthFallback: () => { if (!mutedRef.current) speak(BIHU_VOICE_LINES.finalStretchEnd, 'normal'); },
         },
         collect: {
           kind: 'sfx',
@@ -258,13 +273,49 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       },
     });
 
+    // ── Narration budget (see voice-budget.ts): always redundant to a
+    // visual cue that stands on its own, and a new line always replaces
+    // (cancelAllSpeech()) rather than queues. Never narrates the rival mid-run.
+    const voiceGate = createVoiceGateState();
+    let lastCardActIndex = -1;
+    let firstReedSpoken = false;
+    function speakAmbient(text: string, lineKey: string, nowS: number, insideFinalStretch: boolean): void {
+      if (mutedRef.current) return;
+      if (!canSpeakAmbient(BIHU_VOICE_BUDGET, voiceGate, nowS, insideFinalStretch)) return;
+      if (!canRepeat(BIHU_VOICE_BUDGET, voiceGate, lineKey, nowS)) return;
+      cancelAllSpeech(); // replace, never queue
+      speak(text, 'normal');
+      noteAmbientSpoken(voiceGate, nowS);
+      noteLineSpoken(voiceGate, lineKey, nowS);
+    }
+    function speakAlways(text: string, lineKey: string, nowS: number): void {
+      if (mutedRef.current) return;
+      if (!canRepeat(BIHU_VOICE_BUDGET, voiceGate, lineKey, nowS)) return;
+      cancelAllSpeech(); // may interrupt — the Final Stretch's own beat always speaks
+      speak(text, 'normal');
+      noteLineSpoken(voiceGate, lineKey, nowS);
+    }
+
+    // The candidate hold window (900ms) ending exactly at
+    // FINAL_STRETCH_START_MS is NOT wired here: this game's own base
+    // schedule leaves only a 625ms gap before the Final Stretch — under the
+    // 900ms floor (see finale-windows.test.ts) — so a hold card would never
+    // actually render. Nagada Duel's game-layer.tsx omits the same dead
+    // branch for the identical reason; mirrored here rather than building
+    // untestable, never-taken code.
+
     if (funEnabled) {
       bus.on('phaseChanged', (p) => {
         const next = acts.update(p.phaseIndex * 10000);
         setActState(next);
-        if (next.showBanner) {
-          sfxActChange(); // a distinct sting for the act change, then the voice line
-          audioManager.play(BIHU_BOAT_RACE_THEME.voiceLineKeys.actChange);
+        const meta = BIHU_ACTS[(next.actIndex + 1) as ActId];
+        if (next.actIndex !== lastCardActIndex && meta) {
+          lastCardActIndex = next.actIndex;
+          sfxActChange(); // a distinct sting for the act change, then (budget permitting) the voice line
+          setCard({ key: `act-${meta.id}`, numeral: meta.numeral, name: meta.name, beat: meta.beat, accent: meta.accent });
+          const elapsedNow = GAME.DURATION_MS - hudRef.current.remainingMs;
+          const insideFinalStretch = elapsedNow >= GAME.FINAL_STRETCH_START_MS && elapsedNow < GAME.FINAL_STRETCH_END_MS;
+          speakAmbient(meta.beat, `act-${meta.id}`, elapsedNow / 1000, insideFinalStretch);
         }
       });
       bus.on('cue', () => {
@@ -273,33 +324,48 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         // since the cue event alone doesn't say which half is starting.
       });
       bus.on('repScored', () => {
-        // A clean stroke: every oar dips together and the boat surges
-        // forward. Display only — never a score input.
-        streakMeter.onClean();
-        setRivalAheadBy((n) => Math.max(0, n - 1)); // the burst itself now bursts from the orb (orb-runtime.ts)
+        // A clean stroke: every oar dips together and the boat surges forward.
+        // There is no rival boat and no goal in this scene — see
+        // bihu-boat-race.scene.ts.
+        streakMeter.onClean(); // the burst itself now bursts from the orb (orb-runtime.ts)
       });
       bus.on('repMissed', () => {
         streakMeter.onMiss();
         setMissMessage(BIHU_BOAT_RACE_THEME.missLine);
         setTimeout(() => { if (alive) setMissMessage(null); }, 1800);
-        // Soft catch-up — the rival edges ahead a little, never runaway.
-        setRivalAheadBy((n) => Math.min(3, n + 1));
       });
       streakMeter.onEvent((e) => {
         setStreakState(streakMeter.state);
         if (e.type === 'filled') {
           audioManager.play('collect'); // no-op fallback; sfxReedCollected already played
-          audioManager.play(BIHU_BOAT_RACE_THEME.voiceLineKeys.reedCollected);
+          // "A reed, tied onto your cord" — once, on the first reed only; the
+          // cord itself (drawn by activity.ts's drawReedCord) carries every
+          // reed after that.
+          if (!firstReedSpoken) {
+            firstReedSpoken = true;
+            audioManager.play(BIHU_BOAT_RACE_THEME.voiceLineKeys.reedCollected);
+          }
         }
       });
-      bus.on('specialStart', () => { setBodyMapState(BODY_MAP_IDLE); });
+      bus.on('specialStart', () => {
+        setBodyMapState(BODY_MAP_IDLE);
+        const meta = BIHU_ACTS[Math.max(1, Math.min(3, lastCardActIndex + 1)) as ActId];
+        setCard({
+          key: 'final-stretch-rush', numeral: meta.numeral, name: BIHU_FINALE_CARDS.rush.name,
+          beat: BIHU_FINALE_CARDS.rush.beat, accent: meta.accent, eyebrow: BIHU_FINALE_CARDS.rush.eyebrow,
+        });
+        speakAlways(BIHU_FINALE_CARDS.rush.beat, 'final-stretch-rush', GAME.FINAL_STRETCH_START_MS / 1000);
+      });
       bus.on('specialEnd', () => {
         setBodyMapState(BODY_MAP_IDLE);
         audioManager.play(BIHU_BOAT_RACE_THEME.voiceLineKeys.finalStretchEnd);
       });
       bus.on('gameEnd', () => {
-        // Recorded in finishGame() (display-only) — never read back into any
-        // score.
+        // The two boats settle at the positions they earned and hold — the
+        // last frame of play says how the race went. Presentation only,
+        // resolved entirely inside the shared scene renderer; never read
+        // back here. See stake-resolution.test.ts / rival.test.ts.
+        world?.renderer.freezeGoal();
       });
     }
 
@@ -493,12 +559,17 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         }
         void acquireWakeLock();
         // The intro line, once per session: short, skippable (the Mute button
-        // is already on screen), and never repeated on a replay.
+        // is already on screen), and never repeated on a replay. The safety
+        // line is NOT story and stays exactly as it is, outside the voice
+        // budget entirely; the story line ("Find the drum.") is queued right
+        // after it — speak() queues rather than cancels (see audio.ts), so
+        // the two play back to back without either being dropped.
         if (funEnabled) {
           let introSeen = false;
           try { introSeen = window.sessionStorage.getItem(INTRO_SEEN_KEY) === '1'; } catch { introSeen = false; }
           if (!introSeen) {
             speak('Lie face down with the camera at your side, and move gently. Stop if you feel any pain.', 'normal');
+            speak(BIHU_VOICE_LINES.runStart, 'normal');
             try { window.sessionStorage.setItem(INTRO_SEEN_KEY, '1'); } catch { /* private mode */ }
           }
         }
@@ -634,25 +705,33 @@ export function GameLayer({ onComplete }: GameLayerProps) {
 
   const showCalibOverlay = phase === 'init' || phase === 'loading' || phase === 'calib';
   const showHUD          = phase === 'playing';
-  const currentAct = BIHU_BOAT_RACE_THEME.acts[actState.actIndex];
+  const currentActMeta = BIHU_ACTS[Math.max(1, Math.min(3, actState.actIndex + 1)) as ActId];
 
   const elapsedMs = GAME.DURATION_MS - hud.remainingMs;
+  const runProgress = Math.max(0, Math.min(1, elapsedMs / GAME.DURATION_MS));
   const bodyMapShown: BodyMapState = hud.activePhase
     ? bodyMapStateFor([...BIHU_BOAT_RACE_THEME.jointMap[hud.activePhase].bodyRegions], BIHU_BOAT_RACE_THEME.jointMap[hud.activePhase].bodyLabel)
     : bodyMapState;
+
+  // One message slot, arbitrated by tier — see game-message.ts. Tier 1
+  // (tracking lost) beats tier 3 (the encouraging post-miss nudge).
+  const message: GameMessage | null = pickMessage([
+    poseLost && trackingLostMessage(),
+    missMessage ? { tier: 3, key: 'miss', text: missMessage, tone: 'nudge' } : null,
+  ]);
 
   return (
     <div className="relative w-full bg-black overflow-hidden" style={{ height: '100dvh' }}>
 
       {cameraError && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0A0E17] z-50 gap-5 px-6">
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-background z-50 gap-5 px-6">
           <p className="flex items-start gap-2 text-white text-[18px] text-center max-w-xs leading-relaxed">
-            <span aria-hidden="true" className="mt-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[#E8B04B] text-[14px] font-black text-[#E8B04B]">i</span>
+            <span aria-hidden="true" className="mt-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-accent-amber text-[14px] font-black text-accent-amber">i</span>
             <span>{cameraError}</span>
           </p>
           <button type="button"
             onClick={() => { if (typeof window !== 'undefined') window.location.reload(); }}
-            className="px-6 py-2.5 rounded-lg bg-accent-teal text-[#0A0E17] font-bold text-[18px]">
+            className="px-6 py-2.5 rounded-lg bg-accent-teal text-background font-bold text-[18px]">
             Retry
           </button>
         </div>
@@ -691,9 +770,9 @@ export function GameLayer({ onComplete }: GameLayerProps) {
                   key={item.jointLabel}
                   className="rounded-full px-3 py-1 text-[18px] font-semibold"
                   style={{
-                    background: item.pass ? 'rgba(34,197,94,0.25)' : 'rgba(232,176,75,0.25)',
-                    color: item.pass ? '#22C55E' : '#E8B04B',
-                    border: `1px solid ${item.pass ? '#22C55E' : '#E8B04B'}`,
+                    background: item.pass ? 'color-mix(in srgb, var(--color-accent-green) 25%, transparent)' : 'color-mix(in srgb, var(--color-accent-amber) 25%, transparent)',
+                    color: item.pass ? 'var(--color-accent-green)' : 'var(--color-accent-amber)',
+                    border: `1px solid ${item.pass ? 'var(--color-accent-green)' : 'var(--color-accent-amber)'}`,
                   }}
                 >
                   {item.pass ? '✓ ' : '• '}{item.jointLabel}
@@ -709,7 +788,11 @@ export function GameLayer({ onComplete }: GameLayerProps) {
           <ActivityHud
             remainMs={hud.remainingMs}
             durationMs={GAME.DURATION_MS}
-            phase={{ label: 'Streak', count: hud.streakSize, lit: hud.streakLit }}
+            // Two streak indicators is one too many (see the world contract):
+            // when the fun layer draws its own Rhythm meter in WorldOverlay
+            // below, this dot strip steps aside; with `?fun=0` (no
+            // WorldOverlay at all) it is the only one, so it stays.
+            phase={funEnabled ? null : { label: 'Streak', count: hud.streakSize, lit: hud.streakLit }}
             score={null}
             tally={{ value: hud.countValue, total: hud.countTotal, label: 'strokes' }}
             chips={[{ id: 'bonus', count: hud.bonusCount, label: 'River reed', tone: 'gain' }]}
@@ -721,28 +804,53 @@ export function GameLayer({ onComplete }: GameLayerProps) {
           {hud.finalStretchActive && (
             <p
               className="absolute left-1/2 -translate-x-1/2 z-20 text-[18px] font-black uppercase tracking-widest pointer-events-none"
-              style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 44}px + env(safe-area-inset-top, 0px))`, color: 'var(--gold)' }}
+              style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 44}px + env(safe-area-inset-top, 0px))`, color: PALETTE.secondary }}
             >
               Final Stretch
             </p>
           )}
 
+          <PlaySafetyLine elapsedMs={elapsedMs} />
+
           {funEnabled && (
             <>
-              {/* Act banner (visual only; timings are the frozen
-                  0/10000/20000 boundaries — no cue timing changes). */}
-              {actState.showBanner && currentAct && !reducedMotion && (
-                <p
-                  className="absolute inset-x-0 top-1/3 z-20 text-center text-[20px] font-black uppercase tracking-widest text-white pointer-events-none"
-                  style={{ textShadow: '0 2px 12px rgba(0,0,0,0.8)' }}
-                >
-                  {currentAct.label}
-                </p>
+              {/* Act / finale card — lower third, pointer-events-none, self-
+                  unmounts on its own animationend. Timings are still the
+                  frozen 0/10000/20000 boundaries and the engine's own Final
+                  Stretch window — nothing here changes cue timing. */}
+              {card && (
+                <ActCard
+                  key={card.key}
+                  numeral={card.numeral}
+                  name={card.name}
+                  beat={card.beat}
+                  accent={card.accent}
+                  eyebrow={card.eyebrow}
+                  reduced={reducedMotion}
+                  onDone={() => setCard(null)}
+                />
               )}
+
+              {/* Ten short reed marks along the top, filling as the run goes
+                  — never a number. */}
+              <div
+                className="absolute z-20 pointer-events-none"
+                style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 70}px + env(safe-area-inset-top, 0px))`, right: '16px' }}
+              >
+                <ProgressStrip
+                  segments={10}
+                  progress={runProgress}
+                  palette={{ lit: currentActMeta.accent, unlit: 'rgba(255,255,255,0.18)' }}
+                  shape="M0.4 0.05 H0.6 V0.95 H0.4 Z"
+                  size={12}
+                />
+              </div>
 
               {/* The world's DOM pieces: body map (front + back), the rhythm meter charging toward
                   the next river reed, the reed tally that pops, and the caption. The range arc is
-                  drawn on the fun canvas beside the working wrists. */}
+                  drawn on the fun canvas beside the working wrists. There is no rival boat and no
+                  rival number anywhere — see stake-resolution.test.ts. This used to also carry its
+                  own hand-rolled "Rival" dot chip; removed. */}
               <WorldOverlay
                 scene={BIHU_BOAT_RACE_THEME.scene}
                 bodyMap={bodyMapShown}
@@ -752,42 +860,6 @@ export function GameLayer({ onComplete }: GameLayerProps) {
                 caption={worldUi.caption}
                 reducedMotion={reducedMotion}
               />
-
-              {/* Streak meter — charging toward the next river reed. Shape
-                  AND fill, never colour alone. */}
-              <div
-                className="absolute z-20 flex items-center gap-1.5 pointer-events-none"
-                style={{ top: `calc(${HUD_ROW2_TOP_CSS} + 40px)`, left: '16px' }}
-              >
-                {Array.from({ length: BIHU_BOAT_RACE_THEME.streakWindow }, (_, i) => (
-                  <span
-                    key={i}
-                    className="block rounded-full"
-                    style={{
-                      width: 8, height: 8,
-                      background: i < streakState.progress ? '#4CAF7D' : 'rgba(255,255,255,0.25)',
-                      border: i < streakState.progress ? '1px solid #FFFFFF' : '1px solid rgba(255,255,255,0.35)',
-                    }}
-                  />
-                ))}
-              </div>
-
-              {/* Rival boat gap — display only, never a score. Soft
-                  catch-up: never runs away, never lets the patient win by
-                  doing nothing. */}
-              <p
-                className="absolute z-20 text-[18px] font-bold text-white bg-black/50 rounded-lg px-3 py-1 pointer-events-none"
-                style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 70}px + env(safe-area-inset-top, 0px))`, right: '16px' }}
-              >
-                {rivalAheadBy === 0 ? 'Neck and neck!' : `Rival ahead by ${rivalAheadBy}`}
-              </p>
-
-              {/* A miss: never "OUT", never red, never a cross. */}
-              {missMessage && (
-                <p className="absolute inset-x-0 bottom-24 z-20 text-center text-[18px] font-semibold text-white bg-black/60 mx-auto max-w-xs rounded-lg py-2 px-3 pointer-events-none">
-                  {missMessage}
-                </p>
-              )}
 
               {/* Mute toggle, always visible — silences everything. */}
               <button
@@ -820,7 +892,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
           returns the same data plus the full per-rep and calibration logs. */}
       {debugEnabled && (
         <pre
-          className="absolute z-40 rounded bg-black/75 px-2 py-1.5 text-[11px] leading-tight text-[#7CFFB2] pointer-events-none"
+          className="absolute z-40 rounded bg-black/75 px-2 py-1.5 text-[11px] leading-tight text-accent-green pointer-events-none"
           style={{ top: 'calc(56px + env(safe-area-inset-top, 0px))', left: '8px', maxWidth: '62%' }}
         >
 {`phase      ${phase}
@@ -840,11 +912,7 @@ __KRIYA_DIAG() for the full dump`}
         </pre>
       )}
 
-      {poseLost && (
-        <div className="absolute bottom-20 left-1/2 -translate-x-1/2 bg-black/70 backdrop-blur-sm text-white text-[18px] font-semibold px-4 py-2 rounded-lg shadow-lg pointer-events-none">
-          Come back into view
-        </div>
-      )}
+      <GameMessageSlot message={message} />
     </div>
   );
 }

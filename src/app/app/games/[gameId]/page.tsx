@@ -10,6 +10,24 @@ import Link from 'next/link';
 import { getGameConfig } from '@/config/games';
 import { GameShell } from '@/components/games/game-shell';
 import { IsotropyFlowShell } from '@/components/games/isotropy-flow/isotropy-flow-shell';
+import { isLockGated } from '@/lib/stapu/stapu-lock';
+import { StapuLevelGate } from '@/components/games/shared/stapu-level-gate';
+import { isKathakGated } from '@/lib/kathak/kathak-lock';
+import { KathakLevelGate } from '@/components/games/shared/kathak-level-gate';
+import { isMangoGated } from '@/lib/mango-season/mango-lock';
+import { MangoLevelGate } from '@/components/games/shared/mango-level-gate';
+import { isMonsoonGated } from '@/lib/monsoon-lane/monsoon-lock';
+import { MonsoonLevelGate } from '@/components/games/shared/monsoon-level-gate';
+import { isShikaraGated } from '@/lib/shikara/shikara-lock';
+import { ShikaraLevelGate } from '@/components/games/shared/shikara-level-gate';
+import { isTeaGated } from '@/lib/tea-garden/tea-lock';
+import { TeaLevelGate } from '@/components/games/shared/tea-level-gate';
+import { isHampiGated } from '@/lib/hampi/hampi-lock';
+import { HampiLevelGate } from '@/components/games/shared/hampi-level-gate';
+import { needsFsbActivityScreen } from '@/lib/four-stage/fsb-activity-screen';
+import { FourStageActivityScreen } from '@/components/games/shared/four-stage-activity-screen';
+import { needsCurlWeightScreen } from '@/lib/arm-curl/curl-weight-screen';
+import { ChaiWeightScreen } from '@/components/games/shared/chai-weight-screen';
 
 export default function GamePage() {
   const params = useParams<{ gameId: string }>();
@@ -40,6 +58,15 @@ export default function GamePage() {
     );
   }
 
+  if (isLockGated(config.id)) return <StapuLevelGate config={config} />;
+  if (isKathakGated(config.id)) return <KathakLevelGate config={config} />;
+  if (isMangoGated(config.id)) return <MangoLevelGate config={config} />;
+  if (isMonsoonGated(config.id)) return <MonsoonLevelGate config={config} />;
+  if (isShikaraGated(config.id)) return <ShikaraLevelGate config={config} />;
+  if (isTeaGated(config.id)) return <TeaLevelGate config={config} />;
+  if (isHampiGated(config.id)) return <HampiLevelGate config={config} />;
+  if (needsFsbActivityScreen(config.id)) return <FourStageActivityScreen config={config} />;
+  if (needsCurlWeightScreen(config.id)) return <ChaiWeightScreen config={config} />;
   if (config.usesIsotropySetup) {
     return <IsotropyFlowShell key={config.id} config={config} />;
   }

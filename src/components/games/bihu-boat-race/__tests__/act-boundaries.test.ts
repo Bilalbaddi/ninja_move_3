@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { ACT_BOUNDS, actForProgress, actWeights, type ActWeights } from '@/lib/fun/narrative/acts';
+import { BIHU_BOAT_RACE_THEME } from '@/config/games/bihu-boat-race.theme';
+import { GAME } from '@/games/bihu-boat-race/activity';
+
+describe('act-boundaries — The Bihu Boat Race', () => {
+  it("the theme's act startMs resolve to the fractional 1/3, 2/3 boundaries at GAME.DURATION_MS", () => {
+    const starts = BIHU_BOAT_RACE_THEME.acts.map((a) => a.startMs);
+    expect(starts).toEqual([0, 10000, 20000]);
+    expect(ACT_BOUNDS.ACT2_START * GAME.DURATION_MS).toBe(starts[1]);
+    expect(ACT_BOUNDS.ACT3_START * GAME.DURATION_MS).toBe(starts[2]);
+  });
+
+  it('the Final Stretch start coincides exactly with the Act III boundary', () => {
+    expect(GAME.FINAL_STRETCH_START_MS).toBe(ACT_BOUNDS.ACT3_START * GAME.DURATION_MS);
+  });
+
+  it('actForProgress/actWeights place a mid-run fraction in the right act, cross-faded not popped', () => {
+    expect(actForProgress(0)).toBe(1);
+    expect(actForProgress(0.5)).toBe(2);
+    expect(actForProgress(0.9)).toBe(3);
+    const w: ActWeights = { w1: 0, w2: 0, w3: 0 };
+    actWeights(ACT_BOUNDS.ACT2_START, w);
+    expect(w.w1 + w.w2 + w.w3).toBeCloseTo(1, 10);
+    expect(w.w1).toBeGreaterThan(0); // still blending, not a hard swap
+    expect(w.w2).toBeGreaterThan(0);
+  });
+});

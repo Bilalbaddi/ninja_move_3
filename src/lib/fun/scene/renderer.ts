@@ -166,8 +166,8 @@ export class SceneRenderer {
   constructor(desc: SceneDescription, mirrored = true) {
     this.desc = desc;
     this.mirrored = mirrored;
-    this.v = desc.goal.start;
-    this.vShown = desc.goal.start;
+    this.v = desc.goal?.start ?? 0;
+    this.vShown = desc.goal?.start ?? 0;
     this.rnd = createSeededRandom(0x5eed);
   }
 
@@ -181,15 +181,24 @@ export class SceneRenderer {
     this.fadeStartMs = nowMs;
   }
 
+  /** The band clip (atmosphere tier), built on `resize()` — for a game's own `painter` hook. */
+  get bandClip(): Path2D | null { return this.bandPath; }
+  /** The safe-cell clip (element tier), built on `resize()` — for a game's own `painter` hook. */
+  get safeClip(): Path2D | null { return this.safePath; }
+
   get targetPalette(): number { return this.toPal; }
   get targetAct(): number { return this.toAct; }
 
   // ── goal model (presentation only) ──────────────────────────────────────
+  /** Once true, the goal value no longer moves — see `freezeGoal()`. */
+  private goalFrozen = false;
+
   /** `glint` = the flash guard allowed a luminance highlight on the goal; when refused only motion plays. */
   onClean(nowMs: number, glint = true): void {
+    if (this.goalFrozen) return;
     const g = this.desc.goal;
     this.cleanCount++;
-    this.v = clamp01(this.v + g.stepClean);
+    if (g) this.v = clamp01(this.v + g.stepClean);
     this.poseYou.pulse = 1; this.poseFoe.strike = 1; this.poseYou.bob = 1;
     if (glint) this.glint = 1;
     this.roar = 1;
@@ -197,9 +206,10 @@ export class SceneRenderer {
   }
 
   onMiss(nowMs: number): void {
+    if (this.goalFrozen) return;
     const g = this.desc.goal;
     this.missCount++;
-    this.v = clamp01(this.v + g.stepMiss);
+    if (g) this.v = clamp01(this.v + g.stepMiss);
     this.poseYou.sway = 1;
     this.lungeAt = nowMs; // a defender / rival reaches, gently — never a punishment
   }
@@ -211,7 +221,17 @@ export class SceneRenderer {
   onFoeFeint(): void { this.poseFoe.lunge = 1; }
 
   /** Push the goal during the finale (e.g. the fire races toward the champion). */
-  pushGoal(delta: number): void { this.v = clamp01(this.v + delta); }
+  pushGoal(delta: number): void { if (!this.goalFrozen && this.desc.goal) this.v = clamp01(this.v + delta); }
+
+  /**
+   * Stop the goal moving or drifting for good — a stake that never resolves
+   * reads as unfinished. Called once, near the end of a run, so the last
+   * frame of play says who took it: `vShown` keeps easing toward the
+   * now-fixed `v` (so it visibly settles rather than snapping), but nothing
+   * can move `v` again afterwards. Idempotent; presentation only, never
+   * read by any scoring path.
+   */
+  freezeGoal(): void { this.goalFrozen = true; }
 
   get goalValue(): number { return this.v; }
   get goalShown(): number { return this.vShown; }
@@ -459,8 +479,11 @@ export class SceneRenderer {
   private stepModel(f: SceneFrameInput): void {
     const dt = Math.max(0, Math.min(100, f.dtMs)) / 1000;
     const g = this.desc.goal;
-    // soft catch-up both ways
-    this.v = clamp01(this.v + (g.neutral - this.v) * Math.min(1, g.driftPerS * dt));
+    // soft catch-up both ways — frozen, the goal stops drifting but vShown
+    // keeps easing toward it, so a just-frozen value visibly settles.
+    if (!this.goalFrozen && g) {
+      this.v = clamp01(this.v + (g.neutral - this.v) * Math.min(1, g.driftPerS * dt));
+    }
     this.vShown += (this.v - this.vShown) * Math.min(1, dt * (f.reduced ? 12 : 5));
     const decay = Math.min(1, dt * 3.2);
     const p = this.poseYou; const q = this.poseFoe;
@@ -570,6 +593,7 @@ export class SceneRenderer {
   // ── goal ────────────────────────────────────────────────────────────────
   private drawGoal(ctx: CanvasRenderingContext2D, pal: ActPalette, wgt: number, nowMs: number, f: SceneFrameInput): void {
     const g = this.desc.goal;
+    if (!g) return;
     const { w, h } = this;
     const top = this.bandTop(g.band); const bh = this.bandH(g.band);
     const y = top + g.yFrac * bh;
@@ -657,7 +681,7 @@ export class SceneRenderer {
     } else {
       // creep: frost from the edges; every clean rep pushes it back.
       const fp = this.frostPath; const fi = this.frostInner;
-      if (fp && fi) {
+      if (fp && fi && g.edgeFrost !== false) {
         const cover = clamp01(0.08 + vs * 0.92);
         ctx.save();
         for (let side = 0; side < 2; side++) {

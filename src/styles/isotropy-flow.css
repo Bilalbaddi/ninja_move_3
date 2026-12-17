@@ -627,12 +627,51 @@
 .iso .frc-kick{animation:frcKick 1.6s var(--e-inout) infinite both;transform-origin:36px 42px}
 .iso .frc-hold{animation:frcHold 3.2s var(--e-inout) infinite both;transform-origin:36px 56px}
 .iso .frc-reach{animation:frcReach 2.4s var(--e-inout) infinite both;transform-origin:36px 30px}
+.iso .frc-paddle{animation:frcPaddle 3s var(--e-inout) infinite both;transform-origin:36px 25px}
+.iso .frc-feet{animation:frcFeet 2.8s var(--e-inout) infinite both;transform-origin:36px 44px}
+.iso .frc-sit-body{animation:frcSitBody 3.2s var(--e-inout) infinite both}
+.iso .frc-sit-straight{animation:frcSitStraight 3.2s var(--e-inout) infinite both}
+.iso .frc-sit-bent{animation:frcSitBent 3.2s var(--e-inout) infinite both;opacity:0}
+.iso .frc-pluck-arm{animation:frcPluckArm 3.4s var(--e-inout) infinite both;transform-origin:40px 27px}
+.iso .frc-pluck-sprig{animation:frcPluckSprig 3.4s var(--e-inout) infinite both}
+.iso .frc-pluck-head{animation:frcPluckHead 3.4s var(--e-inout) infinite both}
+.iso .frc-lift-straight{animation:frcLiftStraight 3.6s var(--e-inout) infinite both}
+.iso .frc-lift-bent{animation:frcLiftBent 3.6s var(--e-inout) infinite both;opacity:0}
+.iso .frc-lift-arm{animation:frcLiftArm 3.6s var(--e-inout) infinite both;transform-origin:40px 27px}
+.iso .frc-lift-sprig{animation:frcLiftSprig 3.6s var(--e-inout) infinite both}
+.iso .frc-step-body{animation:frcStepBody 4.4s var(--e-inout) infinite both}
+.iso .frc-step-a{animation:frcStepA 4.4s var(--e-inout) infinite both}
+.iso .frc-step-mid{animation:frcStepMid 4.4s var(--e-inout) infinite both;opacity:0}
+.iso .frc-step-b{animation:frcStepB 4.4s var(--e-inout) infinite both;opacity:0}
+.iso .frc-leap-body{animation:frcLeapBody 4.4s var(--e-inout) infinite both}
+.iso .frc-walk-body{animation:frcWalkBody 4s linear infinite both}
+.iso .frc-curl-fore{transform-box:view-box;transform-origin:31px 42px;animation:frcCurl 2.6s var(--e-inout) infinite both}
+.iso .frc-wall-body{transform-box:view-box;transform-origin:18px 63px;animation:frcWallBody 2.8s var(--e-inout) infinite both}
+.iso .frc-wall-upper{transform-box:view-box;transform-origin:32px 25px;animation:frcWallUpper 2.8s var(--e-inout) infinite both}
+.iso .frc-wall-fore{transform-box:view-box;transform-origin:46px 28px;animation:frcWallFore 2.8s var(--e-inout) infinite both}
+.iso .frc-knee-body{transform-box:view-box;transform-origin:12px 60px;animation:frcKneeBody 2.8s var(--e-inout) infinite both}
+.iso .frc-knee-upper{transform-box:view-box;transform-origin:46px 34px;animation:frcKneeUpper 2.8s var(--e-inout) infinite both}
+.iso .frc-knee-fore{transform-box:view-box;transform-origin:46px 47px;animation:frcKneeFore 2.8s var(--e-inout) infinite both}
+.iso .frc-full-body{transform-box:view-box;transform-origin:6px 60px;animation:frcFullBody 2.8s var(--e-inout) infinite both}
+.iso .frc-full-upper{transform-box:view-box;transform-origin:50px 40px;animation:frcFullUpper 2.8s var(--e-inout) infinite both}
+.iso .frc-full-fore{transform-box:view-box;transform-origin:50px 50px;animation:frcFullFore 2.8s var(--e-inout) infinite both}
+.iso .frc-walk-leg-a,.iso .frc-walk-arm-b{transform-box:view-box;transform-origin:36px 38.5px;animation:frcWalkSwing .8s ease-in-out infinite alternate both}
+.iso .frc-walk-leg-b,.iso .frc-walk-arm-a{transform-box:view-box;transform-origin:36px 38.5px;animation:frcWalkSwing .8s ease-in-out infinite alternate-reverse both}
+.iso .frc-walk-arm-a,.iso .frc-walk-arm-b{transform-origin:36px 24px}
+.iso .frc-leap-a{animation:frcLeapA 4.4s linear infinite both}
+.iso .frc-leap-air{animation:frcLeapAir 4.4s linear infinite both;opacity:0}
+.iso .frc-leap-b{animation:frcLeapB 4.4s linear infinite both;opacity:0}
+.iso .frc-leap-arc{animation:frcLeapArc 4.4s linear infinite both}
+.iso .frc-ridge-arm{animation:frcRidgeArm 3.8s var(--e-inout) infinite both;transform-origin:40px 27px}
+.iso .frc-ridge-sprig{animation:frcRidgeSprig 3.8s var(--e-inout) infinite both}
+.iso .frc-ridge-head{animation:frcRidgeHead 3.8s var(--e-inout) infinite both}
+.iso .frc-ridge-foot{animation:frcRidgeFoot 3.8s var(--e-inout) infinite both}
 .iso .frc-head{animation:frcHead 2.4s var(--e-inout) infinite both;transform-origin:36px 56px}
 .iso .frc-head-target{animation:frcHeadTarget 2.4s var(--e-inout) infinite both}
 .iso .frc-eye-open{animation:frcEyeOpen 2.6s var(--e-inout) infinite both}
 .iso .frc-eye-lid{animation:frcEyeLid 2.6s var(--e-inout) infinite both}
 @media (prefers-reduced-motion:reduce){
-  .iso .frc-card-in,.iso .frc-seg-fill,.iso .frc-jump,.iso .frc-squat,.iso .frc-approach,.iso .frc-tap,.iso .frc-drift,.iso .frc-kick,.iso .frc-hold,.iso .frc-reach,.iso .frc-head,.iso .frc-head-target,.iso .frc-eye-open,.iso .frc-eye-lid{animation:none!important}
+  .iso .frc-card-in,.iso .frc-seg-fill,.iso .frc-jump,.iso .frc-squat,.iso .frc-approach,.iso .frc-tap,.iso .frc-drift,.iso .frc-kick,.iso .frc-hold,.iso .frc-reach,.iso .frc-paddle,.iso .frc-feet,.iso .frc-sit-body,.iso .frc-sit-straight,.iso .frc-sit-bent,.iso .frc-pluck-arm,.iso .frc-pluck-sprig,.iso .frc-pluck-head,.iso .frc-lift-straight,.iso .frc-lift-bent,.iso .frc-lift-arm,.iso .frc-lift-sprig,.iso .frc-ridge-arm,.iso .frc-ridge-sprig,.iso .frc-step-body,.iso .frc-step-a,.iso .frc-step-mid,.iso .frc-step-b,.iso .frc-leap-body,.iso .frc-walk-body,.iso .frc-walk-leg-a,.iso .frc-walk-leg-b,.iso .frc-walk-arm-a,.iso .frc-walk-arm-b,.iso .frc-curl-fore,.iso .frc-wall-body,.iso .frc-wall-upper,.iso .frc-wall-fore,.iso .frc-knee-body,.iso .frc-knee-upper,.iso .frc-knee-fore,.iso .frc-full-body,.iso .frc-full-upper,.iso .frc-full-fore,.iso .frc-leap-a,.iso .frc-leap-air,.iso .frc-leap-b,.iso .frc-leap-arc,.iso .frc-ridge-head,.iso .frc-ridge-foot,.iso .frc-head,.iso .frc-head-target,.iso .frc-eye-open,.iso .frc-eye-lid{animation:none!important}
 }
 .iso .frc-count-ring{animation:frcCount 10s linear both}
 @media (prefers-reduced-motion:reduce){.iso .frc-count-ring{animation:none!important}}
@@ -1013,6 +1052,43 @@
 @keyframes frcKick{0%,18%{transform:rotate(0)}44%,62%{transform:rotate(-13deg)}86%,100%{transform:rotate(0)}}
 @keyframes frcHold{0%,100%{transform:translateX(0) rotate(0)}33%{transform:translateX(-1.2px) rotate(-1.1deg)}66%{transform:translateX(1.2px) rotate(1.1deg)}}
 @keyframes frcReach{0%,16%{transform:scaleX(.86)}42%,86%{transform:scaleX(1)}100%{transform:scaleX(.86)}}
+@keyframes frcSitBody{0%,14%{transform:translateY(0)}36%,80%{transform:translateY(10px)}100%{transform:translateY(0)}}
+@keyframes frcSitStraight{0%,18%{opacity:1}30%,84%{opacity:0}96%,100%{opacity:1}}
+@keyframes frcSitBent{0%,18%{opacity:0}30%,84%{opacity:1}96%,100%{opacity:0}}
+@keyframes frcFeet{0%,12%{transform:scaleY(1)}34%,82%{transform:scaleY(.62)}100%{transform:scaleY(1)}}
+@keyframes frcPluckArm{0%,12%{transform:rotate(0)}34%,44%{transform:rotate(62deg)}62%,78%{transform:rotate(150deg)}94%,100%{transform:rotate(0)}}
+@keyframes frcPluckSprig{0%,38%{opacity:1}42%,92%{opacity:0}100%{opacity:1}}
+@keyframes frcPluckHead{0%,52%{transform:translateX(0)}62%,80%{transform:translateX(-3px)}92%,100%{transform:translateX(0)}}
+@keyframes frcLiftStraight{0%,10%{opacity:1}20%,84%{opacity:0}94%,100%{opacity:1}}
+@keyframes frcLiftBent{0%,10%{opacity:0}20%,84%{opacity:1}94%,100%{opacity:0}}
+@keyframes frcLiftArm{0%,26%{transform:rotate(0)}44%,60%{transform:rotate(62deg)}76%,100%{transform:rotate(0)}}
+@keyframes frcLiftSprig{0%,52%{opacity:1}56%,92%{opacity:0}100%{opacity:1}}
+@keyframes frcStepBody{0%,24%{transform:translateX(0)}31%{transform:translateX(16px)}38%,62%{transform:translateX(32px)}69%{transform:translateX(16px)}76%,100%{transform:translateX(0)}}
+@keyframes frcStepA{0%,24%{opacity:1}27%,73%{opacity:0}76%,100%{opacity:1}}
+@keyframes frcStepMid{0%,25%{opacity:0}28%,34%{opacity:1}37%,65%{opacity:0}68%,72%{opacity:1}75%,100%{opacity:0}}
+@keyframes frcStepB{0%,35%{opacity:0}38%,62%{opacity:1}65%,100%{opacity:0}}
+@keyframes frcWalkBody{0%{transform:translateX(-26px);opacity:0}8%{opacity:1}90%{opacity:1}100%{transform:translateX(26px);opacity:0}}
+@keyframes frcWalkSwing{0%{transform:rotate(-22deg)}100%{transform:rotate(22deg)}}
+@keyframes frcWallBody{0%,16%{transform:rotate(0deg)}48%,58%{transform:rotate(14deg)}90%,100%{transform:rotate(0deg)}}
+@keyframes frcWallUpper{0%,16%{transform:rotate(0deg)}48%,58%{transform:rotate(30deg)}90%,100%{transform:rotate(0deg)}}
+@keyframes frcWallFore{0%,16%{transform:rotate(0deg)}48%,58%{transform:rotate(-70deg)}90%,100%{transform:rotate(0deg)}}
+@keyframes frcKneeBody{0%,16%{transform:rotate(0deg)}48%,58%{transform:rotate(14deg)}90%,100%{transform:rotate(0deg)}}
+@keyframes frcKneeUpper{0%,16%{transform:rotate(0deg)}48%,58%{transform:rotate(50deg)}90%,100%{transform:rotate(0deg)}}
+@keyframes frcKneeFore{0%,16%{transform:rotate(0deg)}48%,58%{transform:rotate(-94deg)}90%,100%{transform:rotate(0deg)}}
+@keyframes frcFullBody{0%,16%{transform:rotate(0deg)}48%,58%{transform:rotate(9deg)}90%,100%{transform:rotate(0deg)}}
+@keyframes frcFullUpper{0%,16%{transform:rotate(0deg)}48%,58%{transform:rotate(51deg)}90%,100%{transform:rotate(0deg)}}
+@keyframes frcFullFore{0%,16%{transform:rotate(0deg)}48%,58%{transform:rotate(-98deg)}90%,100%{transform:rotate(0deg)}}
+@keyframes frcCurl{0%,14%{transform:rotate(0deg)}48%,58%{transform:rotate(-140deg)}92%,100%{transform:rotate(0deg)}}
+@keyframes frcLeapBody{0%,22%{transform:translate(0,0)}26%{transform:translate(9px,-9px)}30%{transform:translate(18px,-12px)}34%{transform:translate(26px,-6px)}38%,62%{transform:translate(30px,0)}66%{transform:translate(21px,-6px)}70%{transform:translate(12px,-12px)}74%{transform:translate(4px,-8px)}78%,100%{transform:translate(0,0)}}
+@keyframes frcLeapA{0%,22%{opacity:1}23%,77%{opacity:0}78%,100%{opacity:1}}
+@keyframes frcLeapAir{0%,22%{opacity:0}23%,37%{opacity:1}38%,62%{opacity:0}63%,77%{opacity:1}78%,100%{opacity:0}}
+@keyframes frcLeapB{0%,37%{opacity:0}38%,62%{opacity:1}63%,100%{opacity:0}}
+@keyframes frcLeapArc{0%,18%{opacity:.25}26%,34%{opacity:1}42%,58%{opacity:.25}66%,74%{opacity:1}82%,100%{opacity:.25}}
+@keyframes frcRidgeArm{0%,8%{transform:rotate(0)}28%,38%{transform:rotate(62deg)}58%,80%{transform:rotate(150deg)}96%,100%{transform:rotate(0)}}
+@keyframes frcRidgeSprig{0%,32%{opacity:1}36%,92%{opacity:0}100%{opacity:1}}
+@keyframes frcRidgeHead{0%,50%{transform:translateX(0)}60%,82%{transform:translateX(-3px)}94%,100%{transform:translateX(0)}}
+@keyframes frcRidgeFoot{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}
+@keyframes frcPaddle{0%,100%{transform:rotate(0)}22%,30%{transform:rotate(34deg)}50%{transform:rotate(0)}72%,80%{transform:rotate(-34deg)}}
 @keyframes frcHead{0%,18%{transform:rotate(0)}44%,66%{transform:rotate(9deg)}90%,100%{transform:rotate(0)}}
 @keyframes frcHeadTarget{0%,40%{opacity:.5}52%{opacity:1}70%,100%{opacity:.5}}
 @keyframes frcEyeOpen{0%,34%{opacity:1}56%,88%{opacity:0}100%{opacity:1}}

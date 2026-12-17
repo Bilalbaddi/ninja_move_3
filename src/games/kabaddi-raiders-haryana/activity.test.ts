@@ -370,14 +370,17 @@ describe('kabaddi-raiders-haryana lifecycle', () => {
   // FIXED in Phase 4 (was a PHASE 1 expected-fail): the out-of-frame banner
   // used to read "Get back in frame!" in a red box — an instruction with an
   // exclamation mark, against the patient-copy rule that nothing may read as
-  // a failure.
-  it('losing the body out of frame shows "Come back into view", not a red failure', () => {
+  // a failure. The five-game house-treatment pass later moved this into the
+  // shared GameMessageSlot with the one wording used everywhere: "Step back
+  // into frame" (see game-message.ts's trackingLostMessage()).
+  it('losing the body out of frame shows the shared "Step back into frame" tracking message, not a red failure', () => {
     const src = fs.readFileSync(
       path.resolve(__dirname, '../../components/games/kabaddi-raiders-haryana/game-layer.tsx'),
       'utf8',
     );
-    expect(src).toContain('Come back into view');
+    expect(src).toContain('trackingLostMessage()');
     expect(src).not.toContain('Get back in frame');
+    expect(src).not.toMatch(/text-red-|bg-red-/);
   });
 
   it('backgrounding the tab pauses this game via its own visibilitychange wiring, not the shared shell', () => {

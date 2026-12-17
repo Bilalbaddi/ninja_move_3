@@ -8,7 +8,7 @@
 import type { GameCategory, GameConfig } from '@/config/games/types';
 
 /** The six parameters, in the order the reference shows them. */
-export type Param = 'Balance' | 'Reflex' | 'Flexibility' | 'Mobility' | 'Posture' | 'Strength';
+export type Param = 'Balance' | 'Reflex' | 'Flexibility' | 'Mobility' | 'Posture' | 'Strength' | 'Endurance';
 
 export const PARAMS_ALL: readonly Param[] = Object.freeze([
   'Balance',
@@ -17,10 +17,11 @@ export const PARAMS_ALL: readonly Param[] = Object.freeze([
   'Mobility',
   'Posture',
   'Strength',
+  'Endurance',
 ]);
 
 /** The engine's category → the parameter the product names. `rom` reads Flexibility. */
-export const CATEGORY_TO_PARAM: Readonly<Partial<Record<GameCategory, Exclude<Param, 'Posture' | 'Strength'>>>> =
+export const CATEGORY_TO_PARAM: Readonly<Partial<Record<GameCategory, Exclude<Param, 'Posture' | 'Strength' | 'Endurance'>>>> =
   Object.freeze({
     balance: 'Balance',
     reflex: 'Reflex',
@@ -36,11 +37,34 @@ export const PARAM_COLOUR: Readonly<Record<Param, string>> = Object.freeze({
   Mobility: '#4FE0B0',
   Posture: '#93A7C4',
   Strength: '#FF8A6B',
+  // Endurance (Build Spec A9: "coming soon"): the rose of a dawn sky over the akhada, apart from Strength's coral.
+  Endurance: '#F2789F',
 });
 
 /** The parameter a config reads, or null when the product has no name for its category. */
-export function paramFor(config: Pick<GameConfig, 'category'>): Exclude<Param, 'Posture' | 'Strength'> | null {
+export function paramFor(config: Pick<GameConfig, 'category'>): Exclude<Param, 'Posture' | 'Strength' | 'Endurance'> | null {
   return CATEGORY_TO_PARAM[config.category] ?? null;
+}
+
+/**
+ * Activities that read a parameter no platform category names yet, by id
+ * prefix. Arm Curl (SA3) reads Strength and the Push-up Test (EA3) reads
+ * Endurance: both Isotropies are "coming soon" (Build Spec A9), so they show
+ * their name and no number until launched.
+ */
+const PARAM_BY_ID_PREFIX: readonly (readonly [string, Exclude<Param, 'Posture'>])[] = Object.freeze([
+  ['arm-curl-', 'Strength'] as const,
+  ['push-up-test-', 'Endurance'] as const,
+]);
+
+/**
+ * The parameter an activity is shown under on the Isotropy screens (the
+ * deck, the list, the report): Strength for the activities above, otherwise
+ * `paramFor`. Score cards keep `paramFor`; no Strength activity has one yet.
+ */
+export function activityParam(config: Pick<GameConfig, 'category' | 'id'>): Exclude<Param, 'Posture'> | null {
+  for (const [prefix, param] of PARAM_BY_ID_PREFIX) if (config.id.startsWith(prefix)) return param;
+  return paramFor(config);
 }
 
 /**

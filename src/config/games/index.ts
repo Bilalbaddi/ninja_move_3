@@ -62,6 +62,38 @@ import { hojagiriDanceConfig } from './hojagiri-dance.config';
 import { cherawBambooDanceConfig } from './cheraw-bamboo-dance.config';
 import { yakTrailSikkimConfig } from './yak-trail-sikkim.config';
 import { bhangraKickbackConfig } from './bhangra-kickback.config';
+import { stapuChampionL1Config } from './stapu-champion-l1.config';
+import { stapuChampionL2Config } from './stapu-champion-l2.config';
+import { stapuChampionL3Config } from './stapu-champion-l3.config';
+import { kathakChakkarL1Config } from './kathak-chakkar-l1.config';
+import { kathakChakkarL2Config } from './kathak-chakkar-l2.config';
+import { kathakChakkarL3Config } from './kathak-chakkar-l3.config';
+import { mangoSeasonL1Config } from './mango-season-l1.config';
+import { mangoSeasonL2Config } from './mango-season-l2.config';
+import { mangoSeasonL3Config } from './mango-season-l3.config';
+import { monsoonLaneL1Config } from './monsoon-lane-l1.config';
+import { monsoonLaneL2Config } from './monsoon-lane-l2.config';
+import { monsoonLaneL3Config } from './monsoon-lane-l3.config';
+import { shikaraDalLakeL1Config } from './shikara-dal-lake-l1.config';
+import { shikaraDalLakeL2Config } from './shikara-dal-lake-l2.config';
+import { shikaraDalLakeL3Config } from './shikara-dal-lake-l3.config';
+import { teaGardenDarjeelingL1Config } from './tea-garden-darjeeling-l1.config';
+import { teaGardenDarjeelingL2Config } from './tea-garden-darjeeling-l2.config';
+import { teaGardenDarjeelingL3Config } from './tea-garden-darjeeling-l3.config';
+import { bouldersHampiL1Config } from './boulders-hampi-l1.config';
+import { bouldersHampiL2Config } from './boulders-hampi-l2.config';
+import { walkSpeedL1Config } from './walk-speed-l1.config';
+import { walkSpeedL2Config } from './walk-speed-l2.config';
+import { walkSpeedL3Config } from './walk-speed-l3.config';
+import { fourStageBalanceL1Config } from './four-stage-balance-l1.config';
+import { fourStageBalanceL2Config } from './four-stage-balance-l2.config';
+import { fourStageBalanceL3Config } from './four-stage-balance-l3.config';
+import { armCurlL1Config } from './arm-curl-l1.config';
+import { armCurlL2Config } from './arm-curl-l2.config';
+import { armCurlL3Config } from './arm-curl-l3.config';
+import { pushUpTestL1Config } from './push-up-test-l1.config';
+import { pushUpTestL2Config } from './push-up-test-l2.config';
+import { pushUpTestL3Config } from './push-up-test-l3.config';
 import type { GameConfig } from './types';
 
 export type { GameConfig };
@@ -127,6 +159,38 @@ export const ALL_GAME_CONFIGS: GameConfig[] = [
   cherawBambooDanceConfig,
   yakTrailSikkimConfig,
   bhangraKickbackConfig,
+  stapuChampionL1Config,
+  stapuChampionL2Config,
+  stapuChampionL3Config,
+  kathakChakkarL1Config,
+  kathakChakkarL2Config,
+  kathakChakkarL3Config,
+  mangoSeasonL1Config,
+  mangoSeasonL2Config,
+  mangoSeasonL3Config,
+  monsoonLaneL1Config,
+  monsoonLaneL2Config,
+  monsoonLaneL3Config,
+  shikaraDalLakeL1Config,
+  shikaraDalLakeL2Config,
+  shikaraDalLakeL3Config,
+  teaGardenDarjeelingL1Config,
+  teaGardenDarjeelingL2Config,
+  teaGardenDarjeelingL3Config,
+  bouldersHampiL1Config,
+  bouldersHampiL2Config,
+  walkSpeedL1Config,
+  walkSpeedL2Config,
+  walkSpeedL3Config,
+  fourStageBalanceL1Config,
+  fourStageBalanceL2Config,
+  fourStageBalanceL3Config,
+  armCurlL1Config,
+  armCurlL2Config,
+  armCurlL3Config,
+  pushUpTestL1Config,
+  pushUpTestL2Config,
+  pushUpTestL3Config,
 ];
 
 export function getGameConfig(id: string): GameConfig | undefined {

@@ -1,48 +1,67 @@
 /**
- * Landing page — Kriya Move launcher.
+ * Landing page — "Pick an activity".
  *
- * Ported to match the Kriya V3 /app/move launcher design: ambient background
- * blobs + "the Isotropy Games page (The five)" title block, then the interactive category filter +
- * animated game-card grid (GameCatalog client island). Driven by
- * VISIBLE_GAME_CONFIGS so the grid and the registry never drift.
+ * The deployed kriya-v3 activity deck (src/components/isotropy/screens/deck.tsx
+ * there): one card at a time, each wearing its level's film, thrown aside to
+ * see the next, with "Pick one for me" and "See all activities" under it.
  *
- * Styles: globals.css, scoped under `.rdx-move` / `.rdx-page` / `.rdx-screen`
- * (ported from V3's src/styles/redesign/move.css + tokens.css).
+ * Only the seven camera-ready balance activities are offered here, one card
+ * per level — twenty in all (Boulders of Hampi has no Level 3 yet) — and the
+ * five standard tests built so far: Walk Speed Levels 1-3, Four-Stage
+ * Balance Levels 1-3 and Arm Curl Levels 1-3 (their films still black
+ * placeholders). Every other
+ * game stays registered and playable at /app/games/<id>; it is only left off
+ * this page.
  */
 import { VISIBLE_GAME_CONFIGS } from '@/config/games';
-import FiveGamesScreen from '@/components/isotropy/screens/five-games';
+import LandingScreen from '@/components/isotropy/screens/landing';
+import { buildDeckCards } from '@/lib/isotropy/deck-model';
 import { buildFiveGamesModel } from '@/lib/isotropy/five-games-model';
 
-// BRANCH-ONLY DEMO SCOPING — feat/new_games-ui-chagned
-// Restricts the visible game catalogue to the 5 games under review.
-// REVERT THIS BEFORE MERGING TO main.
-const DEMO_VISIBLE_GAMES = [
-  'nagada-duel',
-  'kabaddi-raiders-haryana',
-  'bhangra-kickback',
-  'mallakhamb-pole',
-  'living-root-bridge',
-  'ghat-akhada',
-  'sonmarg-snow-signal',
-  'flamingo-watch-rann',
-  'pugmark-trail',
-  'konark-wheel',
-  'jasmine-stringers-madurai',
-  'ras-lila-manipur',
-  'baisakhi-harvest',
-  'bihu-boat-race',
-  'net-haulers-neil-island',
-  'zanskar-ice-crossing',
-  'mango-orchards-andhra',
-  'yakshagana-count',
-  'gaur-dance-bastar',
-  'kandi-bearers-kedarnath',
+const LANDING_GAMES = [
+  'stapu-champion-l1',
+  'stapu-champion-l2',
+  'stapu-champion-l3',
+  'kathak-chakkar-l1',
+  'kathak-chakkar-l2',
+  'kathak-chakkar-l3',
+  'mango-season-l1',
+  'mango-season-l2',
+  'mango-season-l3',
+  'monsoon-lane-l1',
+  'monsoon-lane-l2',
+  'monsoon-lane-l3',
+  'shikara-dal-lake-l1',
+  'shikara-dal-lake-l2',
+  'shikara-dal-lake-l3',
+  'tea-garden-darjeeling-l1',
+  'tea-garden-darjeeling-l2',
+  'tea-garden-darjeeling-l3',
+  'boulders-hampi-l1',
+  'boulders-hampi-l2',
+  'walk-speed-l1',
+  'walk-speed-l2',
+  'walk-speed-l3',
+  'four-stage-balance-l1',
+  'four-stage-balance-l2',
+  'four-stage-balance-l3',
+  'arm-curl-l1',
+  'arm-curl-l2',
+  'arm-curl-l3',
+  'push-up-test-l1',
+  'push-up-test-l2',
+  'push-up-test-l3',
 ] as const;
 
-const DEMO_GAME_CONFIGS = VISIBLE_GAME_CONFIGS.filter((game) =>
-  (DEMO_VISIBLE_GAMES as readonly string[]).includes(game.id),
+const LANDING_GAME_CONFIGS = VISIBLE_GAME_CONFIGS.filter((game) =>
+  (LANDING_GAMES as readonly string[]).includes(game.id),
 );
 
 export default function LandingPage() {
-  return <FiveGamesScreen model={buildFiveGamesModel(DEMO_GAME_CONFIGS)} />;
+  return (
+    <LandingScreen
+      cards={buildDeckCards(LANDING_GAME_CONFIGS)}
+      list={buildFiveGamesModel(LANDING_GAME_CONFIGS)}
+    />
+  );
 }

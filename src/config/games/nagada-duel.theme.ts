@@ -7,6 +7,11 @@
  * streakWindow/maxCollectibles are IMPORTED from activity.ts's exported GAME
  * and REACHABLE_EMBERS rather than hand-copied, for the same drift-risk
  * reason established in bihu-boat-race.theme.ts.
+ *
+ * This file keeps the MECHANICAL values only (thresholds, joint map, scene,
+ * audio manifest, `acts[].startMs`). The words — act names/beats, the finale
+ * card copy, the miss/steady lines, the voice lines — live in
+ * `nagada-duel.narrative.ts`.
  */
 import { GAME, REACHABLE_EMBERS } from '@/games/nagada-duel/activity';
 import type { BodyRegion } from '@/lib/joint-focus/body-map';
@@ -98,11 +103,6 @@ export const NAGADA_DUEL_THEME = {
     stormStart: 'voice-storm-start',
     stormEnd: 'voice-storm-end',
   },
-
-  /** Encouraging miss copy — never "OUT", never "Wrong", never "Fail". */
-  missLine: 'The fire dims a little — answer the next beat!',
-  /** The decoy feint: the champion lifts the stick but doesn't strike. */
-  steadyLine: 'Steady!',
 } as const;
 
 export type NagadaCuePhase = 'low' | 'high';

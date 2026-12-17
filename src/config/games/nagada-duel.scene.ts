@@ -1,28 +1,13 @@
 /**
- * nagada-duel.scene.ts — the Thar at dusk, a fort wall, and a fire between you and the
- * champion drummer, as pure data.
+ * nagada-duel.scene.ts — the Thar at dusk and a fort wall, as pure data.
  *
- * The fire is a tug-of-war: every clean answer pushes it toward the champion, a miss
- * lets it drift back a little, and it always drifts back gently on its own. On a decoy
- * cue the champion lifts his stick and does not strike (the feint); holding still makes
- * him look surprised. The Chingari Toofan turns the sand ember-orange and swirls embers
- * at the screen edges only.
+ * No stake element (`goal`): the tug-of-war between the champion and the drum was hard
+ * to read and has been removed. The Chingari Toofan turns the sand ember-orange and
+ * swirls embers at the screen edges only.
  */
-import { animal, figure, flame, kettleDrum, lamp, peacock, streak, tower } from '@/lib/fun/scene/sprite-kit';
+import { animal, flame, lamp, peacock, streak, tower } from '@/lib/fun/scene/sprite-kit';
 import type { SceneDescription, VectorSprite } from '@/lib/fun/scene/types';
-
-/** The champion: a turbaned drummer. His right arm strikes; his left lifts the stick for a feint. */
-const champion: VectorSprite = (() => {
-  const base = figure({ body: 'ink', accent: 'accent', hat: 'turban', arms: 'down', strikeArm: 'strike', broad: 1.15 });
-  return {
-    w: base.w, h: 100,
-    ops: [
-      ...base.ops,
-      { t: 'line', pts: [-13, -72, -30, -50], stroke: 'ink', width: 7, rot: { ch: 'lunge', px: -13, py: -72, deg: 80 } },
-      { t: 'line', pts: [-30, -50, -38, -62], stroke: 'accent', width: 4, rot: { ch: 'lunge', px: -13, py: -72, deg: 80 } },
-    ],
-  };
-})();
+import { NAGADA_STEADY_LINE } from './nagada-duel.narrative';
 
 const lantern: VectorSprite = {
   w: 50, h: 100,
@@ -90,9 +75,6 @@ export const NAGADA_SCENE: SceneDescription = {
     },
   ],
   sprites: {
-    drum: kettleDrum('accent', 'light', 'ink'),
-    champion,
-    fire: flame('accent', 'glow', 'light'),
     ember: flame('accent', 'glow', 'light'),
     tilak,
     torch: lamp('ink', 'accent'),
@@ -104,12 +86,7 @@ export const NAGADA_SCENE: SceneDescription = {
     ripples,
     peacock: peacock('ink', 'far', 'glow'),
   },
-  goal: {
-    kind: 'tug', band: 'bottom', yFrac: 0.42, you: 'drum', foe: 'champion', mid: 'fire', count: 1,
-    start: 0.3, stepClean: 0.045, stepMiss: -0.03, neutral: 0.3, driftPerS: 0.03, heightFrac: 0.07,
-  },
-  // The fire races toward the champion during the Spark Storm.
-  finale: { paletteIndex: 3, ambient: { kind: 'embers', count: 40, edgeOnly: true, color: 'glow' }, goalPush: 0.25 },
+  finale: { paletteIndex: 3, ambient: { kind: 'embers', count: 40, edgeOnly: true, color: 'glow' } },
   cosmetics: {
     'camel-caravan': { sprite: 'camel', band: 'bottom', yFrac: 0.12, heightFrac: 0.045, from: 'left', durationMs: 7500, alpha: 0.5 },
     'shooting-star': { sprite: 'streak', band: 'edge', yFrac: 0.5, heightFrac: 0.06, from: 'left', durationMs: 2500, alpha: 0.5 },
@@ -125,5 +102,5 @@ export const NAGADA_SCENE: SceneDescription = {
   },
   spotlightColor: '#FFA96B',
   collectible: { spriteId: 'ember', label: 'Embers' },
-  captions: { miss: 'Almost!', decoy: 'Steady!' },
+  captions: { miss: 'Almost!', decoy: NAGADA_STEADY_LINE },
 };

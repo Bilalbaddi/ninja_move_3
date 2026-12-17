@@ -30,9 +30,9 @@ export const BHANGRA_KICKBACK_THEME = {
   /** Section 5.2 — visual-only acts, switching at 10s/20s by time. No
    *  timing here changes the frozen cue schedule. */
   acts: [
-    { index: 0, label: 'Morning practice', startMs: 0 },
-    { index: 1, label: 'Afternoon rehearsal', startMs: 10000 },
-    { index: 2, label: 'Festival eve', startMs: 20000 },
+    { index: 0, label: 'At the back of the akhara', startMs: 0 },
+    { index: 1, label: 'Working up through the middle row', startMs: 10000 },
+    { index: 2, label: 'In the front row now', startMs: 20000 },
   ] as BhangraActDef[],
 
   /** Section 6's joint map table. */

@@ -1,0 +1,41 @@
+[PASS] Bridge formed      hip centre 27.6–27.6 cm above the mat (need ≥ 18); 0.400–0.400 torso lengths above the shoulder–ankle line (need ≥ 0.25); shoulder–hip–knee 0.11–0.11° off straight (need ≤ 10)
+[PASS] Hips stay up       from each bridge on, hip centre 0.00–0.00 cm from the hold (27.6 cm); never more than 1.5 below
+[PASS] Pelvis level       side tilt ≤ 0.000°, twist ≤ 0.000° (need ≤ 3, ≤ 2 in the hold)
+[PASS] Upper body pinned  head/neck/chest/clavicles/shoulders/elbows/wrists/fingers drift ≤ 0.0 cm (need ≤ 0.5); shoulder blades -0.00–-0.00 cm, back of head -0.00–-0.00 cm off the mat (need ≤ 1)
+[PASS] Feet               planted foot drift ≤ 0.0 cm (need ≤ 0.5); sole -0.00–0.00 cm (mat ± 0.5); heel vs ball ≤ 0.0 cm (flat); lowered foot ≤ 0.0 cm from its spot (need ≤ 1)
+[PASS] Flat start         seat -0.00–-0.00 cm off the mat; hip centre 15.4–15.4 cm; knees 81.4–81.4°; feet 17.1 cm apart at the ankles
+[PASS] March top          lifted thigh 90.0–90.0° above horizontal (vertical ± 10), moved 65.8–65.8° from the bridge (need ≥ 45); knee 90.0–90.0°; sole 60.5–60.5 cm up (need ≥ 25); shin -0.0–-0.0° (level ± 20); planted side line 0.11–0.11°
+[PASS] Planted leg still  planted thigh moves ≤ 0.000°, knee ≤ 0.000° while the other leg marches
+[PASS] Nothing below mat  lowest vertex or bone -0.00 mm (mat = 0)
+[PASS] No collision       legs never closer than the rig's own upper inner thighs in the still bridge (1.0 cm; marching ≥ 1.0 cm, groin excluded); ≥ 4.1 cm below the upper thigh (need ≥ 3); marching leg ≥ 4.8 cm from trunk, arms and head (need ≥ 3)
+[PASS] Order              legs by card: LR | – | L | R | LR | LRLRLRLRLR; L, R alternating across the whole deck
+[PASS] Symmetry           left vs right march, 21 matching instants: thigh, knee and planted thigh within 0.000°
+[PASS] Pacing             lift 300–600 ms, hold 150–800 ms (≥ 150), lower 400–1300 ms (always longer than the lift)
+[PASS] Mark               knee 0.00–0.00 cm from the mark's centre (view plane, need ≤ 3); ring tube ≥ 2.0 cm from the skin
+[PASS] Streak             DEMO_STREAK_WINDOW 5 = GAME.STREAK_WINDOW 5; crystal cap 4 = GAME.MAX_CRYSTALS 4
+[PASS] Detection          calibration passes; 16/16 demo marches would count; peak 0.912–0.913 rad (need ≥ 0.35); across for 610–2050 ms (need ≥ 150); hips below the line 0 ms at most
+[PASS] Additive           4 other clips (nagada-duel, kabaddi-raiders-haryana, bihu-boat-race, bhangra-kickback); setting bridgeLift: none
+flat     hip centre 15.4 cm, 0.127 torso lengths above the line, line 33.63° (planted R); L thigh 41.5°, L knee 81.4°, L shin -57.2°, L sole -0.0 cm; R knee 81.4°; tilt 0.00°, twist 0.00°; seat -0.0 cm, shoulder blades -0.0 cm, head -0.0 cm
+bridge   hip centre 27.6 cm, 0.400 torso lengths above the line, line 0.11° (planted R); L thigh 24.2°, L knee 93.0°, L shin -62.8°, L sole -0.0 cm; R knee 93.0°; tilt 0.00°, twist 0.00°; seat 10.2 cm, shoulder blades -0.0 cm, head -0.0 cm
+top (L)  hip centre 27.6 cm, 0.095 torso lengths above the line, line 0.11° (planted R); L thigh 90.0°, L knee 90.0°, L shin -0.0°, L sole 60.5 cm; R knee 93.0°; tilt 0.00°, twist 0.00°; seat 10.2 cm, shoulder blades -0.0 cm, head -0.0 cm
+feet: ankles 17.1 cm apart, hip joints 17.1 cm apart; bridge lift 30.8888°
+calibration on the card-2 bridge: hips 0.623 torso lengths above the shoulder–ankle midline (gate 0.08) → BRIDGED; torsoLen 0.0832, lineTol 0.0200
+card 1 L @2000 ms (pace 2000): peak separation 0.913 rad (52.3°, need 0.35), across it 1220 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 1 R @4000 ms (pace 2000): peak separation 0.913 rad (52.3°, need 0.35), across it 1220 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 3 L @10500 ms (pace 2000): peak separation 0.913 rad (52.3°, need 0.35), across it 1220 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 4 R @12900 ms (pace 3000): peak separation 0.913 rad (52.3°, need 0.35), across it 2050 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 5 L @16300 ms (pace 2000): peak separation 0.913 rad (52.3°, need 0.35), across it 1220 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 5 R @18300 ms (pace 2000): peak separation 0.913 rad (52.3°, need 0.35), across it 1220 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 6 L @20700 ms (pace 2000): peak separation 0.913 rad (52.3°, need 0.35), across it 1220 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 6 R @22700 ms (pace 2000): peak separation 0.913 rad (52.3°, need 0.35), across it 1220 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 6 L @24700 ms (pace 2000): peak separation 0.913 rad (52.3°, need 0.35), across it 1220 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 6 R @26700 ms (pace 2000): peak separation 0.913 rad (52.3°, need 0.35), across it 1220 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 6 L @28700 ms (pace 1500): peak separation 0.913 rad (52.3°, need 0.35), across it 910 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 6 R @30200 ms (pace 1500): peak separation 0.913 rad (52.3°, need 0.35), across it 910 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 6 L @31700 ms (pace 1500): peak separation 0.913 rad (52.3°, need 0.35), across it 910 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 6 R @33200 ms (pace 1000): peak separation 0.913 rad (52.3°, need 0.35), across it 610 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 6 L @34200 ms (pace 1000): peak separation 0.912 rad (52.3°, need 0.35), across it 610 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 6 R @35200 ms (pace 1000): peak separation 0.913 rad (52.3°, need 0.35), across it 610 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+base calls every 947–948 ms (20 marches, 0.5 s to 18.5 s); the demo march (2.0 s) compressed to each call's spacing
+clean base marches 20/20, Frozen Crossing 7, crystals 4/4, hip-sag faults 0, faults {}
+      Tests  3 passed (3)

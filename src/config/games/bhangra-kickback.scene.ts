@@ -1,13 +1,14 @@
 /**
  * bhangra-kickback.scene.ts — the village akhara at Baisakhi, as pure data for the
  * game-agnostic scene renderer (src/lib/fun/scene). Palettes, backdrop layers,
- * sprites, the rows you dance forward through, the Baisakhi Beat finale, and a
- * drawable for every id in the theme's cosmeticsPool.
+ * sprites, the Baisakhi Beat finale, and a drawable for every id in the theme's
+ * cosmeticsPool.
  *
- * You start in the back row. Each clean kick moves you forward; the rows are drawn
- * from events the engine already emits — nothing here can touch a score.
+ * No stake element (`goal`): the dancer rows and their side-strip crowd were
+ * removed (they no longer track the player's progress meaningfully — the heel
+ * marker, left/right call and sway warning already carry that job).
  */
-import { child, cart, dhol, figure, gem, kite, peacock, stalks, tractor } from '@/lib/fun/scene/sprite-kit';
+import { child, cart, dhol, gem, kite, peacock, stalks, tractor } from '@/lib/fun/scene/sprite-kit';
 import type { SceneDescription } from '@/lib/fun/scene/types';
 
 export const BHANGRA_SCENE: SceneDescription = {
@@ -37,15 +38,12 @@ export const BHANGRA_SCENE: SceneDescription = {
     { kind: 'stripes', band: 'bottom', count: 5, color: 'accent', alpha: 0.32, baseFrac: 0.3, heightFrac: 0.1, parallax: 5 },
     { kind: 'ridge', band: 'bottom', profile: 'rolling', color: 'ground', alpha: 0.5, heightFrac: 0.07, baseFrac: 1, parallax: 0, seed: 12 },
     { kind: 'ridge', band: 'edge', profile: 'crenellated', color: 'ground', alpha: 0.5, heightFrac: 0.1, baseFrac: 0, parallax: 0, seed: 13 },
-    { kind: 'crowd', band: 'edge', rows: 2, count: 7, color: 'ink', alpha: 0.5, heightFrac: 0.05, baseFrac: 0.5, seed: 14 },
     {
       kind: 'props', band: 'bottom', alpha: 0.5,
       items: [{ sprite: 'field', x: 0.07, y: 0.8, heightFrac: 0.06, sway: true }, { sprite: 'field', x: 0.93, y: 0.8, heightFrac: 0.06, sway: true }],
     },
   ],
   sprites: {
-    dancer: figure({ body: 'ink', accent: 'accent', hat: 'turban', arms: 'up' }),
-    you: figure({ body: 'accent', accent: 'light', hat: 'turban', arms: 'up', broad: 1.1 }),
     dhol: dhol('accent', 'light', 'ink'),
     pin: gem('accent', 'light'),
     field: stalks('far', 'accent'),
@@ -54,10 +52,6 @@ export const BHANGRA_SCENE: SceneDescription = {
     kite: kite('accent', 'light'),
     child: child('ink', 'accent'),
     stall: cart('far', 'accent', 'ink'),
-  },
-  goal: {
-    kind: 'rows', band: 'bottom', yFrac: 0.4, you: 'you', foe: 'dancer', count: 3,
-    start: 0, stepClean: 0.075, stepMiss: 0, neutral: 0, driftPerS: 0, heightFrac: 0.07,
   },
   finale: { paletteIndex: 3, ambient: { kind: 'petals', count: 36, edgeOnly: false, color: 'accent' } },
   cosmetics: {
@@ -75,5 +69,8 @@ export const BHANGRA_SCENE: SceneDescription = {
   },
   spotlightColor: '#FFB627',
   collectible: { spriteId: 'dhol', label: 'Dhol beats' },
-  captions: { miss: 'Almost!' },
+  // Byte-identical to BHANGRA_MISS_LINE in bhangra-kickback.narrative.ts —
+  // kept inline (not imported) to avoid a scene.ts -> narrative.ts import
+  // cycle; narrative-caps.test.ts cross-checks the two stay identical.
+  captions: { miss: 'Off the beat — the drum waits for you.' },
 };

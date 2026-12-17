@@ -1,9 +1,9 @@
 /**
  * bihu-boat-race.scene.ts — the Brahmaputra at Bihu, as pure data.
  *
- * A rival boat runs beside yours. Each clean stroke surges you ahead; a miss lets it
- * edge back a little; it always catches up gently, so it never runs away and you never
- * win by doing nothing. The Final Stretch flies finish-line bunting over the water.
+ * No goal/rival boats — the two figures on the water read as unlabelled shapes
+ * to players, so this scene carries no `goal`. The Final Stretch flies
+ * finish-line bunting over the water.
  */
 import { boat, figure, stalks } from '@/lib/fun/scene/sprite-kit';
 import type { SceneDescription, VectorSprite } from '@/lib/fun/scene/types';
@@ -83,7 +83,6 @@ export const BIHU_SCENE: SceneDescription = {
     { kind: 'sky', band: 'bottom', alpha: 0.3 },
     { kind: 'lights', band: 'top', alpha: 0.3, points: [{ x: 0.3, y: 0.9, r: 0.5, color: 'glow' }] },
     { kind: 'ridge', band: 'bottom', profile: 'rolling', color: 'far', alpha: 0.45, heightFrac: 0.04, baseFrac: 0.14, parallax: 3, seed: 41 },
-    { kind: 'crowd', band: 'bottom', rows: 2, count: 16, color: 'ink', alpha: 0.5, heightFrac: 0.03, baseFrac: 0.2, seed: 42 },
     { kind: 'ridge', band: 'bottom', profile: 'flat', color: 'ground', alpha: 0.45, heightFrac: 0.3, baseFrac: 1, parallax: 0, seed: 43 },
     { kind: 'stripes', band: 'bottom', count: 6, color: 'light', alpha: 0.35, baseFrac: 0.3, heightFrac: 0.3, parallax: 10 },
     {
@@ -92,8 +91,6 @@ export const BIHU_SCENE: SceneDescription = {
     },
   ],
   sprites: {
-    boat: boat('accent', 'ink', 'ink', true),
-    rival: boat('far', 'light', 'ink', false),
     reed: stalks('far', 'accent'),
     oar,
     dolphin,
@@ -102,10 +99,6 @@ export const BIHU_SCENE: SceneDescription = {
     hills,
     fisherman,
     rhino,
-  },
-  goal: {
-    kind: 'lane-race', band: 'bottom', yFrac: 0.45, you: 'boat', foe: 'rival', count: 1,
-    start: 0.55, stepClean: 0.12, stepMiss: -0.08, neutral: 0.55, driftPerS: 0.05, heightFrac: 0.085,
   },
   finale: { paletteIndex: 3, ambient: { kind: 'bunting', count: 12, edgeOnly: false, color: 'accent' } },
   cosmetics: {

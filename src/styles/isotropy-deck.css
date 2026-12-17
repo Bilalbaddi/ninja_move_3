@@ -1,0 +1,130 @@
+/* isotropy-deck.css — the "Pick an activity" deck (src/components/isotropy/screens/deck.tsx).
+
+   Ported from the deployed kriya-v3 sheets: the `.dk-*` rules in
+   src/styles/isotropy/isotropy.css (base, then its §7, §8, §12, §14 and §15
+   override passes, folded here into their final values) and the `.fc-*` film
+   card rules in src/styles/isotropy/entry-flow.css. The column, its hairline
+   edges and the gutters are the reference's `.app-shell` and `:root` sizes,
+   restated on `.dk` because this app has no app shell. Hand-written (not
+   produced by extract-isotropy-flow-css.mjs); every rule is scoped under .iso. */
+
+/* ══════════ THE COLUMN — a phone at every width ══════════ */
+.iso .dk{--shell:100%;--gutter:20px;
+  min-height:100svh;display:flex;flex-direction:column;
+  width:100%;max-width:var(--shell);margin-inline:auto;position:relative}
+@media(min-width:640px){
+  .iso .dk{--shell:604px;--gutter:24px;
+    border-left:1px solid rgba(255,255,255,.05);border-right:1px solid rgba(255,255,255,.05)}
+}
+@media(min-width:1024px){ .iso .dk{--shell:672px;--gutter:26px} }
+@media(min-width:1440px){ .iso .dk{--shell:748px;--gutter:28px} }
+
+/* ══════════ THE BAR ══════════ */
+.iso .dk .topbar{display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:30;
+  padding:calc(11px + env(safe-area-inset-top)) var(--gutter) 11px;
+  background:linear-gradient(180deg,rgba(11,13,16,.96),rgba(11,13,16,.72));
+  backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);
+  border-bottom:1px solid rgba(255,255,255,.05)}
+.iso .gate-x{width:30px;height:30px;border-radius:99px;display:grid;place-items:center;cursor:pointer;
+  font-size:13px;line-height:1;color:var(--lp-mute);background:rgba(255,255,255,.045);
+  border:1px solid var(--lp-line);transition:color .2s,border-color .2s}
+.iso .gate-x:hover{color:var(--lp-ink);border-color:var(--lp-acc)}
+/* holds the close button's place so the title stays centred without it */
+.iso .dk-x-space{width:30px;height:30px}
+.iso .dk-count{font-size:11.5px;font-weight:600;color:var(--lp-ink);font-variant-numeric:tabular-nums;font-family:var(--f)}
+.iso .dk-count span{color:var(--lp-mute);font-weight:400}
+.iso .fc-title{font-family:var(--f);font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:700;color:var(--lp-sub)}
+
+/* ══════════ THE STAGE — the card fills it; the stack sits above it ══════════ */
+.iso .dk-stage{position:relative;flex:1;height:auto;width:100%;max-width:430px;margin:22px auto 0;
+  padding:0 var(--gutter);min-height:0;
+  touch-action:pan-y;-webkit-user-select:none;user-select:none}
+@media(min-width:640px){ .iso .dk-stage{max-width:452px} }
+.iso .dk-stage:focus-visible{outline:2px solid var(--lp-acc2);outline-offset:-2px;border-radius:26px}
+
+.iso .dk-card{position:absolute;left:var(--gutter);right:var(--gutter);top:0;bottom:0;
+  display:flex;flex-direction:column;border-radius:26px;will-change:transform;
+  transform-origin:50% 100%;
+  /* tint over an opaque base — without the base the card behind shows through */
+  background:linear-gradient(168deg,color-mix(in srgb,var(--gc) 16%,transparent),transparent 60%),#12171d;
+  border:1px solid color-mix(in srgb,var(--gc) 26%,transparent);
+  box-shadow:var(--lp-hi),0 26px 60px -30px rgba(0,0,0,.95)}
+/* the film card: the picture is the card, the text sits on its foot */
+.iso .dk-card.fc{padding:0;justify-content:flex-end;background:#12171d}
+/* cards behind read as paper, not shadow */
+.iso .dk-card:not(.top){background:linear-gradient(168deg,color-mix(in srgb,var(--gc) 11%,transparent),transparent 60%),#171d25;
+  border-color:color-mix(in srgb,var(--gc) 32%,transparent)}
+.iso .dk-card.top{cursor:grab;box-shadow:var(--lp-hi),0 -10px 40px -18px rgba(0,0,0,.9),0 26px 60px -30px rgba(0,0,0,.95)}
+.iso .dk-card.top:active{cursor:grabbing}
+/* thrown, not snapped back; the card in the air cannot swallow the next tap */
+.iso .dk-card.gone{pointer-events:none}
+/* the card the shuffle landed on says so, once */
+.iso .dk-card.landed{animation:dkLand 1.5s var(--e-out)}
+@keyframes dkLand{0%{box-shadow:var(--lp-hi),0 26px 60px -30px rgba(0,0,0,.95)}
+  22%{box-shadow:var(--lp-hi),0 0 0 3px color-mix(in srgb,var(--gc) 55%,transparent),
+    0 26px 60px -30px rgba(0,0,0,.95)}
+  100%{box-shadow:var(--lp-hi),0 0 0 0 transparent,0 26px 60px -30px rgba(0,0,0,.95)}}
+
+/* ══════════ THE FILM ══════════ */
+.iso .fc-art{position:absolute;inset:0;cursor:pointer}
+.iso .fc-art img,.iso .fc-art video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.iso .fc-art::after{content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(13,15,18,.05) 0%,rgba(13,15,18,0) 30%,rgba(13,15,18,.62) 58%,rgba(13,15,18,.97) 100%)}
+.iso .fc-art-glyph{display:grid;place-items:center;cursor:default;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--gc) 15%,transparent),transparent 74%)}
+.iso .fc-art-glyph svg{width:min(46%,132px);height:auto;aspect-ratio:1;position:relative;top:-14%}
+.iso .fc-peek{position:absolute;top:16px;right:16px;z-index:1;display:flex;gap:6px;align-items:center;
+  font-family:var(--f);font-size:10px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;color:var(--ink);
+  background:rgba(13,15,18,.5);border:1px solid rgba(255,255,255,.18);border-radius:99px;padding:6px 10px;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+
+/* ══════════ THE TEXT — what it is, what to do, what it tells you ══════════ */
+.iso .fc-body{position:relative;z-index:1;padding:0 20px 20px;display:flex;flex-direction:column;gap:0;font-family:var(--f)}
+.iso .dk-meta{display:flex;align-items:baseline;justify-content:space-between;margin-top:8px}
+.iso .dk-param{font-size:8.5px;font-weight:700;letter-spacing:.18em;color:var(--gc)}
+.iso .dk-secs{font-size:10.5px;color:var(--lp-mute);font-variant-numeric:tabular-nums}
+.iso .dk-name{font-family:var(--f);font-size:clamp(23px,6.4vw,27px);font-weight:600;letter-spacing:-.035em;
+  line-height:1.15;color:var(--lp-ink);margin-top:6px}
+/* the rung: tinted with the parameter colour, never filled, so it reads as a
+   fact about the card and never competes with the play button */
+.iso .dk-lvl{display:flex;align-items:center;gap:6px;margin-top:4px}
+.iso .dk-lvlchip{font-size:9.5px;font-weight:700;letter-spacing:.06em;color:var(--gc);
+  border:1px solid color-mix(in srgb,var(--gc) 38%,transparent);background:color-mix(in srgb,var(--gc) 10%,transparent);
+  border-radius:999px;padding:2px 7px;white-space:nowrap}
+/* the level's own name ("Lane Practice"), read as part of the title */
+.iso .dk-lvlname{font-size:13px;font-weight:600;letter-spacing:-.01em;color:var(--lp-ink);white-space:nowrap}
+.iso .dk-lvlnote{font-size:9.5px;color:var(--lp-mute);letter-spacing:.04em}
+.iso .dk-does{font-size:13.5px;line-height:1.45;color:var(--lp-ink);margin-top:8px;max-width:30ch}
+.iso .dk-lab{margin-top:10px;font-size:8.5px;font-weight:700;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--lp-faint)}
+.iso .fc-bens{display:flex;flex-wrap:nowrap;gap:6px;align-items:center;margin-top:6px;overflow:hidden}
+.iso .dk-ben{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:99px;white-space:nowrap;
+  font-size:10.5px;font-weight:500;color:var(--lp-ink);
+  background:color-mix(in srgb,var(--gc) 12%,transparent);
+  border:1px solid color-mix(in srgb,var(--gc) 26%,transparent)}
+.iso .dk-play{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:14px;
+  padding:15px;border-radius:99px;border:0;cursor:pointer;font-family:var(--f);
+  font-size:14px;font-weight:600;color:#0b0e11;background:var(--gc);
+  box-shadow:0 14px 34px -14px var(--gc);transition:transform .24s var(--e-out)}
+.iso .dk-play:hover{transform:translateY(-2px)}
+.iso .dk-play:disabled{cursor:inherit}
+
+/* ══════════ UNDER THE DECK — the dots, pick one for me, see all ══════════ */
+.iso .dk-foot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px 0 4px}
+.iso .dk-dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;padding:0 var(--gutter)}
+.iso .dk-dots i{display:block;width:6px;height:6px;border-radius:99px;background:rgba(255,255,255,.2);
+  transition:all .3s var(--e-out)}
+.iso .dk-dots i.on{width:20px}
+.iso .dk-rand{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:99px;
+  cursor:pointer;font-family:var(--f);font-size:12px;font-weight:600;letter-spacing:-.01em;
+  color:var(--lp-sub);background:rgba(255,255,255,.03);border:1px solid var(--lp-line2);
+  transition:color .24s var(--e-out),border-color .24s var(--e-out),background .24s var(--e-out)}
+.iso .dk-rand:hover:not(:disabled){color:var(--lp-ink);border-color:var(--lp-line);background:rgba(255,255,255,.055)}
+.iso .dk-rand:disabled{cursor:default;color:var(--lp-faint)}
+.iso .dk-rand svg{opacity:.75}
+.iso .dk-spin .dk-rand svg{animation:mgO1 1.1s linear infinite;transform-origin:50% 50%}
+.iso .dk-rand:focus-visible{outline:2px solid var(--lp-acc2);outline-offset:3px}
+.iso .dk-hint{text-align:center;font-size:10.5px;color:var(--lp-faint);font-family:var(--f);
+  padding:8px 0 calc(14px + env(safe-area-inset-bottom))}
+.iso .dk-skip{background:none;border:0;cursor:pointer;font-family:var(--f);font-size:10.5px}
+.iso .fc-sep{margin:0 10px;color:var(--lp-faint)}

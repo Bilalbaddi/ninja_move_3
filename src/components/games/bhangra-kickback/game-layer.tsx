@@ -36,6 +36,10 @@ import type { GameResult } from '@/lib/game/use-game-store';
 import { CalibrationOverlay } from '@/components/games/shared/calibration-overlay-iso';
 import ActivityHud from '@/components/games/shared/activity-hud';
 import { HUD_BELOW_MESSAGE_PX, HUD_ROW2_TOP_CSS, HUD_SCORE_RIGHT_CSS } from '@/lib/game/hud-regions';
+import { GameMessageSlot } from '@/components/games/shared/game-message-slot';
+import { pickMessage, trackingLostMessage, type GameMessage } from '@/lib/game/game-message';
+import { PlaySafetyLine } from '@/components/games/shared/play-safety-line';
+import { getGamePalette } from '@/config/games/palette';
 import { BHANGRA_KICKBACK_THEME } from '@/config/games/bhangra-kickback.theme';
 import { isFunLayerEnabled } from '@/lib/fun/kill-switch';
 import { GameEventBus } from '@/lib/fun/event-bus';
@@ -56,13 +60,28 @@ import { isSceneEnabled } from '@/lib/fun/scene/scene-flag';
 import { WorldOverlay } from '@/components/games/shared/world/world-overlay';
 import { WorldEndScreen } from '@/components/games/shared/world/end-screen';
 import { useWorldUi } from '@/components/games/shared/world/use-world-ui';
+import { ActCard } from '@/components/games/shared/world/act-card';
+import { ProgressStrip } from '@/components/games/shared/world/diegetic';
+import type { ActId } from '@/lib/fun/narrative/acts';
+import { finaleWindows, isHeldBeat, shouldShowHold } from '@/lib/fun/narrative/finale';
+import {
+  createVoiceGateState, canSpeakAmbient, canRepeat, noteAmbientSpoken, noteLineSpoken,
+} from '@/lib/fun/narrative/voice-budget';
+import {
+  BHANGRA_ACTS, BHANGRA_FINALE_CARDS, BHANGRA_VOICE_LINES, BHANGRA_VOICE_BUDGET,
+} from '@/config/games/bhangra-kickback.narrative';
 
 /** The left/right pairs the Bhangra engine reads — hips and knees. */
 const SWAP_PAIRS = [[23, 24], [25, 26]] as const;
 
+/** Lower-third act/finale card state — mounted on a transition, self-unmounted by ActCard's own `onDone`. */
+interface CardState { key: string; numeral: string; name: string; beat: string; accent: string; eyebrow?: string }
+
 type Phase = 'init' | 'loading' | 'calib' | 'playing' | 'done';
 
 const TROPHY_SHELF_GAME_ID = 'bhangra-kickback';
+/** Only ever shown first-run-of-session (sessionStorage, try/catch). */
+const INTRO_SEEN_KEY = 'kriya:bhangra-kickback:intro-seen';
 
 export interface GameLayerProps {
   age: number;
@@ -71,6 +90,7 @@ export interface GameLayerProps {
 }
 
 const GAME_NAME = 'The Bhangra Kickback';
+const PALETTE = getGamePalette('bhangra-kickback');
 
 export function GameLayer({ onComplete }: GameLayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -103,8 +123,9 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   const [funEnabled] = useState(() => isFunLayerEnabled());
   const [actState, setActState] = useState<ActBannerState>({ actIndex: 0, showBanner: false });
   const [streakState, setStreakState] = useState<StreakMeterState>({ progress: 0, collections: 0 });
-  const [swayMessage, setSwayMessage] = useState<string | null>(null);
+  const [swayActive, setSwayActive] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [card, setCard] = useState<CardState | null>(null);
   const [bodyMapState, setBodyMapState] = useState<BodyMapState>(BODY_MAP_IDLE);
   const [endScreenExtra, setEndScreenExtra] = useState<{
     shelf: TrophyShelfRecord; pinEarned: boolean; haul: number; score: number; isNewBest: boolean;
@@ -249,13 +270,11 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     // (mark-appear, scored, incomplete, beat-collected, Baisakhi start,
     // complete chime) keeps firing from there unchanged, so wiring the same
     // sound here too would double-play it. No assetUrl anywhere yet (Q5) —
-    // every key falls back to the existing speak()/tone helpers.
+    // every key falls back to the existing speak()/tone helpers. Act-change
+    // and the finale lines are budgeted narration (see the voice gate below)
+    // and are spoken directly, never through this manager.
     const audioManager = new AudioManager({
       assets: {
-        [BHANGRA_KICKBACK_THEME.voiceLineKeys.actChange]: {
-          kind: 'voice',
-          synthFallback: () => { if (!mutedRef.current) speak('A new part of the practice begins.', 'normal'); },
-        },
         [BHANGRA_KICKBACK_THEME.voiceLineKeys.swayReminder]: {
           kind: 'voice',
           synthFallback: () => { if (!mutedRef.current) speak('Hold your chair for balance.', 'normal'); },
@@ -267,13 +286,55 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       },
     });
 
+    // ── Narration budget (see voice-budget.ts): always redundant to a
+    // visual cue that stands on its own, and a new line always replaces
+    // (cancelAllSpeech()) rather than queues. Never narrates a miss — the
+    // miss caption comes from the scene's own captions.miss, drawn by the
+    // world runtime, and is never spoken. Entirely separate from the "Hold
+    // your chair" sway reminder above, which stays outside this budget.
+    const voiceGate = createVoiceGateState();
+    let lastCardActIndex = -1;
+    let firstBeatSpoken = false;
+    function speakAmbient(text: string, lineKey: string, nowS: number, insideBaisakhi: boolean): void {
+      if (mutedRef.current) return;
+      if (!canSpeakAmbient(BHANGRA_VOICE_BUDGET, voiceGate, nowS, insideBaisakhi)) return;
+      if (!canRepeat(BHANGRA_VOICE_BUDGET, voiceGate, lineKey, nowS)) return;
+      cancelAllSpeech(); // replace, never queue
+      speak(text, 'normal');
+      noteAmbientSpoken(voiceGate, nowS);
+      noteLineSpoken(voiceGate, lineKey, nowS);
+    }
+    function speakAlways(text: string, lineKey: string, nowS: number): void {
+      if (mutedRef.current) return;
+      if (!canRepeat(BHANGRA_VOICE_BUDGET, voiceGate, lineKey, nowS)) return;
+      cancelAllSpeech(); // may interrupt — the Baisakhi Beat's own beats always speak
+      speak(text, 'normal');
+      noteLineSpoken(voiceGate, lineKey, nowS);
+    }
+
+    // The candidate hold window (900ms) ending exactly at BAISAKHI_BEAT_START_MS,
+    // and whether the REAL gap in this game's own base cue schedule is long
+    // enough to show it at all — see finale-windows.test.ts for the measured
+    // value. Neither this nor the rush card below can move a cue timestamp,
+    // the kick count or any point value: the window is read from GAME, never
+    // re-declared.
+    const finaleWindow = finaleWindows(GAME.DURATION_MS, GAME.BAISAKHI_BEAT_START_MS, GAME.BAISAKHI_BEAT_END_MS);
+    const lastBaseCueMs = Math.max(..._buildBaseSchedule().map((c) => c.timeMs));
+    const showHoldCard = shouldShowHold(GAME.BAISAKHI_BEAT_START_MS - lastBaseCueMs);
+    let holdCardArmed = false;
+
     if (funEnabled) {
       bus.on('phaseChanged', (p) => {
         const next = acts.update(p.phaseIndex * 10000);
         setActState(next);
-        if (next.showBanner) {
-          sfxActChange(); // a distinct sting for the act change, then the voice line
-          audioManager.play(BHANGRA_KICKBACK_THEME.voiceLineKeys.actChange);
+        const meta = BHANGRA_ACTS[(next.actIndex + 1) as ActId];
+        if (next.actIndex !== lastCardActIndex && meta) {
+          lastCardActIndex = next.actIndex;
+          sfxActChange(); // a distinct sting for the act change, then (budget permitting) the voice line
+          setCard({ key: `act-${meta.id}`, numeral: meta.numeral, name: meta.name, beat: meta.beat, accent: meta.accent });
+          const elapsedNow = GAME.DURATION_MS - hudRef.current.remainingMs;
+          const insideBaisakhi = elapsedNow >= GAME.BAISAKHI_BEAT_START_MS && elapsedNow < GAME.BAISAKHI_BEAT_END_MS;
+          speakAmbient(meta.beat, `act-${meta.id}`, elapsedNow / 1000, insideBaisakhi);
         }
       });
       bus.on('repScored', () => {
@@ -282,7 +343,16 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       bus.on('repMissed', () => { streakMeter.onMiss(); });
       streakMeter.onEvent((e) => {
         setStreakState(streakMeter.state);
-        if (e.type === 'filled') audioManager.play('collect'); // no-op fallback; sfxBeatCollected already played
+        if (e.type === 'filled') {
+          audioManager.play('collect'); // no-op fallback; sfxBeatCollected already played
+          // The drum answering, once per run — the beat string (the shared
+          // collect tally) carries every dhol beat after the first.
+          if (!firstBeatSpoken) {
+            firstBeatSpoken = true;
+            const nowS = (GAME.DURATION_MS - hudRef.current.remainingMs) / 1000;
+            speakAlways(BHANGRA_VOICE_LINES.firstBeat, 'first-beat', nowS);
+          }
+        }
       });
       bus.on('sideCalled', (p) => {
         setBodyMapState(bodyMapStateFor(
@@ -290,25 +360,59 @@ export function GameLayer({ onComplete }: GameLayerProps) {
           BHANGRA_KICKBACK_THEME.jointMap[p.side].bodyLabel,
         ));
       });
+      bus.on('specialStart', () => {
+        setBodyMapState(BODY_MAP_IDLE);
+        const meta = BHANGRA_ACTS[3];
+        setCard({
+          key: 'baisakhi-rush', numeral: meta.numeral, name: BHANGRA_FINALE_CARDS.rush.name,
+          beat: BHANGRA_FINALE_CARDS.rush.beat, accent: meta.accent, eyebrow: BHANGRA_FINALE_CARDS.rush.eyebrow,
+        });
+        speakAlways(BHANGRA_FINALE_CARDS.rush.beat, 'baisakhi-rush', GAME.BAISAKHI_BEAT_START_MS / 1000);
+      });
       bus.on('specialEnd', () => {
         setBodyMapState(BODY_MAP_IDLE);
-        speak('The beat settles. Well kicked!', 'normal'); // pre-recorded line: the special moment has ended
-      });
-      bus.on('swayWarning', () => {
-        audioManager.play(BHANGRA_KICKBACK_THEME.voiceLineKeys.swayReminder);
-        setSwayMessage('Hold your chair for balance');
-        setTimeout(() => { if (alive) setSwayMessage(null); }, 3000);
+        speakAlways(BHANGRA_VOICE_LINES.baisakhiEnd, 'baisakhi-end', GAME.BAISAKHI_BEAT_END_MS / 1000);
       });
       bus.on('gameEnd', () => {
-        // Recorded here (display-only) rather than in _getRawData/scoring —
-        // never read back into any score.
+        // The row you reached stops moving for good — the dancers who
+        // stepped aside stay stepped aside. Presentation only; see
+        // stake-resolution.test.ts.
+        world?.renderer.freezeGoal();
       });
     }
+
+    // The balance-safety cue — registered UNCONDITIONALLY (never inside the
+    // `if (funEnabled)` block above). This is the only standing game of the
+    // five; the engine emits `swayWarning` regardless of `?fun=0`
+    // (activity.ts's own drift check does not read the kill switch), so the
+    // tier-1 message that carries it must not depend on the fun layer
+    // either — never gated by the voice budget, and never suppressed by
+    // `?fun=0`. Voice comes from the tier-1 message slot itself (the only
+    // speakable tier), so this never calls audioManager/speak() directly.
+    bus.on('swayWarning', () => {
+      setSwayActive(true);
+      setTimeout(() => { if (alive) setSwayActive(false); }, 3000);
+    });
 
     function funRenderLoop(): void {
       if (!alive || !funEnabled) return;
       const canvas = funCanvasRef.current;
       const lm = lastLandmarksRef.current;
+      // The hold card: only if the real gap before the Baisakhi Beat measured
+      // out at >= 900ms (see finale-windows.test.ts) — never invented, and
+      // never re-timed against anything but the engine's own clock.
+      if (showHoldCard && !holdCardArmed) {
+        const elapsedNow = GAME.DURATION_MS - hudRef.current.remainingMs;
+        if (isHeldBeat(elapsedNow, finaleWindow)) {
+          holdCardArmed = true;
+          const meta = BHANGRA_ACTS[3];
+          setCard({
+            key: 'baisakhi-hold', numeral: meta.numeral, name: BHANGRA_FINALE_CARDS.hold.name,
+            beat: BHANGRA_FINALE_CARDS.hold.beat, accent: meta.accent, eyebrow: BHANGRA_FINALE_CARDS.hold.eyebrow,
+          });
+          speakAlways(BHANGRA_FINALE_CARDS.hold.beat, 'baisakhi-hold', elapsedNow / 1000);
+        }
+      }
       if (canvas) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
@@ -512,7 +616,16 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         if (!alive || activityStarted) return; // G4: double-tap guard
         activityStarted = true;
         setPhase('playing');
-        if (funEnabled) speak('Let\'s dance!', 'normal');
+        // The intro line, once per session: short, skippable (the Mute
+        // button is already on screen), and never repeated on a replay.
+        if (funEnabled) {
+          let introSeen = false;
+          try { introSeen = window.sessionStorage.getItem(INTRO_SEEN_KEY) === '1'; } catch { introSeen = false; }
+          if (!introSeen) {
+            speak(BHANGRA_VOICE_LINES.runStart, 'normal');
+            try { window.sessionStorage.setItem(INTRO_SEEN_KEY, '1'); } catch { /* private mode */ }
+          }
+        }
         recorderRef.current?.begin(calData, { base: _buildBaseSchedule(), baisakhi: _buildBaisakhiSchedule() });
         if (funEnabled) {
           orbRuntime = createOrbRuntime({
@@ -637,23 +750,36 @@ export function GameLayer({ onComplete }: GameLayerProps) {
 
   const showCalibOverlay = phase === 'init' || phase === 'loading' || phase === 'calib';
   const showHUD = phase === 'playing';
-  const currentAct = BHANGRA_KICKBACK_THEME.acts[actState.actIndex];
+  const currentActMeta = BHANGRA_ACTS[Math.max(1, Math.min(3, actState.actIndex + 1)) as ActId];
   // ?debug=1 "count check": read from the per-rep log — the same log the score
   // is built from — so a person doing the activity sees, cue by cue, whether
   // the rep they just did was credited.
   const check = debugEnabled ? countCheck(lastRawDataRef.current?.repLog ?? liveRepLogRef.current?.() ?? []) : null;
+  const elapsedMs = GAME.DURATION_MS - hud.remainingMs;
+  const runProgress = Math.max(0, Math.min(1, elapsedMs / GAME.DURATION_MS));
+
+  // One message slot, arbitrated by tier — see game-message.ts. Tracking
+  // and the balance-safety sway warning share tier 1 (tracking listed first
+  // so it wins a tie); tier 2 is the rest-hint action cue.
+  const message: GameMessage | null = pickMessage([
+    poseLost && trackingLostMessage(),
+    swayActive ? { tier: 1, key: 'sway', text: 'Hold your chair for balance', tone: 'alert' } : null,
+    hud.restHint
+      ? { tier: 2, key: 'rest-hint', text: 'Lower your leg all the way down, then kick back again', tone: 'action' }
+      : null,
+  ]);
 
   return (
     <div className="relative w-full bg-black overflow-hidden" style={{ height: '100dvh' }}>
 
       {cameraError && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0A0E17] z-50 gap-5 px-6">
-          <p role="alert" className="text-amber-300 text-[18px] text-center max-w-xs leading-relaxed">
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-background z-50 gap-5 px-6">
+          <p role="alert" className="text-accent-amber text-[18px] text-center max-w-xs leading-relaxed">
             <span aria-hidden="true">⚠ </span>{cameraError}
           </p>
           <button type="button"
             onClick={() => { if (typeof window !== 'undefined') window.location.reload(); }}
-            className="px-6 py-3 rounded-lg bg-accent-teal text-[#0A0E17] font-bold text-[18px]">
+            className="px-6 py-3 rounded-lg bg-accent-teal text-background font-bold text-[18px]">
             Retry
           </button>
         </div>
@@ -691,9 +817,9 @@ export function GameLayer({ onComplete }: GameLayerProps) {
                   key={item.jointLabel}
                   className="rounded-full px-3 py-1 text-[18px] font-semibold"
                   style={{
-                    background: item.pass ? 'rgba(34,197,94,0.25)' : 'rgba(232,176,75,0.25)',
-                    color: item.pass ? '#22C55E' : '#E8B04B',
-                    border: `1px solid ${item.pass ? '#22C55E' : '#E8B04B'}`,
+                    background: item.pass ? 'color-mix(in srgb, var(--color-accent-green) 25%, transparent)' : 'color-mix(in srgb, var(--color-accent-amber) 25%, transparent)',
+                    color: item.pass ? 'var(--color-accent-green)' : 'var(--color-accent-amber)',
+                    border: `1px solid ${item.pass ? 'var(--color-accent-green)' : 'var(--color-accent-amber)'}`,
                   }}
                 >
                   {item.jointLabel}
@@ -718,52 +844,80 @@ export function GameLayer({ onComplete }: GameLayerProps) {
             row2TopCss={HUD_ROW2_TOP_CSS}
             belowMessageTopCss={`calc(${HUD_BELOW_MESSAGE_PX}px + env(safe-area-inset-top, 0px))`}
           />
-          {hud.restHint && (
-            <p
-              className="absolute left-1/2 -translate-x-1/2 z-20 text-[18px] font-semibold text-center pointer-events-none px-4"
-              style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 110}px + env(safe-area-inset-top, 0px))`, color: 'var(--gold)' }}
-            >
-              Lower your leg all the way down, then kick back again
-            </p>
-          )}
           {hud.baisakhiBeatActive && (
             <p
               className="absolute left-1/2 -translate-x-1/2 z-20 text-[18px] font-black uppercase tracking-widest pointer-events-none"
-              style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 44}px + env(safe-area-inset-top, 0px))`, color: 'var(--gold)' }}
+              style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 44}px + env(safe-area-inset-top, 0px))`, color: PALETTE.secondary }}
             >
               Baisakhi Beat
             </p>
           )}
 
+          <PlaySafetyLine elapsedMs={elapsedMs} />
+
           {funEnabled && (
             <>
               {/* Section 5.1 — LEFT/RIGHT indicator, from the person's own POV
                   (the video/canvas are CSS-mirrored, so "their left" is drawn
-                  on their left — no extra flip needed here). */}
+                  on their left — no extra flip needed here), plus a diegetic
+                  echo: the dancers on the called side turning toward you.
+                  Both read the same `hud.activeLeg` value in the same render
+                  pass, so the echo can never lag or precede the text call. */}
               {hud.activeLeg && (
-                <div
-                  className="absolute z-20 flex items-center gap-2 pointer-events-none"
-                  style={{
-                    top: `calc(${HUD_BELOW_MESSAGE_PX + 70}px + env(safe-area-inset-top, 0px))`,
-                    [hud.activeLeg === 'LEFT' ? 'left' : 'right']: '16px',
-                  }}
-                >
-                  <span className="text-[18px] font-black text-white bg-black/50 rounded-lg px-3 py-1.5">
-                    {hud.activeLeg === 'LEFT' ? '← LEFT' : 'RIGHT →'}
-                  </span>
-                </div>
+                <>
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-y-0 z-10 pointer-events-none"
+                    style={{
+                      width: '30%',
+                      [hud.activeLeg === 'LEFT' ? 'left' : 'right']: 0,
+                      background: `linear-gradient(${hud.activeLeg === 'LEFT' ? 'to right' : 'to left'}, ${currentActMeta.accent}33, transparent)`,
+                    }}
+                  />
+                  <div
+                    className="absolute z-20 flex items-center gap-2 pointer-events-none"
+                    style={{
+                      top: `calc(${HUD_BELOW_MESSAGE_PX + 70}px + env(safe-area-inset-top, 0px))`,
+                      [hud.activeLeg === 'LEFT' ? 'left' : 'right']: '16px',
+                    }}
+                  >
+                    <span className="text-[18px] font-black text-white bg-black/50 rounded-lg px-3 py-1.5">
+                      {hud.activeLeg === 'LEFT' ? '← LEFT' : 'RIGHT →'}
+                    </span>
+                  </div>
+                </>
               )}
 
-              {/* Section 5.2 — act banner (visual only; timings are the
-                  frozen 0/10000/20000 boundaries, Q2). */}
-              {actState.showBanner && currentAct && (
-                <p
-                  className="absolute inset-x-0 top-1/3 z-20 text-center text-[20px] font-black uppercase tracking-widest text-white pointer-events-none"
-                  style={{ textShadow: '0 2px 12px rgba(0,0,0,0.8)' }}
-                >
-                  {currentAct.label}
-                </p>
+              {/* Act / finale card — lower third, pointer-events-none, self-
+                  unmounts on its own animationend. Timings are still the
+                  frozen 0/10000/20000 boundaries and the engine's own
+                  Baisakhi window — nothing here changes cue timing. */}
+              {card && (
+                <ActCard
+                  key={card.key}
+                  numeral={card.numeral}
+                  name={card.name}
+                  beat={card.beat}
+                  accent={card.accent}
+                  eyebrow={card.eyebrow}
+                  reduced={reducedMotion}
+                  onDone={() => setCard(null)}
+                />
               )}
+
+              {/* Ten short beads along the top, lighting as the round goes,
+                  in the current act's colour — never a number. */}
+              <div
+                className="absolute z-20 pointer-events-none"
+                style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 70}px + env(safe-area-inset-top, 0px))`, right: '16px' }}
+              >
+                <ProgressStrip
+                  segments={10}
+                  progress={runProgress}
+                  palette={{ lit: currentActMeta.accent, unlit: 'rgba(255,255,255,0.18)' }}
+                  size={12}
+                />
+              </div>
 
               {/* The world's DOM pieces: body map (front + back), charging streak meter,
                   collect tally that pops, and the short encouraging caption. The range
@@ -772,21 +926,11 @@ export function GameLayer({ onComplete }: GameLayerProps) {
                 scene={BHANGRA_KICKBACK_THEME.scene}
                 bodyMap={bodyMapState}
                 streak={{ progress: streakState.progress, window: BHANGRA_KICKBACK_THEME.streakWindow }}
-                streakLabel="Streak"
+                streakLabel="The beat"
                 collect={{ count: worldUi.collectCount, max: REACHABLE_DHOL_BEATS, popKey: worldUi.popKey }}
                 caption={worldUi.caption}
                 reducedMotion={reducedMotion}
               />
-
-              {/* Section 5.8 — sway reminder: display only, throttled by the
-                  engine's own 8s emit gate, never a score input. */}
-              {swayMessage && (
-                <p
-                  className="absolute inset-x-0 bottom-24 z-20 text-center text-[18px] font-semibold text-white bg-black/60 mx-auto max-w-xs rounded-lg py-2 px-3 pointer-events-none"
-                >
-                  {swayMessage}
-                </p>
-              )}
 
               {/* Mute toggle, always visible (Section 5.7). */}
               <button
@@ -820,7 +964,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       {debugEnabled && (
         <>
         <pre
-          className="absolute z-40 rounded bg-black/75 px-2 py-1.5 text-[11px] leading-tight text-[#7CFFB2] pointer-events-none"
+          className="absolute z-40 rounded bg-black/75 px-2 py-1.5 text-[11px] leading-tight text-accent-green pointer-events-none"
           style={{ top: 'calc(56px + env(safe-area-inset-top, 0px))', left: '8px', maxWidth: '62%' }}
         >
 {`cue #      ${check?.cueNumber ?? 1}   credited ${check?.credited ?? 0}   missed ${check?.faulted ?? 0}
@@ -844,7 +988,7 @@ __KRIYA_DIAG() for the full dump`}
           <button
             type="button"
             onClick={() => { if (sessionRef.current) downloadSession(sessionRef.current); }}
-            className="absolute z-40 rounded bg-black/75 px-3 py-2 font-semibold text-[#7CFFB2]"
+            className="absolute z-40 rounded bg-black/75 px-3 py-2 font-semibold text-accent-green"
             style={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', left: '8px', fontSize: 14 }}
           >
             Download session ({sessionRef.current.frames.length} frames)
@@ -853,11 +997,7 @@ __KRIYA_DIAG() for the full dump`}
         </>
       )}
 
-      {poseLost && (
-        <div className="absolute bottom-20 left-1/2 -translate-x-1/2 bg-amber-700/90 backdrop-blur-sm text-white text-[18px] font-bold px-4 py-2 rounded-lg shadow-lg pointer-events-none">
-          Step back into view — we will carry on
-        </div>
-      )}
+      <GameMessageSlot message={message} />
     </div>
   );
 }

@@ -38,6 +38,8 @@ import { GAME_COMPONENTS } from '@/components/games/registry';
 import { PosterBriefingLayer } from '@/components/games/isotropy-setup/poster-briefing-layer';
 
 import ActivityPreview from '@/components/games/shared/activity-preview';
+import DemonstrationBackdrop from '@/components/games/shared/instruction-scene/demonstration-backdrop';
+import { showsDemonstration } from '@/components/games/shared/instruction-scene/settings';
 import IntakeCard, { type IntakeAnswer } from '@/components/games/shared/intake-card';
 import InstructionCards from '@/components/games/shared/instruction-cards';
 import { CameraAskingScreen, CameraBlockedScreen } from '@/components/games/camera-permission-screens';
@@ -71,7 +73,7 @@ import {
 } from '@/lib/game/instructions-detour';
 import { ABSENCE_IDLE, stepAbsence, type AbsenceState } from '@/lib/game/absence-pause';
 import FiveReportScreen from '@/components/isotropy/screens/five-report';
-import { measuredRowsFor } from '@/lib/isotropy/five-report-model';
+import { measuredRowsFor, practiceVerdictFor, resultVerdictFor } from '@/lib/isotropy/five-report-model';
 
 /** The steps of this flow, in order. */
 export type IsotropyFlowStep =
@@ -101,6 +103,14 @@ function ExitButton({ onExit, label = 'Exit' }: { onExit: () => void; label?: st
   );
 }
 
+/**
+ * The seven balance activities, every level: the landing deck card already
+ * shows the film, the name and what to do, so the poster screen (story,
+ * "Start …" button, share row) is skipped and the flow opens on the intake.
+ */
+const SKIPS_POSTER =
+  /^(stapu-champion|kathak-chakkar|mango-season|monsoon-lane|shikara-dal-lake|tea-garden-darjeeling|boulders-hampi|walk-speed|four-stage-balance|arm-curl|push-up-test)-l\d$/;
+
 /** The root every step renders inside, so the scoped Isotropy styles apply. */
 function Frame({ children }: { children: React.ReactNode }): React.ReactElement {
   return (
@@ -126,6 +136,9 @@ export function IsotropyFlowShell({ config }: IsotropyFlowShellProps): React.Rea
   const [absencePaused, setAbsencePaused] = useState(false);
   /** Bumped by "Try again" so the GameLayer remounts with a fresh round. */
   const [round, setRound] = useState(0);
+  // Which instruction card is up and whether its clock runs, for a 3D
+  // demonstration that plays one card at a time (others ignore it).
+  const [deckState, setDeckState] = useState<{ card: number; running: boolean } | null>(null);
 
   const pauseButtonRef = useRef<HTMLButtonElement>(null);
   const absenceRef = useRef<AbsenceState>(ABSENCE_IDLE);
@@ -182,6 +195,38 @@ export function IsotropyFlowShell({ config }: IsotropyFlowShellProps): React.Rea
     cameraAskedRef.current = true;
     void requestCamera();
   }, [step, cameraStatus, requestCamera]);
+
+  // ── warm the 3D demonstration's body, off the critical path ───────────
+  // Only for an activity that actually shows one, and only while the poster
+  // or intake screen is up — well before the instructions deck needs it, and
+  // idle so it never competes with the camera/MediaPipe screens right after.
+  useEffect(() => {
+    if (!showsDemonstration(config.id)) return;
+    if (step !== 'poster' && step !== 'intake') return;
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (h: number) => void;
+    };
+    let cancelled = false;
+    const warm = (): void => {
+      if (cancelled) return;
+      void import('@/components/games/shared/instruction-scene/prefetch')
+        .then((m) => m.prefetchDemonstration(config.id))
+        .catch(() => undefined);
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const h = win.requestIdleCallback(warm, { timeout: 3000 });
+      return () => {
+        cancelled = true;
+        win.cancelIdleCallback?.(h);
+      };
+    }
+    const t = window.setTimeout(warm, 1500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
+  }, [step, config.id]);
 
   // ── pause, resume, detour ──────────────────────────────────────────────
   const handlePause = useCallback(() => {
@@ -282,6 +327,16 @@ export function IsotropyFlowShell({ config }: IsotropyFlowShellProps): React.Rea
 
   // ── render ─────────────────────────────────────────────────────────────
   if (step === 'poster') {
+    // The intake decision reads localStorage, so it is made after mount; the
+    // film holds the screen for that one frame instead of the poster.
+    if (SKIPS_POSTER.test(config.id)) {
+      return (
+        <Frame>
+          <ActivityPreview gameId={config.id} video={media?.video} poster={media?.poster} />
+          <AdvanceOnMount onAdvance={handleEnter} />
+        </Frame>
+      );
+    }
     return (
       <div className="min-h-screen bg-[#0A0E17]">
         <PosterBriefingLayer
@@ -316,10 +371,14 @@ export function IsotropyFlowShell({ config }: IsotropyFlowShellProps): React.Rea
     const deck = buildActivityDeck(config.id);
     return (
       <Frame>
-        <ActivityPreview gameId={config.id} video={media?.video} poster={media?.poster} dim={0.42} />
+        {showsDemonstration(config.id) ? (
+          <DemonstrationBackdrop gameId={config.id} film={media?.video} poster={media?.poster} deck={deckState} />
+        ) : (
+          <ActivityPreview gameId={config.id} video={media?.video} poster={media?.poster} dim={0.42} />
+        )}
         <ExitButton onExit={handleExit} />
         {deck ? (
-          <InstructionCards cards={deck} onDone={() => setStep('camera')} />
+          <InstructionCards cards={deck} onDone={() => setStep('camera')} onDeckChange={setDeckState} />
         ) : (
           <AdvanceOnMount onAdvance={() => setStep('camera')} />
         )}
@@ -368,10 +427,14 @@ export function IsotropyFlowShell({ config }: IsotropyFlowShellProps): React.Rea
         {detour.stage === 'reading' && (
           <div className="absolute inset-0 z-[65] overflow-y-auto" style={{ background: 'var(--bg)' }}>
             <div className="relative" style={{ minHeight: '100%' }}>
-              <ActivityPreview gameId={config.id} video={media?.video} poster={media?.poster} dim={0.42} />
+              {showsDemonstration(config.id) ? (
+                <DemonstrationBackdrop gameId={config.id} film={media?.video} poster={media?.poster} deck={deckState} />
+              ) : (
+                <ActivityPreview gameId={config.id} video={media?.video} poster={media?.poster} dim={0.42} />
+              )}
               <ExitButton onExit={handleDetourCancel} label="Back to the pause menu" />
               {deck ? (
-                <InstructionCards cards={deck} onDone={handleDetourReadDone} />
+                <InstructionCards cards={deck} onDone={handleDetourReadDone} onDeckChange={setDeckState} />
               ) : (
                 <AdvanceOnMount onAdvance={handleDetourReadDone} />
               )}
@@ -429,6 +492,8 @@ export function IsotropyFlowShell({ config }: IsotropyFlowShellProps): React.Rea
         score={inputs?.score ?? null}
         musculage={inputs?.muscleAge ?? null}
         rows={measuredRowsFor(config.id, result.rawData)}
+        practice={practiceVerdictFor(config.id, result.rawData)}
+        result={resultVerdictFor(config.id, result.rawData)}
         onRetake={handleRetake}
         onHome={handleExit}
         next={next}

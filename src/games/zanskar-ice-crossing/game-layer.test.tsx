@@ -228,10 +228,10 @@ describe('zanskar-ice-crossing GameLayer (component level)', () => {
     expect(GL_SRC).toMatch(/ceilings:\s*\{\s*base:\s*TEN_WORLDS_BASE_CEILING,\s*bonus:\s*BONUS_CEILING,\s*total:\s*TOTAL_CEILING/);
   });
 
-  it('G7: the fun layer respects prefers-reduced-motion (glow, particles, act banner) and the wind overlay holds still', () => {
+  it('G7: the fun layer respects prefers-reduced-motion (glow, particles) and the wind overlay holds still; the act banner only drops its glow, never itself', () => {
     expect(GL_SRC).toContain('prefers-reduced-motion');
     expect(GL_SRC).toContain('if (!reducedMotionRef.current)');
-    expect(GL_SRC).toMatch(/!reducedMotion\s*&&/);
+    expect(GL_SRC).toContain('style={reducedMotion ? undefined : { textShadow:');
     const ui = fs.readFileSync(path.resolve(__dirname, 'ui.ts'), 'utf8');
     expect(ui).toContain('prefers-reduced-motion');
   });
@@ -240,12 +240,15 @@ describe('zanskar-ice-crossing GameLayer (component level)', () => {
     const sizes = Array.from(GL_SRC.matchAll(/text-\[(\d+)px\]/g)).map((m) => Number(m[1]));
     const small = sizes.filter((n) => n < 18);
     expect(small).toEqual([11]); // the debug <pre>, exempt
-    expect(GL_SRC).toMatch(/text-\[11px\][^"]*text-\[#7CFFB2\]/);
+    expect(GL_SRC).toMatch(/text-\[11px\][^"]*text-accent-green/);
   });
 
   it('G6: the camera-error and pose-lost banners are not red-only (amber text + icon + wording)', () => {
     expect(GL_SRC).not.toMatch(/text-red-|bg-red-/);
-    expect(GL_SRC).toContain('Come back into view');
+    // The pose-lost wording is now the shared GameMessageSlot tier-1 message
+    // (see game-message.ts's trackingLostMessage()) rather than a bespoke
+    // per-activity string.
+    expect(GL_SRC).toContain('trackingLostMessage()');
     expect(GL_SRC).toContain('⚠');
   });
 

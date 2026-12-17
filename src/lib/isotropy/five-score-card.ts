@@ -55,6 +55,65 @@ import { computeGaurDanceScore } from '@/games/gaur-dance-bastar/scoring';
 import type { RawGameData as GaurRaw } from '@/games/gaur-dance-bastar/types';
 import { computeKandiBearersScore } from '@/games/kandi-bearers-kedarnath/scoring';
 import type { RawGameData as KandiRaw } from '@/games/kandi-bearers-kedarnath/types';
+import { computeStapuL1Score } from '@/games/stapu-champion-l1/scoring';
+import type { RawGameData as StapuL1Raw } from '@/games/stapu-champion-l1/types';
+import { computeStapuL2Score } from '@/games/stapu-champion-l2/scoring';
+import type { RawGameData as StapuL2Raw } from '@/games/stapu-champion-l2/types';
+import { computeStapuL3Score } from '@/games/stapu-champion-l3/scoring';
+import type { RawGameData as StapuL3Raw } from '@/games/stapu-champion-l3/types';
+import { stapuTakeaway } from '@/lib/stapu/stapu-report';
+import { computeKathakChakkarL1Score } from '@/games/kathak-chakkar-l1/scoring';
+import type { RawGameData as KathakL1Raw } from '@/games/kathak-chakkar-l1/types';
+import { computeKathakChakkarL2Score } from '@/games/kathak-chakkar-l2/scoring';
+import type { RawGameData as KathakL2Raw } from '@/games/kathak-chakkar-l2/types';
+import { computeKathakChakkarL3Score } from '@/games/kathak-chakkar-l3/scoring';
+import type { RawGameData as KathakL3Raw } from '@/games/kathak-chakkar-l3/types';
+import { kathakTakeaway } from '@/lib/kathak/kathak-report';
+import { computeMangoSeasonL1Score } from '@/games/mango-season-l1/scoring';
+import type { RawGameData as MangoSeasonL1Raw } from '@/games/mango-season-l1/types';
+import { computeMangoSeasonL2Score } from '@/games/mango-season-l2/scoring';
+import type { RawGameData as MangoSeasonL2Raw } from '@/games/mango-season-l2/types';
+import { computeMangoSeasonL3Score } from '@/games/mango-season-l3/scoring';
+import type { RawGameData as MangoSeasonL3Raw } from '@/games/mango-season-l3/types';
+import { mangoTakeaway } from '@/lib/mango-season/mango-report';
+import { computeMonsoonLaneL1Score } from '@/games/monsoon-lane-l1/scoring';
+import type { RawGameData as MonsoonLaneL1Raw } from '@/games/monsoon-lane-l1/types';
+import { computeMonsoonLaneL2Score } from '@/games/monsoon-lane-l2/scoring';
+import type { RawGameData as MonsoonLaneL2Raw } from '@/games/monsoon-lane-l2/types';
+import { computeMonsoonLaneL3Score } from '@/games/monsoon-lane-l3/scoring';
+import type { RawGameData as MonsoonLaneL3Raw } from '@/games/monsoon-lane-l3/types';
+import { marchTakeaway } from '@/lib/monsoon-lane/monsoon-march-report';
+import { computeShikaraDalLakeL1Score } from '@/games/shikara-dal-lake-l1/scoring';
+import type { RawGameData as ShikaraDalLakeL1Raw } from '@/games/shikara-dal-lake-l1/types';
+import { computeShikaraDalLakeL2Score } from '@/games/shikara-dal-lake-l2/scoring';
+import type { RawGameData as ShikaraDalLakeL2Raw } from '@/games/shikara-dal-lake-l2/types';
+import { computeShikaraDalLakeL3Score } from '@/games/shikara-dal-lake-l3/scoring';
+import type { RawGameData as ShikaraDalLakeL3Raw } from '@/games/shikara-dal-lake-l3/types';
+import { shikaraTakeaway } from '@/lib/shikara/shikara-report';
+import { computeTeaGardenL1Score } from '@/games/tea-garden-darjeeling-l1/scoring';
+import type { RawGameData as TeaGardenL1Raw } from '@/games/tea-garden-darjeeling-l1/types';
+import { computeTeaGardenL2Score } from '@/games/tea-garden-darjeeling-l2/scoring';
+import type { RawGameData as TeaGardenL2Raw } from '@/games/tea-garden-darjeeling-l2/types';
+import { computeTeaGardenL3Score } from '@/games/tea-garden-darjeeling-l3/scoring';
+import type { RawGameData as TeaGardenL3Raw } from '@/games/tea-garden-darjeeling-l3/types';
+import { teaTakeaway } from '@/lib/tea-garden/tea-report';
+import { computeHampiL1Score } from '@/games/boulders-hampi-l1/scoring';
+import type { RawGameData as HampiL1Raw } from '@/games/boulders-hampi-l1/types';
+import { computeHampiL2Score } from '@/games/boulders-hampi-l2/scoring';
+import type { RawGameData as HampiL2Raw } from '@/games/boulders-hampi-l2/types';
+import { hampiTakeaway } from '@/lib/hampi/hampi-report';
+import { computeWalkL2Score } from '@/games/walk-speed-l2/scoring';
+import type { RawGameData as WalkL2Raw } from '@/games/walk-speed-l2/types';
+import { computeWalkL3Score } from '@/games/walk-speed-l3/scoring';
+import type { RawGameData as WalkL3Raw } from '@/games/walk-speed-l3/types';
+import { walkL2Takeaway, walkL3Takeaway } from '@/lib/walk-speed/walk-report';
+import { computeFsbL1Score } from '@/games/four-stage-balance-l1/scoring';
+import type { RawGameData as FsbL1Raw } from '@/games/four-stage-balance-l1/types';
+import { computeFsbL2Score } from '@/games/four-stage-balance-l2/scoring';
+import type { RawGameData as FsbL2Raw } from '@/games/four-stage-balance-l2/types';
+import { computeFsbL3Score } from '@/games/four-stage-balance-l3/scoring';
+import type { RawGameData as FsbL3Raw } from '@/games/four-stage-balance-l3/types';
+import { fsbL1Takeaway, fsbL2Takeaway, fsbL3Takeaway } from '@/lib/four-stage/fsb-report';
 
 /** What the shell passes to ActivityScoreCard. */
 export interface ScoreCardInputs {
@@ -372,6 +431,132 @@ const ADAPTERS: Record<string, Adapter> = {
         tip: fix ? 'Lift the shoulders all the way and keep the arms hanging still.' : 'Pause for a beat at the top of each shrug.',
       };
     },
+  },
+  'stapu-champion-l1': {
+    eventNoun: 'taps',
+    score: (raw, age) => computeStapuL1Score(raw as unknown as StapuL1Raw, age),
+    takeaway: (raw) => stapuTakeaway(1, raw),
+  },
+  'stapu-champion-l2': {
+    eventNoun: 'reaches',
+    score: (raw, age) => computeStapuL2Score(raw as unknown as StapuL2Raw, age),
+    takeaway: (raw) => stapuTakeaway(2, raw),
+  },
+  'stapu-champion-l3': {
+    eventNoun: 'landings',
+    score: (raw, age) => computeStapuL3Score(raw as unknown as StapuL3Raw, age),
+    takeaway: (raw) => stapuTakeaway(3, raw),
+  },
+  'kathak-chakkar-l1': {
+    eventNoun: 'turns',
+    score: (raw, age) => computeKathakChakkarL1Score(raw as unknown as KathakL1Raw, age),
+    takeaway: (raw) => kathakTakeaway(1, raw),
+  },
+  'kathak-chakkar-l2': {
+    eventNoun: 'turns',
+    score: (raw, age) => computeKathakChakkarL2Score(raw as unknown as KathakL2Raw, age),
+    takeaway: (raw) => kathakTakeaway(2, raw),
+  },
+  'kathak-chakkar-l3': {
+    eventNoun: 'turns',
+    score: (raw, age) => computeKathakChakkarL3Score(raw as unknown as KathakL3Raw, age),
+    takeaway: (raw) => kathakTakeaway(3, raw),
+  },
+  'mango-season-l1': {
+    eventNoun: 'mangoes',
+    score: (raw, age) => computeMangoSeasonL1Score(raw as unknown as MangoSeasonL1Raw, age),
+    takeaway: (raw) => mangoTakeaway(1, raw),
+  },
+  'mango-season-l2': {
+    eventNoun: 'mangoes',
+    score: (raw, age) => computeMangoSeasonL2Score(raw as unknown as MangoSeasonL2Raw, age),
+    takeaway: (raw) => mangoTakeaway(2, raw),
+  },
+  'mango-season-l3': {
+    eventNoun: 'mangoes',
+    score: (raw, age) => computeMangoSeasonL3Score(raw as unknown as MangoSeasonL3Raw, age),
+    takeaway: (raw) => mangoTakeaway(3, raw),
+  },
+  'monsoon-lane-l1': {
+    eventNoun: 'steps',
+    score: (raw, age) => computeMonsoonLaneL1Score(raw as unknown as MonsoonLaneL1Raw, age),
+    takeaway: (raw) => marchTakeaway(1, raw),
+  },
+  'monsoon-lane-l2': {
+    eventNoun: 'steps',
+    score: (raw, age) => computeMonsoonLaneL2Score(raw as unknown as MonsoonLaneL2Raw, age),
+    takeaway: (raw) => marchTakeaway(2, raw),
+  },
+  'monsoon-lane-l3': {
+    eventNoun: 'steps',
+    score: (raw, age) => computeMonsoonLaneL3Score(raw as unknown as MonsoonLaneL3Raw, age),
+    takeaway: (raw) => marchTakeaway(3, raw),
+  },
+  'shikara-dal-lake-l1': {
+    eventNoun: 'strokes',
+    score: (raw, age) => computeShikaraDalLakeL1Score(raw as unknown as ShikaraDalLakeL1Raw, age),
+    takeaway: (raw) => shikaraTakeaway(1, raw),
+  },
+  'shikara-dal-lake-l2': {
+    eventNoun: 'strokes',
+    score: (raw, age) => computeShikaraDalLakeL2Score(raw as unknown as ShikaraDalLakeL2Raw, age),
+    takeaway: (raw) => shikaraTakeaway(2, raw),
+  },
+  'shikara-dal-lake-l3': {
+    eventNoun: 'strokes',
+    score: (raw, age) => computeShikaraDalLakeL3Score(raw as unknown as ShikaraDalLakeL3Raw, age),
+    takeaway: (raw) => shikaraTakeaway(3, raw),
+  },
+  'tea-garden-darjeeling-l1': {
+    eventNoun: 'plucks',
+    score: (raw, age) => computeTeaGardenL1Score(raw as unknown as TeaGardenL1Raw, age),
+    takeaway: (raw) => teaTakeaway(1, raw),
+  },
+  'tea-garden-darjeeling-l2': {
+    eventNoun: 'plucks',
+    score: (raw, age) => computeTeaGardenL2Score(raw as unknown as TeaGardenL2Raw, age),
+    takeaway: (raw) => teaTakeaway(2, raw),
+  },
+  'tea-garden-darjeeling-l3': {
+    eventNoun: 'plucks',
+    score: (raw, age) => computeTeaGardenL3Score(raw as unknown as TeaGardenL3Raw, age),
+    takeaway: (raw) => teaTakeaway(3, raw),
+  },
+  'boulders-hampi-l1': {
+    eventNoun: 'landings',
+    score: (raw, age) => computeHampiL1Score(raw as unknown as HampiL1Raw, age),
+    takeaway: (raw) => hampiTakeaway(1, raw),
+  },
+  'boulders-hampi-l2': {
+    eventNoun: 'landings',
+    score: (raw, age) => computeHampiL2Score(raw as unknown as HampiL2Raw, age),
+    takeaway: (raw) => hampiTakeaway(2, raw),
+  },
+  // Level 1 is practice and has no adapter (no score card, straight to the report).
+  'walk-speed-l2': {
+    eventNoun: 'walks',
+    score: (raw, age) => computeWalkL2Score(raw as unknown as WalkL2Raw, age),
+    takeaway: (raw) => walkL2Takeaway(raw),
+  },
+  'walk-speed-l3': {
+    eventNoun: 'walks',
+    score: (raw, age) => computeWalkL3Score(raw as unknown as WalkL3Raw, age),
+    takeaway: (raw) => walkL3Takeaway(raw),
+  },
+  'four-stage-balance-l1': {
+    eventNoun: 'stances',
+    score: (raw, age) => computeFsbL1Score(raw as unknown as FsbL1Raw, age),
+    takeaway: (raw) => fsbL1Takeaway(raw),
+  },
+  'four-stage-balance-l2': {
+    eventNoun: 'stances',
+    score: (raw, age) => computeFsbL2Score(raw as unknown as FsbL2Raw, age),
+    takeaway: (raw) => fsbL2Takeaway(raw),
+  },
+  'four-stage-balance-l3': {
+    eventNoun: 'holds',
+    score: (raw, age) => computeFsbL3Score(raw as unknown as FsbL3Raw, age),
+    takeaway: (raw) => fsbL3Takeaway(raw),
   },
 };
 

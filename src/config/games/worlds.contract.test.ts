@@ -69,7 +69,7 @@ describe.each(WORLDS)('world contract — $slug', (w) => {
   it('every sprite id referenced by layers, goal, cosmetics and the collectible exists', () => {
     const ids = new Set(Object.keys(w.scene.sprites));
     const used: string[] = [w.scene.collectible.spriteId, ...Object.values(w.scene.cosmetics).map((c) => c.sprite)];
-    for (const k of ['you', 'foe', 'mid'] as const) { const v = w.scene.goal[k]; if (v) used.push(v); }
+    if (w.scene.goal) for (const k of ['you', 'foe', 'mid'] as const) { const v = w.scene.goal[k]; if (v) used.push(v); }
     for (const l of w.scene.backdrop) if (l.kind === 'props') for (const it of l.items) used.push(it.sprite);
     for (const id of used) expect(ids.has(id)).toBe(true);
   });
@@ -89,7 +89,7 @@ describe.each(WORLDS)('world contract — $slug', (w) => {
       expect(l.alpha).toBeLessThanOrEqual(cap);
       if (l.kind !== 'sky' && l.kind !== 'lights') expect(l.band).not.toBe('top');
     }
-    expect(w.scene.goal.band).not.toBe('top');
+    if (w.scene.goal) expect(w.scene.goal.band).not.toBe('top');
   });
 
   it('flicker is at most 2 Hz and captions are encouraging', () => {
@@ -154,5 +154,156 @@ describe.each(WORLDS)('world contract — $slug', (w) => {
     expect(src).not.toContain('#00E5CC');
     expect(src).not.toMatch(/particles\.update\(16\)/);
     expect(src).toContain('world?.frame(');
+  });
+
+  // House treatment (see FIVE-GAMES-UI-PROMPT): the one message slot and the
+  // one safety line, same as the world runtime above — one shared system per
+  // concern, not a per-activity copy. Hex-literal, message-slot, chip-shell,
+  // tabular-nums, reduced-motion and inertness checks each have their own
+  // dedicated test file under components/games/shared/ — not duplicated here.
+  it('the game layer uses the shared GameMessageSlot and PlaySafetyLine', () => {
+    const src = fs.readFileSync(path.resolve(__dirname, `../../components/games/${w.layerFile}/game-layer.tsx`), 'utf8');
+    expect(src).toContain('<GameMessageSlot');
+    expect(src).toContain('<PlaySafetyLine');
+  });
+});
+
+// Nagada Duel only — the in-play story/act-cross-fade layer this prompt adds.
+// Standalone (not inside describe.each above) so it never asserts anything
+// about the other four games' worlds, which don't carry this layer yet.
+describe('world contract — nagada-duel in-play story layer', () => {
+  const src = fs.readFileSync(path.resolve(__dirname, '../../components/games/nagada-duel/game-layer.tsx'), 'utf8');
+
+  it('uses the shared ActCard and ProgressStrip instead of a plain banner or a second fire number', () => {
+    expect(src).toContain('<ActCard');
+    expect(src).toContain('<ProgressStrip');
+    expect(src).not.toMatch(/fireToward/);
+  });
+
+  it('sources its copy from nagada-duel.narrative.ts, not literal English in the game layer', () => {
+    expect(src).toContain("from '@/config/games/nagada-duel.narrative'");
+    expect(src).not.toContain('The crowd stirs.');
+  });
+});
+
+// Kabaddi Raiders of Haryana only — the in-play story/act-cross-fade layer
+// this prompt adds. Standalone so it never asserts anything about the other
+// four games' worlds.
+describe('world contract — kabaddi-raiders-haryana in-play story layer', () => {
+  const src = fs.readFileSync(path.resolve(__dirname, '../../components/games/kabaddi-raiders-haryana/game-layer.tsx'), 'utf8');
+
+  it('uses the shared ActCard and ProgressStrip instead of a plain banner or a growing defender counter', () => {
+    expect(src).toContain('<ActCard');
+    expect(src).toContain('<ProgressStrip');
+    expect(src).not.toMatch(/defendersSlipped/);
+  });
+
+  it('sources its copy from kabaddi-raiders-haryana.narrative.ts, not literal English in the game layer', () => {
+    expect(src).toContain("from '@/config/games/kabaddi-raiders-haryana.narrative'");
+    expect(src).not.toContain('The floodlights come on over the ground.');
+    expect(src).not.toContain("speak('Raid point!'");
+  });
+
+  it('resolves the raid stake on gameEnd via the shared renderer, never a hard-coded card timing', () => {
+    expect(src).toContain('world?.renderer.freezeGoal()');
+  });
+});
+
+// Bihu Boat Race only — the in-play story/act-cross-fade layer this prompt
+// adds. Standalone so it never asserts anything about the other four games'
+// worlds.
+describe('world contract — bihu-boat-race in-play story layer', () => {
+  const src = fs.readFileSync(path.resolve(__dirname, '../../components/games/bihu-boat-race/game-layer.tsx'), 'utf8');
+
+  it('uses the shared ActCard and ProgressStrip instead of a plain banner or a second rival number', () => {
+    expect(src).toContain('<ActCard');
+    expect(src).toContain('<ProgressStrip');
+    expect(src).not.toMatch(/rivalAheadBy/);
+  });
+
+  it('sources its copy from bihu-boat-race.narrative.ts, not literal English in the game layer', () => {
+    expect(src).toContain("from '@/config/games/bihu-boat-race.narrative'");
+    expect(src).not.toContain('The river widens ahead.');
+    expect(src).not.toContain("speak('A river reed, tied onto the cord!'");
+  });
+
+  it('resolves the rival stake on gameEnd via the shared renderer, never a hard-coded card timing', () => {
+    expect(src).toContain('world?.renderer.freezeGoal()');
+  });
+
+  it('never renders the rival as a bare number, and never narrates it', () => {
+    expect(src).not.toMatch(/Rival ahead by/);
+    expect(src).not.toMatch(/rivalFinishLine/);
+  });
+});
+
+// Bhangra Kickback only — the in-play story/act-cross-fade layer this prompt
+// adds. Standalone so it never asserts anything about the other four games'
+// worlds.
+describe('world contract — bhangra-kickback in-play story layer', () => {
+  const src = fs.readFileSync(path.resolve(__dirname, '../../components/games/bhangra-kickback/game-layer.tsx'), 'utf8');
+
+  it('uses the shared ActCard and ProgressStrip instead of a plain banner or a second row number', () => {
+    expect(src).toContain('<ActCard');
+    expect(src).toContain('<ProgressStrip');
+    expect(src).not.toMatch(/rowIndex|rowsRemaining/);
+  });
+
+  it('sources its copy from bhangra-kickback.narrative.ts, not literal English in the game layer', () => {
+    expect(src).toContain("from '@/config/games/bhangra-kickback.narrative'");
+    expect(src).not.toContain('A new part of the practice begins.');
+    expect(src).not.toContain("speak('Let\\'s dance!'");
+  });
+
+  it('resolves the row stake on gameEnd via the shared renderer, never a hard-coded card timing', () => {
+    expect(src).toContain('world?.renderer.freezeGoal()');
+  });
+});
+
+// The Zanskar Ice Crossing only — the in-play story layer: act cards, the continuous light ramp
+// under the scene and the live frost over it, both through the shared world runtime's `painter`
+// hook (no new scene system). Standalone so it never asserts anything about the other worlds.
+describe('world contract — zanskar-ice-crossing in-play story layer', () => {
+  const src = fs.readFileSync(path.resolve(__dirname, '../../components/games/zanskar-ice-crossing/game-layer.tsx'), 'utf8');
+
+  it('uses the shared ActCard instead of the old centre-screen act banner', () => {
+    expect(src).toContain('<ActCard');
+    expect(src).not.toMatch(/currentAct\.label/);
+  });
+
+  it('sources its copy from zanskar-ice-crossing.narrative.ts, not literal English in the game layer', () => {
+    expect(src).toContain("from '@/config/games/zanskar-ice-crossing.narrative'");
+    expect(src).not.toContain('The light changes on the ice.');
+    expect(src).not.toContain("let\'s cross the ice");
+  });
+
+  it('extends the shared world runtime (painter + progress hooks) rather than adding a scene system', () => {
+    expect(src).toContain('painter: gorge');
+    expect(src).toContain('progress: runProgressNow');
+    expect(src).toContain('collectBurst: false');
+  });
+
+  it('the world runtime still spawns, draws and survives a full 30 s run with the gorge painter attached', async () => {
+    const { createGorgePainter } = await import('@/components/games/zanskar-ice-crossing/gorge-painter');
+    const { ZANSKAR_FROST, ZANSKAR_LIGHT } = await import('./zanskar-ice-crossing.scene');
+    const bus = new GameEventBus();
+    let t = 0;
+    const world = createWorldRuntime({
+      bus, scene: ZANSKAR_ICE_CROSSING_THEME.scene, particles: new ParticlePool(48), reducedMotion: () => false,
+      sceneEnabled: true, getJoint: () => ({ x: 0.5, y: 0.5 }), cosmeticSeed: 7,
+      progress: () => t / 30000,
+      painter: createGorgePainter({ light: ZANSKAR_LIGHT, frost: ZANSKAR_FROST, hipLineDown: () => t % 6000 < 2000, liveLiftFrac: () => 0.5 }),
+      collectBurst: false,
+    });
+    const { ctx } = makeFakeCtx();
+    world.start(0);
+    for (t = 0; t < 30000; t += 16) {
+      if (t === 20000) bus.emit('specialStart', { specialId: 'frozen-crossing', durationMs: 8000 });
+      if (t === 28000) bus.emit('specialEnd', { specialId: 'frozen-crossing' });
+      if (t % 1000 === 0) bus.emit('repScored', { cueId: `base-${t}` });
+      world.frame(ctx, 375, 812, t);
+    }
+    expect(world.stats().frames).toBeGreaterThan(1800);
+    world.dispose();
   });
 });

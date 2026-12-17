@@ -1,0 +1,479 @@
+
+ RUN  v4.1.11 C:/Users/BILAL BUDDI/OneDrive/Documents/Kriya_ninja_move_2/Kriya_ninja_move
+
+ ✓ src/components/games/shared/instruction-scene/__tests__/zanskar-ice-crossing-anatomy.test.ts > zanskar-ice-crossing clip · the bridge march (the clip's own authored data) > once each card's bridge is formed, the bridge lift never changes 354ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/bhangra-kickback-anatomy.test.ts > bhangra-kickback clip · the clip's own authored data > the trunk chain (pelvis/spine/chest/neck/head) is never posed at any key 1154ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/bhangra-kickback-anatomy.test.ts > bhangra-kickback clip · the clip's own authored data > no key is thrown or dropped: every ease is smooth or a dense linear path 365ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/zanskar-ice-crossing-anatomy.test.ts > zanskar-ice-crossing clip · the bridge march (the clip's own authored data) > cards 1 and 2 start flat and lift into the bridge; no other card is ever flat 2ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/zanskar-ice-crossing-anatomy.test.ts > zanskar-ice-crossing clip · the bridge march (the clip's own authored data) > only one leg moves at a time: during a march the other leg is exactly the planted bridge leg 1928ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/zanskar-ice-crossing-anatomy.test.ts > zanskar-ice-crossing clip · the bridge march (the clip's own authored data) > marches alternate left, right, left... across the whole deck, left first 0ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/zanskar-ice-crossing-anatomy.test.ts > zanskar-ice-crossing clip · the bridge march (the clip's own authored data) > the torso chain (pelvis/spine/chest/neck) is never posed at any key; the head is one constant 380ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/zanskar-ice-crossing-anatomy.test.ts > zanskar-ice-crossing clip · the bridge march (the clip's own authored data) > the arms are posed identically at every key: constant, never animated 340ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/zanskar-ice-crossing-anatomy.test.ts > zanskar-ice-crossing clip · the bridge march (the clip's own authored data) > bodyPitch and rootDrop are one constant, and no key sets a pelvis roll 73ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/zanskar-ice-crossing-anatomy.test.ts > zanskar-ice-crossing clip · the bridge march (the clip's own authored data) > a march really lifts the knee (the checks above are not vacuous) 0ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/zanskar-ice-crossing-anatomy.test.ts > zanskar-ice-crossing clip · the bridge march (the clip's own authored data) > stillAtMs falls inside the first march's top hold 1ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/bhangra-kickback-anatomy.test.ts > bhangra-kickback clip · the clip's own authored data > the pelvis only ever shifts toward the standing foot, never past 0.045 (sampled every 10 ms) 1285ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/bhangra-kickback-anatomy.test.ts > bhangra-kickback clip · the clip's own authored data > the kicking leg is fully shifted over the standing foot before the foot leaves the floor, and until it is back 7ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/bhangra-kickback-anatomy.test.ts > bhangra-kickback clip · the clip's own authored data > kicks alternate right then left within every chapter, right first 4ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/bhangra-kickback-anatomy.test.ts > bhangra-kickback clip · the clip's own authored data > every kick lowers (lower + set down) more slowly than it rises (bend + kick back) 1ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/bhangra-kickback-anatomy.test.ts > bhangra-kickback clip · the clip's own authored data > stillAtMs falls inside a real top hold, not a transition 1ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/bhangra-kickback-anatomy.test.ts > bhangra-kickback clip · the clip's own authored data > every chapter starts and ends in the start pose (feet down, weight centred) 15ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/bhangra-kickback-anatomy.test.ts > bhangra-kickback clip · the clip's own authored data > in the start pose the two sides are mirror images (the solver mirrors abduction and twist) 3ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/bhangra-kickback-anatomy.test.ts > bhangra-kickback clip · the clip's own authored data > the hold at the top is actually a hold: nothing moves between its two keys 2ms
+stdout | src/components/games/shared/instruction-scene/__tests__/nagada-duel-physical-rules.test.ts > nagada-duel · Step 8 physical-rules gate (real rig, real solver) > runs the full 50ms sweep and prints + asserts the pass/fail table
+
+=== Nagada Duel plank — Step 8 physical-rules table ===
+[FAIL (known gap — see clip header)] 1. No bone below floor
+        40 samples below floor, worst y=-0.2258 — e.g. [{"t":1500,"joint":"wristL","y":-0.018547399705707845},{"t":1550,"joint":"wristL","y":-0.023071955603518796},{"t":1600,"joint":"wristL","y":-0.014681805775261389}]
+[FAIL (known gap — see clip header)] 2. Supporting hand/forearm within 1cm of intended floor contact
+        28 offending samples — e.g. [{"t":1350,"side":"R","family":"forearms","offset":0.28325699693047623},{"t":1400,"side":"R","family":"forearms","offset":0.2678102792082534},{"t":1450,"side":"R","family":"forearms","offset":0.22778192176583664}]
+[FAIL (known gap — see clip header)] 3. Wrist-under-shoulder (HANDS) / elbow-under-shoulder (FOREARMS) within 3cm horizontal
+        18 offending samples — e.g. [{"t":1350,"side":"R","family":"forearms","offset":0.05543775898086992},{"t":1400,"side":"R","family":"forearms","offset":0.05241680329534269},{"t":1450,"side":"R","family":"forearms","offset":0.04458807251985961}]
+[FAIL (known gap — see clip header)] 4. shoulder-hip-ankle angle >= 170 deg
+        worst angle 162.87 deg at t=1400ms
+[FAIL (known gap — see clip header)] 5. Toe position fixed (<= 1.2cm drift from t=0)
+        max drift 6.05cm — 112 offending samples, e.g. [{"t":1450,"offset":0.012305313768933913},{"t":1500,"offset":0.024284249516576078},{"t":1550,"offset":0.037164028082295866}]
+========================================================
+
+
+ ✓ src/components/games/shared/instruction-scene/__tests__/nagada-duel-physical-rules.test.ts > nagada-duel · Step 8 physical-rules gate (real rig, real solver) > runs the full 50ms sweep and prints + asserts the pass/fail table 359ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/nagada-duel-anatomy.test.ts > nagada-duel clip · one arm at a time (the clip's own authored data) > the two held families are actually distinct (the test below is not vacuous) 4ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/nagada-duel-anatomy.test.ts > nagada-duel clip · one arm at a time (the clip's own authored data) > never lets both arms be mid-flex at the same instant, sampled every 10 ms across all 12700 ms 9ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/nagada-duel-anatomy.test.ts > nagada-duel clip · one arm at a time (the clip's own authored data) > actually visits MID somewhere (the invariant above is not trivially satisfied by never moving) 1ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/nagada-duel-anatomy.test.ts > nagada-duel clip · one arm at a time (the clip's own authored data) > every drop/press transition ends with BOTH arms matching the destination family (the torso actually settles) 17ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/nagada-duel-anatomy.test.ts > nagada-duel clip · geometry (real body, real solver) > the HANDS and FOREARMS holds are left-right symmetric 3ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/nagada-duel-anatomy.test.ts > nagada-duel clip · geometry (real body, real solver) > no sag, no pike, no twist — structural, not tuned > keeps shoulders and hips level (no twist, no hike) at every sampled instant 86ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/kabaddi-raiders-haryana-anatomy.test.ts > kabaddi-raiders-haryana clip · both legs always move together (the clip's own authored data) > kneeL/kneeR and hipL/hipR flex are identical at every sampled instant, every 10ms across 6500ms 12ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/kabaddi-raiders-haryana-anatomy.test.ts > kabaddi-raiders-haryana clip · both legs always move together (the clip's own authored data) > the torso chain (pelvis/spine/chest/neck/head) is never posed at any key — the position-drift guard 2ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/kabaddi-raiders-haryana-anatomy.test.ts > kabaddi-raiders-haryana clip · both legs always move together (the clip's own authored data) > the arms (shoulders/elbows) are posed identically at every key — constant, never animated 2ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/kabaddi-raiders-haryana-anatomy.test.ts > kabaddi-raiders-haryana clip · both legs always move together (the clip's own authored data) > bodyPitch and rootDrop are the same constant at every key (nothing but the legs ever moves) 2ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/kabaddi-raiders-haryana-anatomy.test.ts > kabaddi-raiders-haryana clip · both legs always move together (the clip's own authored data) > the two reps are actually distinct from rest (the symmetry test above is not vacuous) 1ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/kabaddi-raiders-haryana-anatomy.test.ts > kabaddi-raiders-haryana clip · both legs always move together (the clip's own authored data) > stillAtMs falls inside a real hold window, not a transition 0ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/kabaddi-raiders-haryana-anatomy.test.ts > kabaddi-raiders-haryana clip · both legs always move together (the clip's own authored data) > the loop seam matches exactly (loopFromMs and durationMs are the same pose) 0ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/kabaddi-raiders-haryana-anatomy.test.ts > kabaddi-raiders-haryana clip · both legs always move together (the clip's own authored data) > every key sets a pelvis roll, so the solver always pins the upper body the same way 1ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l2-anatomy.test.ts > stapu-champion-l2 clip · the clip's own authored data > the trunk chain is never posed, and nothing tips, turns or rolls the body 950ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l1-anatomy.test.ts > stapu-champion-l1 clip · the clip's own authored data > the trunk chain is never posed, and nothing tips, turns or rolls the body 983ms
+stdout | src/components/games/shared/instruction-scene/__tests__/kabaddi-raiders-haryana-physical-rules.test.ts > kabaddi-raiders-haryana · lifted-leg reverse crunch pose check (real rig, real solver) > prints the pass/fail table and every row passes
+
+=== Kabaddi Raiders · lifted-leg Reverse Crunch pose check (50 ms, whole clip) ===
+[PASS] Feet off the mat     lowest ankle/toe from 1200 ms on: 45.2 cm (need ≥ 25)
+[PASS] Tabletop             hip 90.0–90.0°, knee 90.2–90.2°, pelvis 0.0–0.0 cm
+[PASS] Top                  hip 117.0–117.0°, knee 94.2–94.2°, pelvis lift 7.4–7.4 cm, roll 18.0–18.0°
+[PASS] Knees toward chest   knee headward of hip 28.5–28.5 cm (need ≥ 24.7)
+[PASS] Shins up at top      shin 49.0–49.0° above horizontal; ankle − knee 29.2–29.2 cm
+[PASS] Upper body still     worst head/chest/shoulder/elbow/wrist drift 0.0 cm, whole clip
+[PASS] Legs together        knee gap ≤ 1.2 cm, ankle gap ≤ 0.1 cm, L/R ≤ 0.00°
+[PASS] No self-collision    knee to sternum ≥ 22.2 cm; lowest joint -0.0 cm
+[PASS] Marker               knees 0.0–0.0 cm from ring centre (side view); ring tube 10.9 cm from the nearest bone line (> 8.0 limb radius); ring 27.0 cm headward of the hips
+[PASS] Pacing               rise 700 ms, hold 400 ms, lower 1100 ms
+--- pose numbers (left leg) ---
+tabletop hip flex 90.0°, thigh 90.0° above feet-side horizontal, pelvis roll 0.0°, knee 90.2°, shin 0.0°, knee headward -0.0 cm, feet 45.2 cm (knee 45.2 cm), pelvis lift 0.0 cm, knee-sternum 42.2 cm
+top      hip flex 117.0°, thigh 135.0° above feet-side horizontal, pelvis roll 18.0°, knee 94.2°, shin 49.0°, knee headward 28.5 cm, feet 69.9 cm (knee 40.7 cm), pelvis lift 7.4 cm, knee-sternum 22.2 cm
+thigh length 41.1 cm
+=================================================================================
+
+
+ ✓ src/components/games/shared/instruction-scene/__tests__/kabaddi-raiders-haryana-physical-rules.test.ts > kabaddi-raiders-haryana · lifted-leg reverse crunch pose check (real rig, real solver) > prints the pass/fail table and every row passes 24ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/kabaddi-raiders-haryana-physical-rules.test.ts > kabaddi-raiders-haryana · lifted-leg reverse crunch pose check (real rig, real solver) > the setup lift starts with the feet on the mat and never dips below it 1ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/kabaddi-raiders-haryana-physical-rules.test.ts > kabaddi-raiders-haryana · lifted-leg reverse crunch pose check (real rig, real solver) > the demo tally copies the engine's streak rule 1ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/kabaddi-raiders-haryana-physical-rules.test.ts > kabaddi-raiders-haryana · lifted-leg reverse crunch pose check (real rig, real solver) > never returns the feet to the mat once the loop runs 30ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l2-anatomy.test.ts > stapu-champion-l2 clip · the clip's own authored data > the hands stay on the hips: the solved arms at every key; only the free-side hand tilts at the wrist on the long reaches 244ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l1-anatomy.test.ts > stapu-champion-l1 clip · the clip's own authored data > the hands stay on the hips: every key carries the same solved arms 241ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l3-anatomy.test.ts > stapu-champion-l3 clip · the clip's own authored data > the trunk chain is never posed, and nothing tips, turns or rolls the body 1191ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l3-anatomy.test.ts > stapu-champion-l3 clip · the clip's own authored data > the hands stay on the hips: every key carries the same solved arms 885ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l2-anatomy.test.ts > stapu-champion-l2 clip · the clip's own authored data > keys ascend, and every ease is smooth or a dense linear path (no throw, no fall) 82ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l2-anatomy.test.ts > stapu-champion-l2 clip · the clip's own authored data > the pelvis only ever shifts toward the standing foot, at most 0.06 of her height (sampled every 10 ms) 1113ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l2-anatomy.test.ts > stapu-champion-l2 clip · the clip's own authored data > every Level 2 path starts at Level 1's home exactly, and its rows stay inside the solved range 126ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l3-anatomy.test.ts > stapu-champion-l3 clip · the clip's own authored data > keys ascend, and every ease is smooth or a dense linear path 542ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l2-anatomy.test.ts > stapu-champion-l2 clip · the clip's own authored data > the ladder is exactly what the real StapuStaircase offers her reach, on both legs 168ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l1-anatomy.test.ts > stapu-champion-l1 clip · the clip's own authored data > keys ascend, and every ease is smooth or a dense linear path (no throw, no fall) 87ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l1-anatomy.test.ts > stapu-champion-l1 clip · the clip's own authored data > the pelvis only ever shifts toward the standing foot, never past 0.055 (sampled every 10 ms) 1466ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l2-anatomy.test.ts > stapu-champion-l2 clip · the clip's own authored data > clean taps land at min(distance, reach); misses reach her limit 69ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l2-anatomy.test.ts > stapu-champion-l2 clip · the clip's own authored data > every attempt runs the brief's phases: deeper reaches slower, the toes still in the box, a miss with no hold 12ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l2-anatomy.test.ts > stapu-champion-l2 clip · the clip's own authored data > right leg first, side and cross alternating as the staircase offers them, the left leg mirrored 1ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l2-anatomy.test.ts > stapu-champion-l2 clip · the clip's own authored data > every card starts where the one before stopped; card 1 starts and card 6 ends in the two-foot start; card 3 at half speed 60ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l2-anatomy.test.ts > stapu-champion-l2 clip · the clip's own authored data > the still is the middle of her farthest clean side touch 2ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l2-anatomy.test.ts > stapu-champion-l2 clip · the clip's own authored data > the props draw what the engine would: each box at its offered distance when it lights, closed after two misses 3ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l2-anatomy.test.ts > stapu-champion-l2 clip · the clip's own authored data > every engine constant the clip and the props copy equals the engine's 3ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l3-anatomy.test.ts > stapu-champion-l3 clip · the clip's own authored data > every flight, push-off and landing is keyed every 10 ms, linear; every gather every 20 ms 487ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l1-anatomy.test.ts > stapu-champion-l1 clip · the clip's own authored data > the pelvis is fully over the standing foot from the lift until the foot is down again 439ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l1-anatomy.test.ts > stapu-champion-l1 clip · the clip's own authored data > the solved paths join without a jump, and the dip table covers every drop 8ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l1-anatomy.test.ts > stapu-champion-l1 clip · the clip's own authored data > every tap runs the same phases, and the toes hold still in the box 5ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l1-anatomy.test.ts > stapu-champion-l1 clip · the clip's own authored data > right leg first, side then cross on every leg, in L1_SEQUENCE order 3ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l1-anatomy.test.ts > stapu-champion-l1 clip · the clip's own authored data > every chapter starts in the two-foot start; chapters ascend; card 2 ends on one leg 10ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l1-anatomy.test.ts > stapu-champion-l1 clip · the clip's own authored data > the still is the middle of the first side touch 1ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l1-anatomy.test.ts > stapu-champion-l1 clip · the clip's own authored data > every engine constant the props copy equals the engine's 1ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l3-anatomy.test.ts > stapu-champion-l3 clip · the clip's own authored data > the free leg holds one pose through every hop and hold 269ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l3-anatomy.test.ts > stapu-champion-l3 clip · the clip's own authored data > the hop tables join: the gather starts in the stance, every hop ends in it on the new spot 2ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l3-anatomy.test.ts > stapu-champion-l3 clip · the clip's own authored data > every attempt runs the brief's phases with the engine's timings 11ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l3-anatomy.test.ts > stapu-champion-l3 clip · the clip's own authored data > right leg first; each leg runs the free-side box, then the standing-side box (hopBoxFor) 12ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l3-anatomy.test.ts > stapu-champion-l3 clip · the clip's own authored data > chapters are contiguous; card 1 starts and card 6 ends in the two-foot start; card 3 at half speed 16ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l3-anatomy.test.ts > stapu-champion-l3 clip · the clip's own authored data > the still is the middle of the first hold 1ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l3-anatomy.test.ts > stapu-champion-l3 clip · the clip's own authored data > every engine constant the props copy equals the engine's 60ms
+stdout | src/components/games/shared/instruction-scene/__tests__/zanskar-ice-crossing-physical-rules.test.ts > zanskar-ice-crossing · bridge march pose check (real rig, real solver, skinned mesh) > prints the pass/fail table and every row passes
+
+=== Zanskar Ice Crossing · bridge march pose check (50 ms, every chapter, bones + skinned mesh) ===
+[PASS] Bridge formed      hip centre 27.6–27.6 cm above the mat (need ≥ 18); 0.400–0.400 torso lengths above the shoulder–ankle line (need ≥ 0.25); shoulder–hip–knee 0.11–0.11° off straight (need ≤ 10)
+[PASS] Hips stay up       from each bridge on, hip centre 0.00–0.00 cm from the hold (27.6 cm); never more than 1.5 below
+[PASS] Pelvis level       side tilt ≤ 0.000°, twist ≤ 0.000° (need ≤ 3, ≤ 2 in the hold)
+[PASS] Upper body pinned  head/neck/chest/clavicles/shoulders/elbows/wrists/fingers drift ≤ 0.0 cm (need ≤ 0.5); shoulder blades -0.00–-0.00 cm, back of head -0.00–-0.00 cm off the mat (need ≤ 1)
+[PASS] Feet               planted foot drift ≤ 0.0 cm (need ≤ 0.5); sole -0.00–0.00 cm (mat ± 0.5); heel vs ball ≤ 0.0 cm (flat); lowered foot ≤ 0.0 cm from its spot (need ≤ 1)
+[PASS] Flat start         seat -0.00–-0.00 cm off the mat; hip centre 15.4–15.4 cm; knees 81.4–81.4°; feet 17.1 cm apart at the ankles
+[PASS] March top          lifted thigh 90.0–90.0° above horizontal (vertical ± 10), moved 65.8–65.8° from the bridge (need ≥ 45); knee 90.0–90.0°; sole 60.5–60.5 cm up (need ≥ 25); shin -0.0–-0.0° (level ± 20); planted side line 0.11–0.11°
+[PASS] Planted leg still  planted thigh moves ≤ 0.000°, knee ≤ 0.000° while the other leg marches
+[PASS] Nothing below mat  lowest vertex or bone -0.00 mm (mat = 0)
+[PASS] No collision       legs never closer than the rig's own upper inner thighs in the still bridge (1.0 cm; marching ≥ 1.0 cm, groin excluded); ≥ 4.1 cm below the upper thigh (need ≥ 3); marching leg ≥ 4.8 cm from trunk, arms and head (need ≥ 3)
+[PASS] Order              legs by card: LR | – | L | R | LR | LRLRLRLRLR; L, R alternating across the whole deck
+[PASS] Symmetry           left vs right march, 21 matching instants: thigh, knee and planted thigh within 0.000°
+[PASS] Pacing             lift 300–600 ms, hold 150–800 ms (≥ 150), lower 400–1300 ms (always longer than the lift)
+[PASS] Mark               knee 0.00–0.00 cm from the mark's centre (view plane, need ≤ 3); ring tube ≥ 2.0 cm from the skin
+[PASS] Streak             DEMO_STREAK_WINDOW 5 = GAME.STREAK_WINDOW 5; crystal cap 4 = GAME.MAX_CRYSTALS 4
+[PASS] Detection          calibration passes; 16/16 demo marches would count; peak 0.912–0.913 rad (need ≥ 0.35); across for 610–2050 ms (need ≥ 150); hips below the line 0 ms at most
+[FAIL] Additive           7 other clips (nagada-duel, kabaddi-raiders-haryana, bihu-boat-race, bhangra-kickback, stapu-champion-l1, stapu-champion-l2, stapu-champion-l3); setting bridgeLift: none
+--- pose numbers (left leg; the first left march) ---
+flat     hip centre 15.4 cm, 0.127 torso lengths above the line, line 33.63° (planted R); L thigh 41.5°, L knee 81.4°, L shin -57.2°, L sole -0.0 cm; R knee 81.4°; tilt 0.00°, twist 0.00°; seat -0.0 cm, shoulder blades -0.0 cm, head -0.0 cm
+bridge   hip centre 27.6 cm, 0.400 torso lengths above the line, line 0.11° (planted R); L thigh 24.2°, L knee 93.0°, L shin -62.8°, L sole -0.0 cm; R knee 93.0°; tilt 0.00°, twist 0.00°; seat 10.2 cm, shoulder blades -0.0 cm, head -0.0 cm
+top (L)  hip centre 27.6 cm, 0.095 torso lengths above the line, line 0.11° (planted R); L thigh 90.0°, L knee 90.0°, L shin -0.0°, L sole 60.5 cm; R knee 93.0°; tilt 0.00°, twist 0.00°; seat 10.2 cm, shoulder blades -0.0 cm, head -0.0 cm
+feet: ankles 17.1 cm apart, hip joints 17.1 cm apart; bridge lift 30.8888°
+--- per march (demo camera, 16:9, calibrated on the card-2 bridge) ---
+calibration on the card-2 bridge: hips 0.623 torso lengths above the shoulder–ankle midline (gate 0.08) → BRIDGED; torsoLen 0.0832, lineTol 0.0200
+card 1 L @2000 ms (pace 2000): peak separation 0.913 rad (52.3°, need 0.35), across it 1220 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 1 R @4000 ms (pace 2000): peak separation 0.913 rad (52.3°, need 0.35), across it 1220 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 3 L @10500 ms (pace 2000): peak separation 0.913 rad (52.3°, need 0.35), across it 1220 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 4 R @12900 ms (pace 3000): peak separation 0.913 rad (52.3°, need 0.35), across it 2050 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 5 L @16300 ms (pace 2000): peak separation 0.913 rad (52.3°, need 0.35), across it 1220 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 5 R @18300 ms (pace 2000): peak separation 0.913 rad (52.3°, need 0.35), across it 1220 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 6 L @20700 ms (pace 2000): peak separation 0.913 rad (52.3°, need 0.35), across it 1220 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 6 R @22700 ms (pace 2000): peak separation 0.913 rad (52.3°, need 0.35), across it 1220 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 6 L @24700 ms (pace 2000): peak separation 0.913 rad (52.3°, need 0.35), across it 1220 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 6 R @26700 ms (pace 2000): peak separation 0.913 rad (52.3°, need 0.35), across it 1220 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 6 L @28700 ms (pace 1500): peak separation 0.913 rad (52.3°, need 0.35), across it 910 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 6 R @30200 ms (pace 1500): peak separation 0.913 rad (52.3°, need 0.35), across it 910 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 6 L @31700 ms (pace 1500): peak separation 0.913 rad (52.3°, need 0.35), across it 910 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 6 R @33200 ms (pace 1000): peak separation 0.913 rad (52.3°, need 0.35), across it 610 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 6 L @34200 ms (pace 1000): peak separation 0.912 rad (52.3°, need 0.35), across it 610 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+card 6 R @35200 ms (pace 1000): peak separation 0.913 rad (52.3°, need 0.35), across it 610 ms (need 150), hips 1.00 lineTol above the sag line at worst, below it 0 ms → COUNTS
+====================================================================================================
+
+
+stdout | src/components/games/shared/instruction-scene/__tests__/zanskar-ice-crossing-physical-rules.test.ts > zanskar-ice-crossing · bridge march pose check (real rig, real solver, skinned mesh) > march detection through the real engine (report only, engine unchanged) > a performer who answers every call with the demo march, at the call's own pace
+
+=== Zanskar Ice Crossing · the demo march through the real engine ===
+base calls every 947–948 ms (20 marches, 0.5 s to 18.5 s); the demo march (2.0 s) compressed to each call's spacing
+clean base marches 20/20, Frozen Crossing 7, crystals 4/4, hip-sag faults 0, faults {}
+=====================================================================
+
+
+ × src/components/games/shared/instruction-scene/__tests__/zanskar-ice-crossing-physical-rules.test.ts > zanskar-ice-crossing · bridge march pose check (real rig, real solver, skinned mesh) > prints the pass/fail table and every row passes 1941ms
+   → Additive: 7 other clips (nagada-duel, kabaddi-raiders-haryana, bihu-boat-race, bhangra-kickback, stapu-champion-l1, stapu-champion-l2, stapu-champion-l3); setting bridgeLift: none: expected false to be true // Object.is equality
+ ✓ src/components/games/shared/instruction-scene/__tests__/zanskar-ice-crossing-physical-rules.test.ts > zanskar-ice-crossing · bridge march pose check (real rig, real solver, skinned mesh) > each card lasts long enough, and card 6 runs the rising pace 15ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/zanskar-ice-crossing-physical-rules.test.ts > zanskar-ice-crossing · bridge march pose check (real rig, real solver, skinned mesh) > march detection through the real engine (report only, engine unchanged) > a performer who answers every call with the demo march, at the call's own pace 433ms
+stdout | src/components/games/shared/instruction-scene/__tests__/bihu-boat-race-physical-rules.test.ts > bihu-boat-race · prone reach-and-pull pose check (real rig, real solver, skinned mesh) > prints the pass/fail table and every row passes
+
+=== Bihu Boat Race · prone reach-and-pull pose check (50 ms, every chapter, bones + skinned mesh) ===
+[PASS] Body still         pelvis/spine/chest/neck/head/hips/knees/ankles drift ≤ 0.0 cm (need < 0.5)
+[PASS] Body on mat        contact heights chest 0.0, pelvis 1.5, thigh 0.6, knee 4.6, shin 0.3, feet 1.2 cm; worst change 0.0 cm (need ≤ 1)
+[PASS] Legs not lifted    knees/feet rise ≤ 0.0 cm above contact (need ≤ 1)
+[PASS] Face               lowest face vertex 2.2–2.2 cm above the mat (need 2–3)
+[PASS] Arms hover         hands 3.4–4.0, forearms 3.5–4.6, elbows 3.5–5.5 cm (need 3–6)
+[PASS] Nothing below mat  lowest vertex or bone 0.0 cm (mat = 0)
+[PASS] Full reach         elbow 177.1°; palm 51.6 cm ahead of the shoulder = 0.99 × arm (52.1 cm); fingertip-to-handle 0.3–0.3 cm
+[PASS] End of pull        elbow 23.1 cm behind the shoulder = 0.95 × upper arm; elbow 47.8°; palm 0.1 cm on the head side of the shoulder (3D 20.3 cm, 19.2 cm out to the side); elbow-to-torso 8.3 cm
+[PASS] Palms              palm normal · down ≥ 0.957 (1 = facing the mat)
+[PASS] Symmetry           left vs mirrored right ≤ 0.000°
+[PASS] No collision       hand-to-head ≥ 15.3 cm (need ≥ 8); forearm/hand-to-torso ≥ 8.0 cm; upper arm (lower 60%) to ribs ≥ 2.1 cm
+[PASS] Handle             closest hand vertex to the handle surface 0.3 cm (touching allowed, 0.2 cm tolerance)
+[PASS] Smooth & holds     held poses move ≤ 0.0 cm; worst wrist step 6.2 cm per 50 ms, worst jump vs neighbours 1.43×; every chapter starts at full reach
+--- pose numbers (left arm; right mirrors it) ---
+full reach  elbow 177.1°, shoulder flexion 171.2°, elbow 24.1 cm and palm 51.6 cm along the body from the shoulder (+ = toward the head), palm 3.0 cm outside the shoulder, hands apart 39.2 cm, hand/forearm/elbow 3.7/4.4/5.5 cm off the mat, elbow-to-torso 18.0 cm
+end of pull elbow 47.8°, shoulder flexion 18.8°, elbow -23.1 cm and palm 0.1 cm along the body from the shoulder (+ = toward the head), palm 19.2 cm outside the shoulder, hands apart 71.7 cm, hand/forearm/elbow 3.5/3.5/3.5 cm off the mat, elbow-to-torso 8.3 cm
+upper arm 24.4 cm, arm to palm centre 52.1 cm, shoulders 33.2 cm apart
+handle: radius 1.6 cm, length 56.5 cm, 7.0 cm off the mat
+=====================================================================================================
+
+
+ ✓ src/components/games/shared/instruction-scene/__tests__/bihu-boat-race-physical-rules.test.ts > bihu-boat-race · prone reach-and-pull pose check (real rig, real solver, skinned mesh) > prints the pass/fail table and every row passes 177ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/bihu-boat-race-physical-rules.test.ts > bihu-boat-race · prone reach-and-pull pose check (real rig, real solver, skinned mesh) > the demo tally copies the engine's reed rule, and each card lasts long enough 39ms
+stdout | src/components/games/shared/instruction-scene/__tests__/bihu-boat-race-physical-rules.test.ts > bihu-boat-race · prone reach-and-pull pose check (real rig, real solver, skinned mesh) > stroke detection (report only, engine unchanged) > reports whether the engine counts the demo's strokes
+
+=== Bihu Boat Race · demo through the real stroke engine (report only) ===
+2D shoulder-elbow-wrist angle, side-on: full reach 177.1° (reach counts at ≥ 150), end of pull 17.0° (pull counts at ≤ 100)
+along the pull the angle leaves "reach" at u = 0.33 and enters "pull" at u = 0.49 of the stroke path
+one demo stroke per cue, at the demo pace    clean 0/15, final stretch 5/6, faults {"missed-pull":2,"early":14}
+copying the card-1 loop (2.6 s strokes)      clean 0/15, final stretch 0/6, faults {"early":7,"missed-pull":11,"missed-reach":3}
+the same path, compressed to 0.8 s per cue   clean 14/15, final stretch 6/6, faults {"missed-pull":1}
+========================================================================
+
+
+ ✓ src/components/games/shared/instruction-scene/__tests__/bihu-boat-race-physical-rules.test.ts > bihu-boat-race · prone reach-and-pull pose check (real rig, real solver, skinned mesh) > stroke detection (report only, engine unchanged) > reports whether the engine counts the demo's strokes 679ms
+stdout | src/components/games/shared/instruction-scene/__tests__/bhangra-kickback-physical-rules.test.ts > bhangra-kickback · standing bent-leg kickback pose check (real rig, real solver, skinned mesh) > prints the pass/fail table and every row passes
+
+=== Bhangra Kickback · standing bent-leg kickback pose check (50 ms, every chapter, bones + skinned mesh) ===
+[PASS] Standing foot        ankle/toe drift ≤ 0.1 cm (need ≤ 0.5); sole -0.00–0.00 cm (floor ± 0.5); heel ≤ 0.0 cm (never lifts)
+[PASS] Feet return          set-down foot 0.1 cm from its start spot (need ≤ 1); heel vs ball ≤ 0.0 cm (flat)
+[PASS] Nothing below floor  lowest vertex or bone -0.0 cm (floor = 0)
+[PASS] BEND                 thigh -3.2–0.0° from vertical while bending; knee at bend end 90.4–91.9°
+[PASS] TOP                  thigh 26.5–26.5° behind vertical; knee 90.4–90.4°; heel 17.2–17.2 cm above knee; foot ≥ 61.4 cm off the floor
+[PASS] In-plane             working hip abduction 4.7–5.5° (≤ 5 at bend end: 4.7–4.7°); rotation ≤ 1.26°
+[PASS] Trunk                tilt ≤ 0.00° sagittal, ≤ 0.00° sideways; head turned ≤ 0.00°
+[PASS] No forward push      hip centre forward drift ≤ 0.0 cm = 0.000 thigh-lengths (need ≤ 0.05)
+[PASS] Pelvis level         hip-height difference ≤ 0.0 cm
+[PASS] Hands                wrists ≤ 0.1 cm from their start spots on the rail (need ≤ 1); palm-to-rail gap -0.01–0.02 cm (touching, 0.2 cm tolerance, ≤ 1)
+[PASS] No collision         legs never touch: upper inner thighs ≥ 1.0 cm apart (1.0 standing still, the rig's own; closest at 0 ms stand, 75.1 cm up), ≥ 4.1 cm below the upper thigh (need ≥ 3); kicking shin/foot ≥ 6.0 cm from trunk and arms; legs and body ≥ 6.9 cm from the chair
+[PASS] Alternation          legs by card: RL | – | R | L | R | RLRLRL
+[PASS] Pacing               bend+kick 496–700 ms vs lower+set 673–1550 ms
+[PASS] Marker               knee 0.00–0.00 cm from the ring centre (view plane, need ≤ 3); ring tube ≥ 0.8 cm from the skin
+[PASS] Streak               DEMO_STREAK_WINDOW 3 = GAME.STREAK_WINDOW 3; tally cap 3 = REACHABLE_DHOL_BEATS 3
+--- pose numbers (first kick, right leg; standing left) ---
+start     R thigh -1.5° behind vertical, R knee 176.0°, R heel−knee -38.6 cm, R abduction 0.0°, R foot -0.0 cm off floor; L knee 176.0°, L foot drift 0.0 cm; trunk 0.00°/-0.00°; pelvis -0.0 cm to her left, 89.4 cm up
+bend end  R thigh 0.0° behind vertical, R knee 90.4°, R heel−knee 0.0 cm, R abduction 4.7°, R foot 33.2 cm off floor; L knee 172.6°, L foot drift 0.0 cm; trunk 0.00°/0.00°; pelvis 7.6 cm to her left, 88.9 cm up
+top       R thigh 26.5° behind vertical, R knee 90.4°, R heel−knee 17.2 cm, R abduction 5.3°, R foot 61.4 cm off floor; L knee 172.6°, L foot drift 0.0 cm; trunk 0.00°/0.00°; pelvis 7.6 cm to her left, 88.9 cm up
+thigh length 41.1 cm; hands 38.3 cm apart; rail axis 87.6 cm up, 26.7 cm in front of the hip joints
+===========================================================================================================
+
+
+ ✓ src/components/games/shared/instruction-scene/__tests__/bhangra-kickback-physical-rules.test.ts > bhangra-kickback · standing bent-leg kickback pose check (real rig, real solver, skinned mesh) > prints the pass/fail table and every row passes 2455ms
+stdout | src/components/games/shared/instruction-scene/__tests__/bhangra-kickback-physical-rules.test.ts > bhangra-kickback · standing bent-leg kickback pose check (real rig, real solver, skinned mesh) > kick detection (report only, engine unchanged) > reports every demo kick through the activity's own measures, and through the real engine
+
+=== Bhangra Kickback · demo kicks through the activity's measures (demo camera view, report only) ===
+demo camera: view yaw -80°, tilt 5°; 2D thigh length at rest 10.08 (focal units ×100)
+card 1 R @400 ms (pace 2400): peak extension 0.421 (need ≥ 0.40; counts from 0.35), past 0.35 for 500 ms, back under 0.12 230 ms after the descent began (window 1600), ends at -0.023; lean ≤ 0.000 (allowance 0.15), hip forward ≤ 0.000 → COUNTS
+card 1 L @2800 ms (pace 2400): peak extension 0.453 (need ≥ 0.40; counts from 0.35), past 0.35 for 550 ms, back under 0.12 260 ms after the descent began (window 1600), ends at -0.024; lean ≤ -0.051 (allowance 0.15), hip forward ≤ 0.027 → COUNTS
+card 3 R @10300 ms (pace 2400): peak extension 0.421 (need ≥ 0.40; counts from 0.35), past 0.35 for 500 ms, back under 0.12 230 ms after the descent began (window 1600), ends at -0.023; lean ≤ 0.000 (allowance 0.15), hip forward ≤ 0.000 → COUNTS
+card 4 L @14300 ms (pace 3650): peak extension 0.453 (need ≥ 0.40; counts from 0.35), past 0.35 for 1350 ms, back under 0.12 470 ms after the descent began (window 1600), ends at -0.024; lean ≤ -0.051 (allowance 0.15), hip forward ≤ 0.027 → COUNTS
+card 5 R @19300 ms (pace 2400): peak extension 0.421 (need ≥ 0.40; counts from 0.35), past 0.35 for 500 ms, back under 0.12 230 ms after the descent began (window 1600), ends at -0.023; lean ≤ 0.000 (allowance 0.15), hip forward ≤ 0.000 → COUNTS
+card 6 R @23300 ms (pace 2400): peak extension 0.421 (need ≥ 0.40; counts from 0.35), past 0.35 for 500 ms, back under 0.12 230 ms after the descent began (window 1600), ends at -0.023; lean ≤ 0.000 (allowance 0.15), hip forward ≤ 0.000 → COUNTS
+card 6 L @25700 ms (pace 2400): peak extension 0.453 (need ≥ 0.40; counts from 0.35), past 0.35 for 550 ms, back under 0.12 260 ms after the descent began (window 1600), ends at -0.024; lean ≤ -0.051 (allowance 0.15), hip forward ≤ 0.027 → COUNTS
+card 6 R @28100 ms (pace 2000): peak extension 0.421 (need ≥ 0.40; counts from 0.35), past 0.35 for 410 ms, back under 0.12 200 ms after the descent began (window 1600), ends at -0.023; lean ≤ 0.000 (allowance 0.15), hip forward ≤ 0.000 → COUNTS
+card 6 L @30100 ms (pace 2000): peak extension 0.453 (need ≥ 0.40; counts from 0.35), past 0.35 for 460 ms, back under 0.12 220 ms after the descent began (window 1600), ends at -0.024; lean ≤ -0.051 (allowance 0.15), hip forward ≤ 0.027 → COUNTS
+card 6 R @32100 ms (pace 1700): peak extension 0.421 (need ≥ 0.40; counts from 0.35), past 0.35 for 350 ms, back under 0.12 170 ms after the descent began (window 1600), ends at -0.023; lean ≤ 0.000 (allowance 0.15), hip forward ≤ 0.000 → COUNTS
+card 6 L @33800 ms (pace 1700): peak extension 0.453 (need ≥ 0.40; counts from 0.35), past 0.35 for 400 ms, back under 0.12 190 ms after the descent began (window 1600), ends at -0.024; lean ≤ -0.051 (allowance 0.15), hip forward ≤ 0.027 → COUNTS
+real engine, one demo kick per cue at the cue's own pace: clean 10/10, Baisakhi Beat 6/6, dhol beats 3/3, faults {}
+=====================================================================================================
+
+
+ ✓ src/components/games/shared/instruction-scene/__tests__/bhangra-kickback-physical-rules.test.ts > bhangra-kickback · standing bent-leg kickback pose check (real rig, real solver, skinned mesh) > each card lasts long enough, and card 6 runs the activity's three paces 30ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/bhangra-kickback-physical-rules.test.ts > bhangra-kickback · standing bent-leg kickback pose check (real rig, real solver, skinned mesh) > kick detection (report only, engine unchanged) > reports every demo kick through the activity's own measures, and through the real engine 1402ms
+stdout | src/components/games/shared/instruction-scene/__tests__/stapu-champion-l3-physical-rules.test.ts > stapu-champion-l3 · one-leg hop pose check (real rig, real solver, skinned mesh) > prints the pass/fail table and every row passes
+
+=== Stapu Champion L3 · one-leg hop pose check (50 ms, 10 ms through every hop, bones + skinned mesh) ===
+[PASS] Planted foot         flat: ankle drift ≤ 0.0 cm (≤ 0.5), sole 0.10–0.13 cm (floor ± 0.5); on the toes: tip drift ≤ 0.3 cm, toes 0.11–0.14 cm
+[PASS] Real hops            hopping sole at the apex 8.6–10.0 cm (6–12)
+[PASS] Gravity              pelvis acceleration -9.810–-9.810 m/s² (−9.81 ± 10%); rise 8.91–9.00 cm; flight 260–280 ms vs 2√(2h/g) 270–271 ms (± 10%)
+[PASS] Straight flight      sideways speed 1.035–1.035, 1.092–1.092, 1.092–1.092, 1.035–1.035, 1.035–1.035, 1.092–1.092, 1.092–1.092, 1.035–1.035, 1.035–1.035, 1.092–1.092 m/s (each within 5%)
+[PASS] Landing zone         landed ankle -0.0000–0.0000 LL from the box centre or the centre mark (± 0.06)
+[PASS] Soft landing         knee 141.0–141.0° at its deepest (135–155), 160–210 ms after touchdown (150–300); highest after touchdown -1.2 cm above it (no rebound)
+[PASS] Steady               hip mid-point speed < 0.1 LL/s and drift < 0.02 LL from 100–100 ms after touchdown to the end of the hold (≤ 600)
+[PASS] Hold length          in the box 2100–2100 ms from touchdown (≥ 2000); still in the centre 800–800 ms after the landing back (≥ 700); still before each box lights 700–11860 ms (≥ 500)
+[PASS] Free foot up         free sole ≥ 11.3 cm above the floor (≥ 8); free shin and foot ≥ 4.7 cm from the hopping leg (≥ 3)
+[PASS] Nothing below floor  lowest vertex or bone 0.1 cm (floor = 0)
+[PASS] Hands                wrists ≤ 0.0 cm from their spots on the hips (≤ 1); palm-to-skin gap 0.44–0.76 cm (≤ 1); deepest hand/forearm point -0.1 cm
+[PASS] Trunk, pelvis        trunk tilt ≤ 0.00° sideways, 0.00° forward; pelvis level ≤ 0.0 cm
+[PASS] Balance              centre of mass ≤ 0.9 cm from the hopping foot's long axis when still or gathering (≤ 4); ≤ 5.5 cm through each push-off and the first 250 ms after touchdown (≤ 6)
+[PASS] No collision         body ≥ 32.0 cm from the chair
+[PASS] Order                attempts by card: Rfree | – | Rstand | – | Rfree | Rstand Lfree
+[PASS] Engine copies        HOP_BOX_LL 0.5, zone ±0.18, centre ±0.15; ATTEMPTS_PER_LEG 10; STANDING right,left (all asserted in the anatomy test)
+--- per hop ---
+R #1 into free    : take-off 3220 touchdown 3500; rise 8.9 cm, apex sole 10.0 cm, g -9.81, flight 280 ms (2√(2h/g) 270), sideways 1.035–1.035 m/s; deepest knee 141.0° at +160 ms; ankle -0.0000 LL off target; steady from +100 ms
+R #1 back from free: take-off 6020 touchdown 6280; rise 9.0 cm, apex sole 8.6 cm, g -9.81, flight 260 ms (2√(2h/g) 271), sideways 1.092–1.092 m/s; deepest knee 141.0° at +210 ms; ankle 0.0000 LL off target; steady from +100 ms
+R #2 into stand   : take-off 14700 touchdown 14960; rise 9.0 cm, apex sole 8.6 cm, g -9.81, flight 260 ms (2√(2h/g) 271), sideways 1.092–1.092 m/s; deepest knee 141.0° at +210 ms; ankle 0.0000 LL off target; steady from +100 ms
+R #2 back from stand: take-off 17480 touchdown 17760; rise 8.9 cm, apex sole 10.0 cm, g -9.81, flight 280 ms (2√(2h/g) 270), sideways 1.035–1.035 m/s; deepest knee 141.0° at +160 ms; ankle 0.0000 LL off target; steady from +100 ms
+R #3 into free    : take-off 19880 touchdown 20160; rise 8.9 cm, apex sole 10.0 cm, g -9.81, flight 280 ms (2√(2h/g) 270), sideways 1.035–1.035 m/s; deepest knee 141.0° at +160 ms; ankle -0.0000 LL off target; steady from +100 ms
+R #3 back from free: take-off 22680 touchdown 22940; rise 9.0 cm, apex sole 8.6 cm, g -9.81, flight 260 ms (2√(2h/g) 271), sideways 1.092–1.092 m/s; deepest knee 141.0° at +210 ms; ankle 0.0000 LL off target; steady from +100 ms
+R #4 into stand   : take-off 25060 touchdown 25320; rise 9.0 cm, apex sole 8.6 cm, g -9.81, flight 260 ms (2√(2h/g) 271), sideways 1.092–1.092 m/s; deepest knee 141.0° at +210 ms; ankle 0.0000 LL off target; steady from +100 ms
+R #4 back from stand: take-off 27840 touchdown 28120; rise 8.9 cm, apex sole 10.0 cm, g -9.81, flight 280 ms (2√(2h/g) 270), sideways 1.035–1.035 m/s; deepest knee 141.0° at +160 ms; ankle 0.0000 LL off target; steady from +100 ms
+L #1 into free    : take-off 34540 touchdown 34820; rise 8.9 cm, apex sole 9.9 cm, g -9.81, flight 280 ms (2√(2h/g) 270), sideways 1.035–1.035 m/s; deepest knee 141.0° at +160 ms; ankle -0.0000 LL off target; steady from +100 ms
+L #1 back from free: take-off 37340 touchdown 37600; rise 9.0 cm, apex sole 8.6 cm, g -9.81, flight 260 ms (2√(2h/g) 271), sideways 1.092–1.092 m/s; deepest knee 141.0° at +210 ms; ankle 0.0000 LL off target; steady from +100 ms
+--- Section 4, measured (attempt 1: right leg, free-side box) ---
+ready              t 2600: hopping knee 174.0°; hopping sole 0.1 cm, toes 0.2 cm; ankle at 0.000 LL; free knee 101.2°, free sole 15.8 cm; pelvis level 0.0 cm; trunk 0.00°/0.00°; COM 0.8 cm off the foot axis
+gather (deepest)   t 3100: hopping knee 150.0°; hopping sole 0.1 cm, toes 0.2 cm; ankle at 0.000 LL; free knee 101.2°, free sole 13.2 cm; pelvis level 0.0 cm; trunk 0.00°/0.00°; COM 0.8 cm off the foot axis
+toe-off            t 3220: hopping knee 174.0°; hopping sole 0.1 cm, toes 0.1 cm; ankle at 0.006 LL; free knee 101.2°, free sole 20.5 cm; pelvis level 0.0 cm; trunk -0.00°/0.00°; COM — (in the air)
+flight apex        t 3350: hopping knee 167.1°; hopping sole 9.9 cm, toes 9.9 cm; ankle at 0.238 LL; free knee 101.2°, free sole 29.4 cm; pelvis level 0.0 cm; trunk 0.00°/0.00°; COM — (in the air)
+landing (deepest)  t 3660: hopping knee 141.0°; hopping sole 0.1 cm, toes 0.2 cm; ankle at 0.500 LL; free knee 101.2°, free sole 11.3 cm; pelvis level 0.0 cm; trunk 0.00°/0.00°; COM 0.8 cm off the foot axis
+hold               t 4550: hopping knee 174.0°; hopping sole 0.1 cm, toes 0.2 cm; ankle at 0.500 LL; free knee 101.2°, free sole 15.8 cm; pelvis level 0.0 cm; trunk 0.00°/0.00°; COM 0.8 cm off the foot axis
+back in centre     t 7600: hopping knee 174.0°; hopping sole 0.1 cm, toes 0.2 cm; ankle at 0.000 LL; free knee 101.2°, free sole 15.8 cm; pelvis level 0.0 cm; trunk 0.00°/0.00°; COM 0.8 cm off the foot axis
+court: LL 79.8 cm (phone 0.2652); boxes ±0.5 LL = 39.1 / 39.1 cm of floor; hop distance 39.9 cm
+======================================================================================================
+
+
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l3-physical-rules.test.ts > stapu-champion-l3 · one-leg hop pose check (real rig, real solver, skinned mesh) > prints the pass/fail table and every row passes 181ms
+stdout | src/components/games/shared/instruction-scene/__tests__/stapu-champion-l3-physical-rules.test.ts > stapu-champion-l3 · one-leg hop pose check (real rig, real solver, skinned mesh) > feeds every demo attempt through the real hop machine and its steady detector
+
+=== Stapu Champion L3 · demo hops through the real engine pieces (phone view, report only) ===
+phone: upright, 3 m in front, 0.9 m up, 9:16, 60° vertical field; calibrated LL 0.2297 frame heights, SW 0.0959; HOP_READY_MS 400, HOP_BACK_MS 500; frames every 20 ms; card 2 (the set-up pause, 7680–13980 ms) holds the play clock
+card 1 right leg #1 free : lit 1840 (demo 2500), take-off 3340 (demo toe-off 3220), landed 3540 (demo touchdown 3500) at -0.0009 LL from the box centre; peak ankle lift 0.158 LL; steady +160 ms, hold ended steady true → CLEAN; slips none; free foot lowest 11.3 cm; wrist excess ≤ 0.002 SW
+card 3 right leg #2 stand: lit 7160 (demo 13980), take-off 14820 (demo toe-off 14700), landed 15000 (demo touchdown 14960) at 0.0023 LL from the box centre; peak ankle lift 0.158 LL; steady +160 ms, hold ended steady true → CLEAN; slips none; free foot lowest 11.3 cm; wrist excess ≤ 0.003 SW
+card 5 right leg #3 free : lit 18640 (demo 19160), take-off 20000 (demo toe-off 19880), landed 20200 (demo touchdown 20160) at -0.0009 LL from the box centre; peak ankle lift 0.158 LL; steady +160 ms, hold ended steady true → CLEAN; slips none; free foot lowest 11.3 cm; wrist excess ≤ 0.002 SW
+card 6 right leg #4 stand: lit 23820 (demo 24340), take-off 25180 (demo toe-off 25060), landed 25360 (demo touchdown 25320) at 0.0023 LL from the box centre; peak ankle lift 0.158 LL; steady +160 ms, hold ended steady true → CLEAN; slips none; free foot lowest 11.3 cm; wrist excess ≤ 0.003 SW
+card 6 left leg #1 free : lit 33160 (demo 33820), take-off 34660 (demo toe-off 34540), landed 34860 (demo touchdown 34820) at -0.0009 LL from the box centre; peak ankle lift 0.158 LL; steady +160 ms, hold ended steady true → CLEAN; slips none; free foot lowest 11.3 cm; wrist excess ≤ 0.002 SW
+====================================================================================================
+
+
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l3-physical-rules.test.ts > stapu-champion-l3 · one-leg hop pose check (real rig, real solver, skinned mesh) > each card lasts long enough to play its chapter 4ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l3-physical-rules.test.ts > stapu-champion-l3 · one-leg hop pose check (real rig, real solver, skinned mesh) > feeds every demo attempt through the real hop machine and its steady detector 508ms
+stdout | src/components/games/shared/instruction-scene/__tests__/stapu-champion-l2-physical-rules.test.ts > stapu-champion-l2 · growing-court pose check (real rig, real solver, skinned mesh) > prints the pass/fail table and every row passes
+
+=== Stapu Champion L2 · growing-court pose check (50 ms, every chapter, bones + skinned mesh) ===
+[PASS] Standing foot          ankle/toe drift ≤ 0.1 cm (≤ 0.5); sole 0.04–0.15 cm (floor ± 0.5); heel ≤ 0.2 cm
+[PASS] Clean taps are real    toes 0.23–0.25 to 0.23–0.25 cm off the floor through each touch (≤ 1); inside the drawn box at its offered distance: 8/8; g at the touch s0.5→0.500 c0.5→0.480 s0.6→0.600 c0.6→0.520 s0.7→0.700 s0.8→0.720 s0.5→0.500 c0.5→0.480
+[PASS] Misses are honest      toes 3.25–3.25 cm up at her limit (2–4); farthest |g| 0.525–0.723, short of the near edge by 0.035–0.037 LL (≥ 0.03); sole ≥ 3.2 cm away from home (never put down)
+[PASS] Ladder                 right: clip s0.5c c0.5c s0.6c c0.6c s0.7c c0.7m s0.8c c0.7m s0.9m s0.9m | real staircase s0.5c c0.5c s0.6c c0.6c s0.7c c0.7m s0.8c c0.7m s0.9m s0.9m; left: s0.5c c0.5c | s0.5c c0.5c (reaches side 0.72, cross 0.52)
+[PASS] Free foot clear        sole ≥ 3.4 cm except in the box or resting home (≥ 2); one-leg stance sole ≥ 6.3 cm
+[PASS] Home rest              toes resting at g 0.212–0.212 (0.15–0.30); next box lights ≥ 700 ms after the foot is home (≥ 650); touch to home ≤ 950 ms (< 3000)
+[PASS] Nothing below floor    lowest vertex or bone 0.0 cm (floor = 0)
+[PASS] No collision           legs ≥ 3.9 cm apart below the upper thighs (≥ 3; closest at 0 ms start, 56.5 cm up); upper inner thighs ≥ 1.0 cm, never touching (1.1 standing still, the rig's own); free leg ≥ 6.0 cm from trunk and arms; body ≥ 30.7 cm from the chair; cross path in front of the standing leg: true
+[PASS] Upper thighs           free-leg vertices inside the standing leg (ray parity, every second vertex): side reaches 0; Level 2's own cross reaches at most 24 at once (deepest 6.7 cm); Level 1's cross at half a leg, the product owner's Level 1 pose reused here, 36 (deepest 6.3 cm). Where one leg crosses in front of the other, the rig's thick upper inner thighs press into each other: Level 2 never overlaps more of the thigh than Level 1 does, but this is reported, not solved
+[FAIL] Hands                  wrists ≤ 0.0 cm from their spots on the hips (≤ 1); palm-to-skin gap 0.38–1.35 cm (≤ 1); deepest hand/forearm point -0.2 cm (no penetration, 0.2 tolerance); widest gap at 28850 ms (return #9 side 0.9)
+[PASS] Trunk                  tilt from vertical ≤ 0.00° reaching (≤ 5), ≤ 0.00° at home (≤ 3); head turned ≤ 0.00°
+[PASS] Pelvis level           hip-height difference ≤ 0.0 cm (≤ 2), ≤ 0.0 cm on the reaches past 0.70 (≤ 2.5)
+[PASS] Standing knee          interior at the touch: side 0.50 157.0–157.0° (150–175); side 0.70 132.1–132.1° (130–160); farthest clean 113.5–127.1° (110–145); at the limit of a miss 113.5–127.1° (110–145); home 175.0–175.0° (170–178); over the foot: sideways offset ≤ 1.9 cm (≤ 2). Cross at 0.50 is Level 1's own pose, 131.4–131.4° (the product owner's Level 1 decision, not 150–175)
+[PASS] No weight on the tap   hip mid-point toward the free side ≤ 0.002 LL (≤ 0.08)
+[PASS] Balance                centre of mass ≤ 3.5 cm from the standing foot's long axis (≤ 4, worst margin 0.5 cm), 0.29–0.50 of the way from heel to toe
+[PASS] Touch time             toes in the box 220–280 ms (200–350)
+[PASS] Order                  attempts: Rs Rc Rs Rc Rs Rc Rs Rc Rs Rs Ls Lc
+[PASS] Engine copies          L2_BOX_HALF_LL 0.14; STANDING right,left (the rest: the anatomy test)
+[PASS] Level 1 untouched      Level 1 clip hash b92eef09 (before: b92eef09); afternoon framing {"bodyHeight":0.5,"floor":0.08,"viewYawDeg":10,"tiltDeg":18,"shiftX":0}; afternoon look unchanged
+--- Section 4, measured (standing right, free left) ---
+two-foot start         standing knee 176.0°; free knee 176.0°; toes 0.2 cm, g 0.214; pelvis level 0.0 cm; hip mid toward free — LL; trunk 0.00°; COM —; knee sideways -0.2 cm
+one-leg stance         standing knee 175.0°; free knee 124.1°; toes 6.3 cm, g 0.225; pelvis level 0.0 cm; hip mid toward free -0.011 LL; trunk 0.00°; COM 1.2 cm off axis (margin 2.8), 0.34 heel→toe; knee sideways -0.2 cm
+#1 side 0.5 clean      standing knee 157.0°; free knee 162.7°; toes 0.3 cm, g 0.500; pelvis level 0.0 cm; hip mid toward free -0.011 LL; trunk 0.00°; COM 2.8 cm off axis (margin 1.2), 0.33 heel→toe; knee sideways -0.9 cm
+#2 cross 0.5 clean     standing knee 131.4°; free knee 164.3°; toes 0.3 cm, g -0.480; pelvis level 0.0 cm; hip mid toward free -0.011 LL; trunk 0.00°; COM 3.2 cm off axis (margin 0.8), 0.41 heel→toe; knee sideways -1.8 cm
+#3 side 0.6 clean      standing knee 156.9°; free knee 170.2°; toes 0.2 cm, g 0.600; pelvis level 0.0 cm; hip mid toward free -0.011 LL; trunk 0.00°; COM 3.3 cm off axis (margin 0.7), 0.33 heel→toe; knee sideways -0.9 cm
+#4 cross 0.6 clean     standing knee 113.5°; free knee 163.8°; toes 0.3 cm, g -0.520; pelvis level 0.0 cm; hip mid toward free 0.002 LL; trunk 0.00°; COM 2.3 cm off axis (margin 1.7), 0.46 heel→toe; knee sideways -1.1 cm
+#5 side 0.7 clean      standing knee 132.1°; free knee 171.0°; toes 0.2 cm, g 0.700; pelvis level 0.0 cm; hip mid toward free -0.016 LL; trunk 0.00°; COM 3.5 cm off axis (margin 0.5), 0.36 heel→toe; knee sideways -1.2 cm
+#6 cross 0.7 missed    standing knee 113.5°; free knee 147.7°; toes 3.6 cm, g -0.520; pelvis level 0.0 cm; hip mid toward free 0.002 LL; trunk 0.00°; COM 2.5 cm off axis (margin 1.5), 0.46 heel→toe; knee sideways -1.1 cm
+#7 side 0.8 clean      standing knee 127.1°; free knee 171.1°; toes 0.2 cm, g 0.720; pelvis level 0.0 cm; hip mid toward free -0.021 LL; trunk 0.00°; COM 3.3 cm off axis (margin 0.7), 0.36 heel→toe; knee sideways -1.3 cm
+#8 cross 0.7 missed    standing knee 113.5°; free knee 147.7°; toes 3.6 cm, g -0.520; pelvis level 0.0 cm; hip mid toward free 0.002 LL; trunk 0.00°; COM 2.5 cm off axis (margin 1.5), 0.46 heel→toe; knee sideways -1.1 cm
+#9 side 0.9 missed     standing knee 127.1°; free knee 150.3°; toes 3.4 cm, g 0.720; pelvis level 0.0 cm; hip mid toward free -0.021 LL; trunk 0.00°; COM 3.3 cm off axis (margin 0.7), 0.39 heel→toe; knee sideways -1.3 cm
+#10 side 0.9 missed    standing knee 127.1°; free knee 150.3°; toes 3.4 cm, g 0.720; pelvis level 0.0 cm; hip mid toward free -0.021 LL; trunk 0.00°; COM 3.3 cm off axis (margin 0.7), 0.39 heel→toe; knee sideways -1.3 cm
+home rest              standing knee 175.0°; free knee 151.4°; toes 0.3 cm, g 0.212; pelvis level 0.0 cm; hip mid toward free -0.011 LL; trunk 0.00°; COM 1.1 cm off axis (margin 2.9), 0.33 heel→toe; knee sideways -0.2 cm
+LL 79.8 cm (phone 0.2652); boxes (right leg): side 0.5: (30.4, 20.0) ±10.8×9.6; cross 0.5: (-43.4, 42.3) ±10.0×9.6; side 0.6: (38.2, 20.0) ±10.8×9.6; cross 0.6: (-50.5, 42.3) ±10.0×9.6; side 0.7: (45.9, 20.0) ±10.8×9.6; cross 0.7: (-57.7, 42.3) ±10.0×9.6; side 0.8: (53.6, 20.0) ±10.8×9.6; side 0.9: (61.4, 20.0) ±10.8×9.6
+======================================================================================================
+
+
+stdout | src/components/games/shared/instruction-scene/__tests__/stapu-champion-l2-physical-rules.test.ts > stapu-champion-l2 · growing-court pose check (real rig, real solver, skinned mesh) > feeds every attempt through the real staircase, tap machine and slip detector
+
+=== Stapu Champion L2 · demo attempts through the real engine pieces (phone view, report only) ===
+phone: upright, 3 m in front, 0.9 m up, 9:16, 60° vertical field; calibrated LL 0.2297 frame heights, SW 0.0959; demo camera view yaw 0°, tilt 18°
+right leg: frame tops side 1.1, cross 0.9 (staircase tops 1.1, 0.9)
+  right cross box closed at clip 26800 ms, its last clean distance 0.6 LL
+  right side box closed at clip 32000 ms, its last clean distance 0.8 LL
+left leg: frame tops side 1.1, cross 0.9 (staircase tops 1.1, 0.9)
+#1 right leg side  offered 0.5 @2100 ms: g at touch 0.475 (peak 0.501) → CLEAN (clip: clean); slips none; hip toward the free side ≤ -0.011 LL; wrist excess ≤ 0.000 SW; deepest standing knee 157.0°; control: knee wobble 0%, hip drop 0%, trunk lean 0%; foot read at floor level outside home and box 0 ms (a slip at 300 ms still)
+#2 right leg cross offered 0.5 @4370 ms: g at touch -0.468 (peak 0.490) → CLEAN (clip: clean); slips none; hip toward the free side ≤ -0.011 LL; wrist excess ≤ 0.000 SW; deepest standing knee 131.4°; control: knee wobble 0%, hip drop 0%, trunk lean 0%; foot read at floor level outside home and box 100 ms (a slip at 300 ms still)
+#3 right leg side  offered 0.6 @12190 ms: g at touch 0.570 (peak 0.602) → CLEAN (clip: clean); slips none; hip toward the free side ≤ -0.011 LL; wrist excess ≤ 0.000 SW; deepest standing knee 156.9°; control: knee wobble 1%, hip drop 0%, trunk lean 0%; foot read at floor level outside home and box 50 ms (a slip at 300 ms still)
+#4 right leg cross offered 0.6 @14620 ms: g at touch -0.514 (peak 0.521) → CLEAN (clip: clean); slips none; hip toward the free side ≤ 0.002 LL; wrist excess ≤ 0.000 SW; deepest standing knee 113.5°; control: knee wobble 1%, hip drop 0%, trunk lean 0%; foot read at floor level outside home and box 300 ms (a slip at 300 ms still)
+#5 right leg side  offered 0.7 @17370 ms: g at touch 0.672 (peak 0.702) → CLEAN (clip: clean); slips none; hip toward the free side ≤ -0.011 LL; wrist excess ≤ 0.000 SW; deepest standing knee 132.1°; control: knee wobble 1%, hip drop 0%, trunk lean 0%; foot read at floor level outside home and box 200 ms (a slip at 300 ms still)
+#6 right leg cross offered 0.7 @19960 ms: farthest g 0.522 → MISSED (clip: missed); slips none; hip toward the free side ≤ 0.002 LL; wrist excess ≤ 0.000 SW; deepest standing knee 113.5°; control: knee wobble 1%, hip drop 0%, trunk lean 0%; foot read at floor level outside home and box 900 ms (a slip at 300 ms still)
+#7 right leg side  offered 0.8 @22560 ms: g at touch 0.710 (peak 0.722) → CLEAN (clip: clean); slips none; hip toward the free side ≤ -0.011 LL; wrist excess ≤ 0.000 SW; deepest standing knee 127.1°; control: knee wobble 1%, hip drop 0%, trunk lean 0%; foot read at floor level outside home and box 350 ms (a slip at 300 ms still)
+#8 right leg cross offered 0.7 @25310 ms: farthest g 0.522 → MISSED (clip: missed); slips none; hip toward the free side ≤ 0.002 LL; wrist excess ≤ 0.000 SW; deepest standing knee 113.5°; control: knee wobble 1%, hip drop 0%, trunk lean 0%; foot read at floor level outside home and box 900 ms (a slip at 300 ms still)
+#9 right leg side  offered 0.9 @27910 ms: farthest g 0.721 → MISSED (clip: missed); slips none; hip toward the free side ≤ -0.011 LL; wrist excess ≤ 0.000 SW; deepest standing knee 127.1°; control: knee wobble 1%, hip drop 0%, trunk lean 0%; foot read at floor level outside home and box 100 ms (a slip at 300 ms still)
+#10 right leg side  offered 0.9 @30510 ms: farthest g 0.721 → MISSED (clip: missed); slips none; hip toward the free side ≤ -0.011 LL; wrist excess ≤ 0.000 SW; deepest standing knee 127.1°; control: knee wobble 1%, hip drop 0%, trunk lean 0%; foot read at floor level outside home and box 100 ms (a slip at 300 ms still)
+#1 left leg side  offered 0.5 @36810 ms: g at touch 0.470 (peak 0.501) → CLEAN (clip: clean); slips none; hip toward the free side ≤ -0.011 LL; wrist excess ≤ 0.000 SW; deepest standing knee 157.0°; control: knee wobble 0%, hip drop 0%, trunk lean 0%; foot read at floor level outside home and box 0 ms (a slip at 300 ms still)
+#2 left leg cross offered 0.5 @39080 ms: g at touch -0.465 (peak 0.491) → CLEAN (clip: clean); slips none; hip toward the free side ≤ -0.011 LL; wrist excess ≤ 0.000 SW; deepest standing knee 131.4°; control: knee wobble 0%, hip drop 0%, trunk lean 0%; foot read at floor level outside home and box 150 ms (a slip at 300 ms still)
+held frames (court room): 0; boxes closed: right cross, right side
+====================================================================================================
+
+
+ × src/components/games/shared/instruction-scene/__tests__/stapu-champion-l2-physical-rules.test.ts > stapu-champion-l2 · growing-court pose check (real rig, real solver, skinned mesh) > prints the pass/fail table and every row passes 1303ms
+   → Hands: wrists ≤ 0.0 cm from their spots on the hips (≤ 1); palm-to-skin gap 0.38–1.35 cm (≤ 1); deepest hand/forearm point -0.2 cm (no penetration, 0.2 tolerance); widest gap at 28850 ms (return #9 side 0.9): expected false to be true // Object.is equality
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l2-physical-rules.test.ts > stapu-champion-l2 · growing-court pose check (real rig, real solver, skinned mesh) > each card lasts long enough to play its chapter 2ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l2-physical-rules.test.ts > stapu-champion-l2 · growing-court pose check (real rig, real solver, skinned mesh) > feeds every attempt through the real staircase, tap machine and slip detector 54ms
+stdout | src/components/games/shared/instruction-scene/__tests__/stapu-champion-l1-physical-rules.test.ts > stapu-champion-l1 · one-leg toe-tap pose check (real rig, real solver, skinned mesh) > prints the pass/fail table and every row passes
+
+=== Stapu Champion L1 · one-leg toe-tap pose check (50 ms, every chapter, bones + skinned mesh) ===
+[PASS] Standing foot          ankle/toe drift ≤ 0.1 cm (≤ 0.5); sole 0.04–0.15 cm (floor ± 0.5); heel ≤ 0.2 cm
+[PASS] Taps are real          toes 0.23–0.25 to 0.23–0.25 cm off the floor through each touch (≤ 1); inside the drawn box: 12/12
+[PASS] Box distance           side g 0.500–0.500; cross g -0.480–-0.480 (phone view)
+[PASS] Free foot clear        sole ≥ 6.0 cm between home and box (≥ 2); one-leg stance sole ≥ 6.3 cm (≥ 5)
+[PASS] Home rest              toes resting at g 0.212–0.212 (0.15–0.30), ≤ 0.3 cm off the floor
+[PASS] Nothing below floor    lowest vertex or bone 0.0 cm (floor = 0)
+[PASS] No collision           legs ≥ 3.9 cm apart below the upper thighs (≥ 3; closest at 0 ms stand, 56.5 cm up); upper inner thighs ≥ 1.0 cm, never touching (1.1 standing still, the rig's own; closest at 50950 ms touch); free leg ≥ 6.0 cm from trunk and arms; body ≥ 30.7 cm from the chair; cross path in front of the standing leg: true
+[PASS] Hands                  wrists ≤ 0.0 cm from their spots on the hips (≤ 1); palm-to-skin gap 0.38–0.98 cm (≤ 1); deepest hand/forearm point -0.1 cm (no penetration, 0.2 tolerance)
+[PASS] Trunk                  tilt ≤ 0.00° sideways, 0.00° forward/back of the start; head turned ≤ 0.00°
+[PASS] Pelvis level           hip-height difference ≤ 0.0 cm (two-foot start 0.0)
+[PASS] No weight on the tap   hip mid-point toward the free side ≤ -0.010 LL (≤ 0.08)
+[PASS] Balance                centre of mass ≤ 3.5 cm from the standing foot's long axis (≤ 4), 0.29–0.49 of the way from heel to toe
+[PASS] Touch time             toes in the box 220–240 ms (200–350)
+[PASS] Order                  taps by card: Rs Rc | – | Rs | Rc | Rs Rc | Rs Rc Rs Rc Ls Lc
+[PASS] Engine copies          L1_BOX_DISTANCE 0.5; L1_BOX_HALF_LL 0.14; L1_BOX_DEPTH_LL 0.22; L1_COURT_BOLD 1.6; HOME_SETTLE_MS 150; RELIGHT_MS 500; ATTEMPTS_PER_LEG 10; L1_SEQUENCE side,cross,side,cross,side,cross,side,cross,side,cross; STANDING right,left
+--- Section 4, measured (standing right, free left) ---
+two-foot start  standing knee 176.0°; free knee 176.0°; free sole 0.1 cm, toes 0.2 cm, g 0.214, toe tip +0.2 cm ahead of the standing toes; pelvis level 0.0 cm; hip mid toward free — LL; trunk -0.00°/0.00°; COM —; standing knee 1.4 cm ahead of its hip-ankle line
+one-leg stance  standing knee 175.0°; free knee 124.1°; free sole 6.3 cm, toes 6.3 cm, g 0.225, toe tip -5.5 cm ahead of the standing toes; pelvis level 0.0 cm; hip mid toward free -0.011 LL; trunk 0.00°/0.00°; COM 1.2 cm off axis, 0.34 heel→toe; standing knee 1.7 cm ahead of its hip-ankle line
+side touch      standing knee 157.0°; free knee 162.7°; free sole 0.3 cm, toes 0.3 cm, g 0.500, toe tip -4.8 cm ahead of the standing toes; pelvis level 0.0 cm; hip mid toward free -0.011 LL; trunk 0.00°/0.00°; COM 2.8 cm off axis, 0.33 heel→toe; standing knee 7.9 cm ahead of its hip-ankle line
+cross touch     standing knee 131.4°; free knee 164.3°; free sole 0.3 cm, toes 0.3 cm, g -0.480, toe tip +10.2 cm ahead of the standing toes; pelvis level 0.0 cm; hip mid toward free -0.011 LL; trunk 0.00°/0.00°; COM 3.2 cm off axis, 0.41 heel→toe; standing knee 16.3 cm ahead of its hip-ankle line
+home rest       standing knee 175.0°; free knee 151.4°; free sole 0.3 cm, toes 0.3 cm, g 0.212, toe tip +0.2 cm ahead of the standing toes; pelvis level 0.0 cm; hip mid toward free -0.011 LL; trunk 0.00°/0.00°; COM 1.1 cm off axis, 0.33 heel→toe; standing knee 1.7 cm ahead of its hip-ankle line
+LL 79.8 cm (phone 0.2652); side box centre (30.4, 20.0) cm ±10.8×8.8; cross box (-44.2, 37.0) ±10.2×8.8
+COM margin: worst 0.5 cm inside the 4 cm band
+======================================================================================================
+
+
+stdout | src/components/games/shared/instruction-scene/__tests__/stapu-champion-l1-physical-rules.test.ts > stapu-champion-l1 · one-leg toe-tap pose check (real rig, real solver, skinned mesh) > feeds every demo tap through the real tap machine and slip detector
+
+=== Stapu Champion L1 · demo taps through the real engine pieces (phone view, report only) ===
+phone: upright, 3 m in front, 0.9 m up, 9:16, 60° vertical field; calibrated LL 0.2297 frame heights, SW 0.0959; demo camera view yaw 10°, tilt 18°
+card 1 right leg side  @2100 ms: g at touch 0.475, peak 0.501 → CLEAN; slips none; hip toward the free side ≤ -0.011 LL; wrist excess ≤ 0.000 SW
+card 1 right leg cross @4370 ms: g at touch -0.468, peak 0.490 → CLEAN; slips none; hip toward the free side ≤ -0.011 LL; wrist excess ≤ 0.000 SW
+card 3 right leg side  @15700 ms: g at touch 0.475, peak 0.501 → CLEAN; slips none; hip toward the free side ≤ -0.011 LL; wrist excess ≤ 0.000 SW
+card 4 right leg cross @21500 ms: g at touch -0.472, peak 0.492 → CLEAN; slips none; hip toward the free side ≤ -0.011 LL; wrist excess ≤ 0.000 SW
+card 5 right leg side  @27500 ms: g at touch 0.475, peak 0.501 → CLEAN; slips none; hip toward the free side ≤ -0.011 LL; wrist excess ≤ 0.000 SW
+card 5 right leg cross @29770 ms: g at touch -0.468, peak 0.490 → CLEAN; slips none; hip toward the free side ≤ -0.011 LL; wrist excess ≤ 0.000 SW
+card 6 right leg side  @35800 ms: g at touch 0.475, peak 0.501 → CLEAN; slips none; hip toward the free side ≤ -0.011 LL; wrist excess ≤ 0.000 SW
+card 6 right leg cross @38070 ms: g at touch -0.468, peak 0.490 → CLEAN; slips none; hip toward the free side ≤ -0.011 LL; wrist excess ≤ 0.000 SW
+card 6 right leg side  @40340 ms: g at touch 0.479, peak 0.501 → CLEAN; slips none; hip toward the free side ≤ -0.011 LL; wrist excess ≤ 0.000 SW
+card 6 right leg cross @42610 ms: g at touch -0.470, peak 0.490 → CLEAN; slips none; hip toward the free side ≤ -0.011 LL; wrist excess ≤ 0.000 SW
+card 6 left leg side  @48100 ms: g at touch 0.475, peak 0.501 → CLEAN; slips none; hip toward the free side ≤ -0.011 LL; wrist excess ≤ 0.000 SW
+card 6 left leg cross @50370 ms: g at touch -0.468, peak 0.490 → CLEAN; slips none; hip toward the free side ≤ -0.011 LL; wrist excess ≤ 0.000 SW
+====================================================================================================
+
+
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l1-physical-rules.test.ts > stapu-champion-l1 · one-leg toe-tap pose check (real rig, real solver, skinned mesh) > prints the pass/fail table and every row passes 89ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l1-physical-rules.test.ts > stapu-champion-l1 · one-leg toe-tap pose check (real rig, real solver, skinned mesh) > each card lasts long enough to play its chapter 1ms
+ ✓ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l1-physical-rules.test.ts > stapu-champion-l1 · one-leg toe-tap pose check (real rig, real solver, skinned mesh) > feeds every demo tap through the real tap machine and slip detector 50ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/games/shared/instruction-scene/__tests__/stapu-champion-l2-physical-rules.test.ts > stapu-champion-l2 · growing-court pose check (real rig, real solver, skinned mesh) > prints the pass/fail table and every row passes
+AssertionError: Hands: wrists ≤ 0.0 cm from their spots on the hips (≤ 1); palm-to-skin gap 0.38–1.35 cm (≤ 1); deepest hand/forearm point -0.2 cm (no penetration, 0.2 tolerance); widest gap at 28850 ms (return #9 side 0.9): expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/components/games/shared/instruction-scene/__tests__/stapu-champion-l2-physical-rules.test.ts:709:77
+    707|     console.log('=====================================================…
+    708|
+    709|     for (const [name, ok, detail] of rows) expect(ok, `${name}: ${deta…
+       |                                                                             ^
+    710|   });
+    711|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/components/games/shared/instruction-scene/__tests__/zanskar-ice-crossing-physical-rules.test.ts > zanskar-ice-crossing · bridge march pose check (real rig, real solver, skinned mesh) > prints the pass/fail table and every row passes
+AssertionError: Additive: 7 other clips (nagada-duel, kabaddi-raiders-haryana, bihu-boat-race, bhangra-kickback, stapu-champion-l1, stapu-champion-l2, stapu-champion-l3); setting bridgeLift: none: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/components/games/shared/instruction-scene/__tests__/zanskar-ice-crossing-physical-rules.test.ts:516:77
+    514|     console.log('=====================================================…
+    515|
+    516|     for (const [name, ok, detail] of rows) expect(ok, `${name}: ${deta…
+       |                                                                             ^
+    517|   });
+    518|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed | 13 passed (15)
+      Tests  2 failed | 89 passed (91)
+   Start at  19:43:13
+   Duration  184.09s (transform 84.09s, setup 7.69s, import 128.81s, tests 689.48s, environment 3ms)
+

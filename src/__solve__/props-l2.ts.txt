@@ -1,0 +1,545 @@
+
+/** A chalk cross, two strokes corner to corner, white on transparent. */
+function chalkCrossTexture(aspect: number): THREE.CanvasTexture | null {
+  const W = 256;
+  const H = Math.max(64, Math.round(256 / aspect));
+  return canvasTex(W, H, (g) => {
+    g.lineCap = 'round';
+    for (let pass = 0; pass < 2; pass += 1) {
+      g.strokeStyle = `rgba(255,255,255,${pass === 0 ? 0.9 : 0.6})`;
+      g.lineWidth = 11 * DEMO_L2_COURT_BOLD;
+      const j = (k: number): number => (rand(900 + pass * 7 + k) - 0.5) * 6;
+      g.beginPath();
+      g.moveTo(30 + j(1), 26 + j(2)); g.lineTo(W - 30 + j(3), H - 26 + j(4));
+      g.moveTo(W - 30 + j(5), 26 + j(6)); g.lineTo(30 + j(7), H - 26 + j(8));
+      g.stroke();
+    }
+  });
+}
+
+/** Chalk handwriting on transparent, for the "Further out" pop. */
+function chalkWordTexture(text: string): THREE.CanvasTexture | null {
+  return canvasTex(512, 128, (g) => {
+    g.font = '700 64px Kalam, "Comic Sans MS", "Space Grotesk", cursive';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.strokeStyle = 'rgba(60,40,24,0.55)';
+    g.lineWidth = 10;
+    g.strokeText(text, 256, 66);
+    g.fillStyle = STAPU_CHALK;
+    g.fillText(text, 256, 64);
+  });
+}
+
+/** The champion's chalk board for Level 2: the farthest box tapped cleanly on each side, against the champion's. */
+function drawReachBoard(g: CanvasRenderingContext2D, side: number | null, cross: number | null, closed: { side: boolean; cross: boolean }): void {
+  const W = 360;
+  const H = 170;
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#7a4a2a';
+  g.beginPath();
+  g.roundRect(2, 2, W - 4, H - 4, 16);
+  g.fill();
+  g.fillStyle = '#1f3a2e';
+  g.beginPath();
+  g.roundRect(12, 12, W - 24, H - 24, 10);
+  g.fill();
+  const font = (size: number): string => `700 ${size}px Kalam, "Comic Sans MS", "Space Grotesk", cursive`;
+  g.font = font(24);
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.fillStyle = STAPU_CHALK;
+  g.fillText('Farthest', 28, 38);
+  const rungs = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0];
+  const row = (label: string, y: number, you: number | null, champ: number, shut: boolean): void => {
+    g.font = font(24);
+    g.fillStyle = STAPU_CHALK;
+    g.fillText(label, 28, y);
+    const x0 = 118;
+    const step = 38;
+    g.strokeStyle = 'rgba(244,239,230,0.55)';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(x0 - 8, y + 12);
+    g.lineTo(x0 + step * (rungs.length - 1) + 8, y + 12);
+    g.stroke();
+    rungs.forEach((d, i) => {
+      const x = x0 + i * step;
+      const on = you !== null && d <= you + 1e-6;
+      g.beginPath();
+      g.ellipse(x, y, 9, 9, 0, 0, Math.PI * 2);
+      g.fillStyle = on ? STAPU_MARIGOLD : 'rgba(244,239,230,0.07)';
+      g.fill();
+      g.lineWidth = 2;
+      g.strokeStyle = on ? '#B9822A' : 'rgba(244,239,230,0.45)';
+      g.stroke();
+      if (Math.abs(d - champ) < 1e-6) {
+        // The champion's mark: a little crown above the rung.
+        g.fillStyle = STAPU_MARIGOLD;
+        g.beginPath();
+        const cy = y - 20;
+        g.moveTo(x - 9, cy + 5); g.lineTo(x - 9, cy - 5); g.lineTo(x - 4, cy); g.lineTo(x, cy - 8);
+        g.lineTo(x + 4, cy); g.lineTo(x + 9, cy - 5); g.lineTo(x + 9, cy + 5); g.closePath();
+        g.fill();
+      }
+    });
+    if (shut) {
+      const x = x0 + step * (rungs.length - 1) + 30;
+      g.strokeStyle = 'rgba(244,239,230,0.8)';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(x - 7, y - 7); g.lineTo(x + 7, y + 7); g.moveTo(x + 7, y - 7); g.lineTo(x - 7, y + 7);
+      g.stroke();
+    }
+  };
+  row('Side', 84, side, 1.0, closed.side);
+  row('Cross', 134, cross, 0.8, closed.cross);
+}
+
+/** What the court shows for one box at clip time `t`. */
+export interface L2BoxState {
+  /** The distance drawn now, LL (between two steps while it moves out). */
+  readonly distance: number;
+  /** How far through the step out it is (0..1), and the distances it moves between; null when still. */
+  readonly step: { readonly u: number; readonly from: number; readonly to: number; readonly age: number } | null;
+  /** 0..1 lit, and the flash as the toes arrive. */
+  readonly lit: number;
+  readonly flash: number;
+  /** Closed: ms since it closed, else null. */
+  readonly closedFor: number | null;
+  /** The farthest clean |g| so far and ms since it last moved; null before the first clean tap. */
+  readonly tick: { readonly g: number; readonly from: number; readonly age: number } | null;
+  /** The last miss on this box: the attempt, ms since her limit; shown until the box lights again. */
+  readonly miss: { readonly a: StapuL2Attempt; readonly age: number } | null;
+}
+
+/** The leg the court is drawn for at `t`: the left once the left leg's weight shift begins. */
+export function l2LegAt(t: number): StapuSide {
+  const left = STAPU_L2_SEGMENTS.find((s) => s.standing === 'L');
+  return left && t >= left.t0 ? 'L' : 'R';
+}
+
+/** When an attempt is filed: the foot home for `HOME_SETTLE_MS`. */
+export const l2FiledAt = (a: StapuL2Attempt): number => a.home + DEMO_HOME_SETTLE_MS;
+
+/** How long a box takes to step out, ms. */
+const STEP_OUT_MS = 520;
+
+/** The court's state for `box` on `standing` at clip time `t`, read off the clip's own attempts. */
+export function l2BoxAt(t: number, standing: StapuSide, box: StapuBox): L2BoxState {
+  const list = STAPU_L2_ATTEMPTS.filter((a) => a.standing === standing && a.box === box);
+  let distance = DEMO_STAIR_START_LL;
+  let step: L2BoxState['step'] = null;
+  let closedFor: number | null = null;
+  let tick: { g: number; from: number; at: number } | null = null;
+  let miss: L2BoxState['miss'] = null;
+  let lit = 0;
+  let flash = 0;
+  for (const a of list) {
+    const filed = l2FiledAt(a);
+    if (t >= a.lit && t < filed) lit = Math.max(lit, smooth((t - a.lit) / 150));
+    else if (t >= filed && t < filed + 400) lit = Math.max(lit, 1 - (t - filed) / 400);
+    if (a.outcome === 'clean') {
+      const ft = t - a.touch;
+      if (ft >= 0 && ft < 260) flash = Math.max(flash, 1 - ft / 260);
+    }
+    if (a.outcome === 'missed' && t >= a.touch) miss = { a, age: t - a.touch };
+    if (t >= a.lit && miss && miss.a !== a) miss = null;
+    if (t < filed) continue;
+    if (a.outcome === 'clean' && (!tick || a.g > tick.g)) tick = { g: a.g, from: tick?.g ?? DEMO_STAIR_START_LL - DEMO_L2_BOX_HALF_LL, at: filed };
+    if (a.next !== null && a.next !== distance) {
+      const u = Math.min(1, (t - filed) / STEP_OUT_MS);
+      step = u < 1 || t - filed < 1600 ? { u: smooth(u), from: distance, to: a.next, age: t - filed } : null;
+      distance = a.next;
+    } else if (a.next === null) {
+      closedFor = t - filed;
+    }
+  }
+  if (step && step.u < 1) distance = step.from + (step.to - step.from) * step.u;
+  return {
+    distance, step, lit, flash, closedFor, miss,
+    tick: tick ? { g: tick.g, from: tick.from, age: t - tick.at } : null,
+  };
+}
+
+/** Times the friends cheer: a clean tap that is a new farthest reach for its box. */
+export const L2_CHEERS: readonly number[] = Object.freeze(STAPU_L2_ATTEMPTS.filter((a) => {
+  if (a.outcome !== 'clean') return false;
+  const before = STAPU_L2_ATTEMPTS.filter((b) => b.standing === a.standing && b.box === a.box && b.outcome === 'clean' && b.home < a.home);
+  return before.every((b) => b.g < a.g);
+}).map(l2FiledAt));
+
+const bump = (t: number, at: number, ms: number): number => {
+  const u = (t - at) / ms;
+  return u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * u);
+};
+
+type L2BoxMesh = BoxMesh & { cross: THREE.Mesh; crossMat: THREE.MeshBasicMaterial; streak: THREE.Mesh; streakMat: THREE.MeshBasicMaterial; tick: THREE.Mesh; tickMat: THREE.MeshBasicMaterial; missLine: THREE.Mesh; missMat: THREE.MeshBasicMaterial; word: THREE.Sprite };
+
+function stapuL2Props(): StageProps {
+  let ctxRef: PropContext | null = null;
+  let parent: THREE.Object3D | null = null;
+  const courts: Partial<Record<StapuSide, StapuCourt>> = {};
+  /** Her toe tip at each attempt's touch (or limit), her frame. */
+  const tips = new Map<StapuL2Attempt, THREE.Vector3>();
+  const marigold = new THREE.Color(STAPU_MARIGOLD);
+  const chalk = new THREE.Color(STAPU_CHALK);
+  const dim = new THREE.Color('#b9ad9a');
+
+  const flat = (): THREE.BufferGeometry => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const glowTex = glowTexture();
+  const ringTex = chalkRingTexture();
+  const wordTex = chalkWordTexture('Further out');
+
+  const makeBox = (seed: number): L2BoxMesh => {
+    const outlineMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, color: chalk.clone() });
+    const outline = new THREE.Mesh(flat(), outlineMat);
+    outline.renderOrder = 2;
+    outline.userData.seed = seed;
+    const glowMat = new THREE.MeshBasicMaterial({
+      map: glowTex ?? undefined, transparent: true, opacity: 0, depthWrite: false, fog: false, color: marigold.clone(), blending: THREE.AdditiveBlending,
+    });
+    const glow = new THREE.Mesh(flat(), glowMat);
+    glow.renderOrder = 1;
+    const crossMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, fog: false, color: chalk.clone() });
+    const cross = new THREE.Mesh(flat(), crossMat);
+    cross.renderOrder = 3;
+    const streakMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, fog: false, color: chalk.clone() });
+    const streak = new THREE.Mesh(flat(), streakMat);
+    streak.renderOrder = 3;
+    const tickMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, fog: false, color: new THREE.Color('#fff2cf') });
+    const tick = new THREE.Mesh(flat(), tickMat);
+    tick.renderOrder = 3;
+    const missMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, fog: false, color: chalk.clone() });
+    const missLine = new THREE.Mesh(flat(), missMat);
+    missLine.renderOrder = 3;
+    const word = new THREE.Sprite(new THREE.SpriteMaterial({ map: wordTex ?? undefined, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+    word.renderOrder = 8;
+    return { outline, glow, outlineMat, glowMat, cross, crossMat, streak, streakMat, tick, tickMat, missLine, missMat, word };
+  };
+  const boxes: Record<StapuBox, L2BoxMesh> = { side: makeBox(3), cross: makeBox(4) };
+
+  const centreMat = new THREE.MeshBasicMaterial({ map: ringTex ?? undefined, transparent: true, depthWrite: false, fog: false, color: chalk.clone(), opacity: 0.85 });
+  const centre = new THREE.Mesh(flat(), centreMat);
+  centre.renderOrder = 2;
+
+  const stone = new THREE.Mesh(
+    new THREE.CylinderGeometry(1, 1, 1, 20),
+    [
+      new THREE.MeshStandardMaterial({ fog: false, color: STAPU_STONE_DARK, roughness: 0.9 }),
+      new THREE.MeshStandardMaterial({ fog: false, color: STAPU_STONE_LIGHT, roughness: 0.85 }),
+      new THREE.MeshStandardMaterial({ fog: false, color: STAPU_STONE_DARK, roughness: 0.9 }),
+    ],
+  );
+  const puffMat = new THREE.SpriteMaterial({ map: glowTex ?? undefined, color: chalk.clone(), transparent: true, depthWrite: false, fog: false });
+  const puffs = Array.from({ length: PUFF_COUNT }, () => { const s = new THREE.Sprite(puffMat.clone()); s.renderOrder = 6; s.visible = false; return s; });
+
+  // Card 3: the standing hip, the seat and the front of the thigh glow.
+  const work = [0, 1, 2].map(() => {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTex ?? undefined, color: 0xff9a4a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false,
+    }));
+    sp.renderOrder = 9;
+    return sp;
+  });
+
+  // Card 5: the plumb line from the standing ankle up through the hips, and the ring at her hip mid-point.
+  const plumbMat = new THREE.MeshBasicMaterial({ color: STAPU_MARIGOLD, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false });
+  const plumb = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), plumbMat);
+  plumb.renderOrder = 9;
+  const bob = new THREE.Mesh(new THREE.ConeGeometry(1, 2, 12), plumbMat);
+  bob.rotation.x = Math.PI;
+  bob.renderOrder = 9;
+  const hipRingMat = new THREE.MeshBasicMaterial({ map: ringTex ?? undefined, color: STAPU_MARIGOLD, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide });
+  const hipRing = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), hipRingMat);
+  hipRing.renderOrder = 9;
+
+  // The chalk board, top right of the screen.
+  let boardKey = '';
+  let board: { sprite: THREE.Sprite; redraw: (side: number | null, cross: number | null, closed: { side: boolean; cross: boolean }) => void } | null = null;
+  if (typeof document !== 'undefined') {
+    const c = document.createElement('canvas');
+    c.width = 360;
+    c.height = 170;
+    const g = c.getContext('2d');
+    if (g) {
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false }));
+      sprite.renderOrder = 10;
+      board = { sprite, redraw: (s, x, cl) => { drawReachBoard(g, s, x, cl); tex.needsUpdate = true; } };
+    }
+  }
+
+  // The room's figures (`stapu-lane.ts`'s golden variant), found by name.
+  const figures: Partial<Record<keyof typeof GOLDEN_PIVOTS, { o: THREE.Object3D; base: THREE.Euler; y: number }>> = {};
+
+  const fromHer = (x: number, y: number, z: number, into = new THREE.Vector3()): THREE.Vector3 =>
+    ctxRef ? ctxRef.fromCamera(new THREE.Vector3(x / 1.7, y / 1.7, z / 1.7), into) : into.set(x, y, z);
+  const toHer = (p: THREE.Vector3): THREE.Vector3 => (ctxRef ? ctxRef.toCamera(p, new THREE.Vector3()).multiplyScalar(1.7) : p.clone());
+  const toParent = (w: THREE.Vector3): THREE.Vector3 => (ctxRef?.stage ? ctxRef.stage.worldToLocal(w.clone()) : w.clone());
+  const jointHer = (id: JointId): THREE.Vector3 | null => {
+    const o = ctxRef?.joint(id);
+    return o ? toHer(toParent(o.getWorldPosition(new THREE.Vector3()))) : null;
+  };
+  let metre = 1;
+  let heading = 0;
+
+  const placeBoard = (width: number): void => {
+    if (!board || !ctxRef) return;
+    const cssW = Math.min(130, width * 0.33);
+    const cssH = cssW * (170 / 360);
+    ctxRef.rig.pixelToWorld(width - 12 - cssW / 2, 76 + cssH / 2, 0, board.sprite.position);
+    board.sprite.scale.set(cssW, cssH, 1);
+  };
+
+  const measure = (ctx: PropContext): void => {
+    ctxRef = ctx;
+    parent = ctx.stage ?? ctx.scene;
+    metre = ctx.bodyHeight() / 1.7;
+    { const v = fromHer(1, 0, 0).sub(fromHer(0, 0, 0)); heading = Math.atan2(-v.z, v.x); }
+    ctx.poseAt(0);
+    const lm = {
+      hipL: jointHer('hipL'), kneeL: jointHer('kneeL'), ankleL: jointHer('ankleL'),
+      hipR: jointHer('hipR'), kneeR: jointHer('kneeR'), ankleR: jointHer('ankleR'),
+    };
+    if (Object.values(lm).some((v) => !v)) return;
+    const l = lm as { hipL: THREE.Vector3; kneeL: THREE.Vector3; ankleL: THREE.Vector3; hipR: THREE.Vector3; kneeR: THREE.Vector3; ankleR: THREE.Vector3 };
+    courts.R = stapuCourt(l, 'R');
+    courts.L = stapuCourt(l, 'L');
+    for (const b of ['side', 'cross'] as const) {
+      const cb = stapuBoxAt(courts.R, b, DEMO_STAIR_START_LL);
+      const tex = chalkBoxTexture(boxes[b].outline.userData.seed as number, cb.halfW / cb.halfD);
+      if (tex) { boxes[b].outlineMat.map?.dispose(); boxes[b].outlineMat.map = tex; boxes[b].outlineMat.needsUpdate = true; }
+      const xt = chalkCrossTexture(cb.halfW / cb.halfD);
+      if (xt) { boxes[b].crossMat.map?.dispose(); boxes[b].crossMat.map = xt; boxes[b].crossMat.needsUpdate = true; }
+    }
+    // Where her toes reach on every attempt: the ticks and the miss lines sit there.
+    for (const a of STAPU_L2_ATTEMPTS) {
+      ctx.poseAt(a.outcome === 'clean' ? (a.touch + a.leave) / 2 : a.touch);
+      const toe = ctx.bone(`Bip01_${a.standing === 'R' ? 'L' : 'R'}_Toe0`);
+      if (toe) tips.set(a, toHer(toParent(toe.getWorldPosition(new THREE.Vector3()))));
+    }
+    placeBoard(ctx.rig.viewport.width);
+  };
+
+  const layFlat = (m: THREE.Object3D, x: number, z: number, w: number, d: number, lift: number): void => {
+    fromHer(x, lift, z, m.position);
+    m.rotation.set(0, heading, 0);
+    m.scale.set(w * metre, 1, d * metre);
+  };
+
+  /** Her-frame x at which the phone sees `g` (an ankle gap) for `court`, at depth `z`. */
+  const xAtG = (court: StapuCourt, g: number, z: number): number => {
+    const camZ = STAPU_RIG.hipZ + STAPU_PHONE.distance;
+    const own = court.standing === 'R' ? 1 : -1;
+    return phoneX(court.anchor.x / (camZ - court.anchor.z) + g * court.LL2 * own, z);
+  };
+
+  return {
+    init(ctx: PropContext): void {
+      measure(ctx);
+      const p = parent ?? ctx.scene;
+      for (const b of Object.values(boxes)) p.add(b.glow, b.outline, b.cross, b.streak, b.tick, b.missLine, b.word);
+      p.add(centre, stone, plumb, bob, hipRing);
+      for (const s of puffs) p.add(s);
+      for (const w of work) p.add(w);
+      if (board) ctx.scene.add(board.sprite);
+      const root = ctx.stage ?? ctx.scene;
+      for (const [k, name] of Object.entries(GOLDEN_PIVOTS) as [keyof typeof GOLDEN_PIVOTS, string][]) {
+        const o = root.getObjectByName(name);
+        if (o) figures[k] = { o, base: o.rotation.clone(), y: o.position.y };
+      }
+    },
+
+    update(frame: PropFrame): void {
+      const t = frame.tMs;
+      const card = frame.card ?? 0;
+      const ch = STAPU_L2_CHAPTERS[Math.min(STAPU_L2_CHAPTERS.length - 1, card)];
+      const inCard = Math.max(0, t - ch.fromMs);
+      const standing = l2LegAt(t);
+      const court = courts[standing];
+      if (!court) return;
+      // The court is redrawn small for the left leg: the old one fades, the new one sweeps in.
+      const leftStart = STAPU_L2_SEGMENTS.find((s) => s.standing === 'L')?.t0 ?? Infinity;
+      const fade = standing === 'L' ? smooth((t - leftStart) / 500) : smooth(t / 300);
+
+      layFlat(centre, court.anchor.x, court.anchor.z + 0.08, 0.2, 0.34, 0.002);
+      centreMat.opacity = 0.75 * fade;
+
+      const pulse = frame.still ? 1 : 0.85 + 0.15 * Math.sin(t / 140);
+      for (const b of ['side', 'cross'] as const) {
+        const st = l2BoxAt(t, standing, b);
+        const cb = stapuBoxAt(court, b, st.distance);
+        const mesh = boxes[b];
+        const pad = 1 + 36 / 256;
+        layFlat(mesh.outline, cb.x, cb.z, cb.halfW * 2 * pad, cb.halfD * 2 * pad, 0.002);
+        layFlat(mesh.glow, cb.x, cb.z, cb.halfW * 2.6, cb.halfD * 2.6, 0.0025);
+        const closedU = st.closedFor === null ? 0 : smooth(st.closedFor / 500);
+        mesh.outlineMat.color.copy(chalk).lerp(marigold, st.lit * (1 - closedU)).lerp(dim, closedU);
+        mesh.outlineMat.opacity = fade * (0.8 + 0.2 * st.lit) * (1 - 0.55 * closedU);
+        mesh.glowMat.opacity = fade * (st.lit * 0.55 * pulse + st.flash * 0.45) * (1 - closedU);
+        // A closed box: a chalk cross drawn through it.
+        layFlat(mesh.cross, cb.x, cb.z, cb.halfW * 2 * pad, cb.halfD * 2 * pad, 0.003);
+        mesh.crossMat.opacity = st.closedFor === null ? 0 : 0.85 * fade * smooth(st.closedFor / 400);
+        mesh.cross.visible = mesh.crossMat.opacity > 0.01;
+        // Stepping out: a fresh chalk line sweeps outward from the old box to the new one, and "Further out".
+        const own = (standing === 'R' ? 1 : -1) * (b === 'side' ? 1 : -1);
+        if (st.step) {
+          const a0 = stapuBoxAt(court, b, st.step.from);
+          const a1 = stapuBoxAt(court, b, st.step.to);
+          const x0 = a0.x;
+          const x1 = a1.x + own * a1.halfW;
+          const len = Math.abs(x1 - x0) * Math.min(1, st.step.age / 380);
+          layFlat(mesh.streak, x0 + (own * len) / 2, cb.z + cb.halfD * 0.98, Math.max(0.001, len), 0.014, 0.003);
+          mesh.streakMat.opacity = fade * 0.9 * (1 - smooth((st.step.age - 600) / 700));
+          const wAge = st.step.age;
+          const wOn = wAge < 1500 ? Math.min(1, wAge / 160) * (1 - smooth((wAge - 1050) / 450)) : 0;
+          fromHer(a1.x, 0.2 + 0.06 * smooth(wAge / 400), a1.z, mesh.word.position);
+          const sc = (0.36 + 0.06 * Math.sin(Math.min(1, wAge / 260) * Math.PI)) * metre;
+          mesh.word.scale.set(sc, sc / 4, 1);
+          mesh.word.material.opacity = fade * wOn;
+        } else {
+          mesh.streakMat.opacity = 0;
+          mesh.word.material.opacity = 0;
+        }
+        mesh.streak.visible = mesh.streakMat.opacity > 0.01;
+        mesh.word.visible = mesh.word.material.opacity > 0.01;
+        // The farthest-reach tick: in front of the box, where the toes landed, moving out with each new reach.
+        if (st.tick) {
+          const g = st.tick.from + (st.tick.g - st.tick.from) * smooth(st.tick.age / 450);
+          const zT = cb.z + cb.halfD + 0.05;
+          layFlat(mesh.tick, xAtG(court, g, zT), zT, 0.016, 0.07, 0.003);
+          mesh.tickMat.opacity = fade * 0.95;
+        } else mesh.tickMat.opacity = 0;
+        mesh.tick.visible = mesh.tickMat.opacity > 0.01;
+        // A miss: a faint chalk line at the toe's farthest point, how close she got.
+        const tip = st.miss ? tips.get(st.miss.a) : null;
+        if (st.miss && tip) {
+          layFlat(mesh.missLine, tip.x, cb.z, 0.012, cb.halfD * 1.6, 0.003);
+          mesh.missMat.opacity = fade * 0.5 * Math.min(1, st.miss.age / 200) * (1 - smooth((st.miss.age - 2600) / 800));
+        } else mesh.missMat.opacity = 0;
+        mesh.missLine.visible = mesh.missMat.opacity > 0.01;
+      }
+
+      // The stone: home in front of the standing toes; slides into a box as a clean tap is filed.
+      const home = { x: court.anchor.x, z: court.anchor.z + 0.33 };
+      let sx = home.x;
+      let sz = home.z;
+      let arrived: { t: number; x: number; z: number } | null = null;
+      const onLeg = STAPU_L2_ATTEMPTS.filter((a) => a.standing === standing);
+      for (const a of onLeg) {
+        if (a.outcome !== 'clean') continue;
+        const filed = l2FiledAt(a);
+        if (t < filed) continue;
+        const next = onLeg.find((n) => n.lit > a.lit);
+        if (next && t >= next.lit) continue;
+        const cb = stapuBoxAt(court, a.box, a.distance);
+        const u = smooth((t - filed) / STONE_SLIDE_MS);
+        sx = home.x + (cb.x - home.x) * u;
+        sz = home.z + (cb.z - home.z) * u;
+        arrived = { t: filed + STONE_SLIDE_MS, x: cb.x, z: cb.z };
+      }
+      fromHer(sx, 0.007, sz, stone.position);
+      stone.scale.set(0.034 * metre, 0.012 * metre, 0.028 * metre);
+      stone.visible = fade > 0.01;
+      const age = arrived ? t - arrived.t : Infinity;
+      puffs.forEach((s, i) => {
+        const on = age >= 0 && age < PUFF_MS && !!arrived;
+        s.visible = on;
+        if (!on || !arrived) return;
+        const u = age / PUFF_MS;
+        const a = (i / PUFF_COUNT) * Math.PI * 2 + rand(i) * 0.5;
+        const r = (0.03 + 0.09 * smooth(u)) * (0.7 + 0.6 * rand(i + 5));
+        fromHer(arrived.x + Math.cos(a) * r, 0.01 + 0.06 * u * rand(i + 9), arrived.z + Math.sin(a) * r * 0.7, s.position);
+        const sc = (0.025 + 0.03 * u) * metre;
+        s.scale.set(sc, sc, 1);
+        s.material.opacity = 0.85 * (1 - u);
+      });
+
+      // The board: the farthest box tapped cleanly on each side so far, on this leg.
+      const far = (b: StapuBox): number | null => {
+        const done = onLeg.filter((a) => a.box === b && a.outcome === 'clean' && l2FiledAt(a) <= t);
+        return done.length ? Math.max(...done.map((a) => a.distance)) : null;
+      };
+      const closed = { side: l2BoxAt(t, standing, 'side').closedFor !== null, cross: l2BoxAt(t, standing, 'cross').closedFor !== null };
+      const key = `${standing}${far('side')}${far('cross')}${closed.side}${closed.cross}`;
+      if (board && key !== boardKey) { boardKey = key; board.redraw(far('side'), far('cross'), closed); }
+      if (board) board.sprite.visible = true;
+
+      const breathe = frame.still ? 1 : 0.8 + 0.2 * Math.sin(t / 380);
+      // Card 3: the standing hip, the seat and the front of the thigh, the muscles that lower and steady her.
+      const workOn = card === 2 ? smooth(inCard / 400) : 0;
+      const hip = jointHer(standing === 'R' ? 'hipR' : 'hipL');
+      const knee = jointHer(standing === 'R' ? 'kneeR' : 'kneeL');
+      const outward = standing === 'R' ? -1 : 1;
+      work.forEach((w, i) => {
+        w.visible = workOn > 0.01 && !!hip && !!knee;
+        if (!hip || !knee) return;
+        if (i === 0) fromHer(hip.x + outward * 0.09, hip.y, hip.z, w.position);
+        else if (i === 1) fromHer(hip.x + outward * 0.05, hip.y - 0.06, hip.z - 0.12, w.position);
+        else fromHer((hip.x + knee.x) / 2, (hip.y + knee.y) / 2 + 0.02, (hip.z + knee.z) / 2 + 0.07, w.position);
+        const sc = (i === 0 ? 0.2 : i === 1 ? 0.24 : 0.22) * metre;
+        w.scale.set(sc, sc, 1);
+        w.material.opacity = 0.6 * workOn * breathe;
+      });
+
+      // Card 5: the plumb line from the standing ankle, just behind her, and the ring at her hips.
+      const plumbOn = card === 4 ? smooth(inCard / 400) : 0;
+      plumbMat.opacity = 0.75 * plumbOn;
+      hipRingMat.opacity = 0.85 * plumbOn;
+      plumb.visible = bob.visible = hipRing.visible = plumbOn > 0.01;
+      if (plumbOn > 0.01) {
+        const zBehind = -0.16;
+        const top = 1.3;
+        fromHer(court.anchor.x, top / 2 + 0.02, zBehind, plumb.position);
+        plumb.scale.set(0.006 * metre, (top - 0.04) * metre, 0.006 * metre);
+        fromHer(court.anchor.x, 0.02, zBehind, bob.position);
+        bob.scale.set(0.012 * metre, 0.012 * metre, 0.012 * metre);
+        const hl = jointHer('hipL'); const hr = jointHer('hipR');
+        if (hl && hr) {
+          fromHer((hl.x + hr.x) / 2, (hl.y + hr.y) / 2, zBehind, hipRing.position);
+          hipRing.rotation.set(0, heading, 0);
+          hipRing.scale.set(0.07 * metre, 0.07 * metre, 1);
+        }
+      }
+
+      // The room's figures. The friends cheer each new farthest reach and lean in at a miss;
+      // the champion sweeps the chalk as a box moves out, and looks up and nods when one closes.
+      let cheer = 0;
+      for (const c of L2_CHEERS) cheer = Math.max(cheer, bump(t, c, 1100));
+      let lean = 0;
+      for (const a of STAPU_L2_ATTEMPTS) if (a.outcome === 'missed') lean = Math.max(lean, smooth((t - a.reach) / 400) * (1 - smooth((t - a.home - 200) / 400)));
+      let sweep = 0;
+      let nod = 0;
+      for (const a of STAPU_L2_ATTEMPTS) {
+        const filed = l2FiledAt(a);
+        if (a.next !== null && a.outcome === 'clean') sweep = Math.max(sweep, bump(t, filed, 620));
+        if (a.closes) nod = Math.max(nod, bump(t, filed + 150, 1000));
+      }
+      const set = (k: keyof typeof GOLDEN_PIVOTS, rx: number, ry: number, rz: number, dy = 0): void => {
+        const f = figures[k];
+        if (!f) return;
+        f.o.rotation.set(f.base.x + rx, f.base.y + ry, f.base.z + rz);
+        f.o.position.y = f.y + dy;
+      };
+      set('spoolBody', 0.22 * lean, 0, 0, 0.04 * cheer);
+      set('spoolArms', -1.5 * cheer, 0, 0);
+      set('bikeBody', 0, 0, -0.18 * lean, 0.02 * cheer);
+      set('bikeArm', 0, 0, 2.6 * cheer);
+      set('championChalk', 0, 0.9 * sweep, 0);
+      set('championHead', -0.35 * nod + 0.22 * Math.sin(Math.min(1, Math.max(0, nod)) * Math.PI * 2) * nod, 0, 0);
+    },
+
+    resize(width: number): void {
+      if (ctxRef) measure(ctxRef);
+      placeBoard(width);
+    },
+  };
+}
+
+/** Level 2's growing court, stone, chalk board, card highlights and the room's reactions. */
+export function stapuChampionL2StageProps(): StagePropsFactory {
+  return () => stapuL2Props();
+}

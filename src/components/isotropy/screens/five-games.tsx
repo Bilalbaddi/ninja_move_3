@@ -33,9 +33,11 @@ function Play(): React.ReactElement {
 
 export interface FiveGamesScreenProps {
   model: FiveGamesModel;
+  /** Shown as a "Back" button in the bar when the list was opened from the deck. */
+  onBack?: () => void;
 }
 
-export default function FiveGamesScreen({ model }: FiveGamesScreenProps): React.ReactElement {
+export default function FiveGamesScreen({ model, onBack }: FiveGamesScreenProps): React.ReactElement {
   const { games, filters } = model;
   const [active, setActive] = useState<Param | null>(null);
 
@@ -66,6 +68,11 @@ export default function FiveGamesScreen({ model }: FiveGamesScreenProps): React.
         }}
       >
         <BrandLockup size="sm" />
+        {onBack && (
+          <button type="button" className="tbtn" onClick={onBack}>
+            ‹ Back
+          </button>
+        )}
       </header>
 
       <div className="ag" style={{ maxWidth: 'var(--shell, 748px)', margin: '0 auto' }}>

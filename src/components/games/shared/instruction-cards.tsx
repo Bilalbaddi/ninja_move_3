@@ -220,6 +220,256 @@ function CardFigure({ motion }: { motion: CardMotion }): React.ReactElement {
     );
   }
 
+  // ── Shikara: seated on a chair, both hands sweeping the paddle down past one hip, then the other ──
+  if (motion === 'paddle') {
+    return (
+      <svg viewBox="0 0 72 72" width="100%" height="100%" fill="none" aria-hidden="true">
+        <path d="M10 62c6-2 10-2 16 0s10 2 16 0 10-2 20 0" stroke={FAINT} strokeWidth="2.5" strokeLinecap="round" />
+        <path d="M24 44h24M27 44v14M45 44v14" stroke={FAINT} strokeWidth="2.5" strokeLinecap="round" />
+        <circle cx="36" cy="14" r="6.5" stroke={STROKE} strokeWidth="3" />
+        <path d="M36 21v20" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+        <path d="M36 41l-7 3v12M36 41l7 3v12" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+        <g className="frc-paddle">
+          <path d="M36 25l-6 9 6 2 6-2-6-9" stroke={STROKE} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M36 30v26" stroke={STROKE} strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M36 50c-4 2-4 8 0 11 4-3 4-9 0-11z" fill={STROKE} />
+        </g>
+      </svg>
+    );
+  }
+
+  // ── Shikara, the Open Lake: seated, paddle at the chest, both feet lifting off the floor and held there ──
+  if (motion === 'feetUp') {
+    return (
+      <svg viewBox="0 0 72 72" width="100%" height="100%" fill="none" aria-hidden="true">
+        <path d="M10 62c6-2 10-2 16 0s10 2 16 0 10-2 20 0" stroke={FAINT} strokeWidth="2.5" strokeLinecap="round" />
+        <path d="M24 44h24M27 44v14M45 44v14" stroke={FAINT} strokeWidth="2.5" strokeLinecap="round" />
+        <circle cx="36" cy="14" r="6.5" stroke={STROKE} strokeWidth="3" />
+        <path d="M36 21v20" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+        <path d="M36 26l-6 6 6 2 6-2-6-6" stroke={STROKE} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M36 41l-7 3M36 41l7 3" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+        <g className="frc-feet">
+          <path d="M29 44v12h-4M43 44v12h4" stroke={STROKE} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      </svg>
+    );
+  }
+
+  // ── Shikara, the Floating Market: no chair, paddle at the chest, sinking into a sit held in the air ──
+  if (motion === 'sitHold') {
+    return (
+      <svg viewBox="0 0 72 72" width="100%" height="100%" fill="none" aria-hidden="true">
+        <path d="M10 65c6-2 10-2 16 0s10 2 16 0 10-2 20 0" stroke={FAINT} strokeWidth="2.5" strokeLinecap="round" />
+        <g className="frc-sit-body">
+          <circle cx="36" cy="12" r="6.5" stroke={STROKE} strokeWidth="3" />
+          <path d="M36 19v21" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+          <path d="M36 25l-6 6 6 2 6-2-6-6" stroke={STROKE} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+        <path className="frc-sit-straight" d="M36 40l-6 22M36 40l6 22" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+        <path className="frc-sit-bent" d="M36 50l-11 2 4 10M36 50l11 2-4 10" stroke={STROKE} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+
+  // ── Tea Garden: feet together, one arm reaching out to a sprig on the bush, plucking it, and lifting it over the shoulder ──
+  if (motion === 'pluck') {
+    return (
+      <svg viewBox="0 0 72 72" width="100%" height="100%" fill="none" aria-hidden="true">
+        <path d="M2 62h68" stroke={FAINT} strokeWidth="2.5" strokeLinecap="round" />
+        <path d="M4 46c0-8 4-11 10-11s10 3 10 11v16H4z" stroke={FAINT} strokeWidth="2.5" strokeLinejoin="round" />
+        <path d="M31 21l18 0-3 15h-12z" stroke={FAINT} strokeWidth="2" strokeLinejoin="round" />
+        <g className="frc-pluck-sprig">
+          <path d="M18 35v-6M18 31c-3 0-4-2-4-3 2 0 4 1 4 3zM18 30c3 0 4-2 4-3-2 0-4 1-4 3z" stroke={STROKE} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+        <g className="frc-pluck-head">
+          <circle cx="40" cy="16" r="6.5" stroke={STROKE} strokeWidth="3" />
+        </g>
+        <path d="M40 23v17" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+        <path d="M40 40l-2 18M40 40l2 18" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+        <path d="M40 27l5 14" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+        <g className="frc-pluck-arm">
+          <path d="M40 27l-5 15" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+        </g>
+      </svg>
+    );
+  }
+
+  // ── Tea Garden, the Steep Terrace: the far foot lifts, then the near arm reaches out to the sprig on one leg ──
+  if (motion === 'liftPluck') {
+    return (
+      <svg viewBox="0 0 72 72" width="100%" height="100%" fill="none" aria-hidden="true">
+        <path d="M2 62h44l6 8" stroke={FAINT} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M4 46c0-8 4-11 10-11s10 3 10 11v16H4z" stroke={FAINT} strokeWidth="2.5" strokeLinejoin="round" />
+        <g className="frc-lift-sprig">
+          <path d="M18 35v-6M18 31c-3 0-4-2-4-3 2 0 4 1 4 3zM18 30c3 0 4-2 4-3-2 0-4 1-4 3z" stroke={STROKE} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+        <circle cx="40" cy="16" r="6.5" stroke={STROKE} strokeWidth="3" />
+        <path d="M40 23v17" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+        <path d="M40 40l-2 22" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+        <path className="frc-lift-straight" d="M40 40l2 22" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+        <path className="frc-lift-bent" d="M40 40l4 11l1 5h3" stroke={STROKE} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M40 27l5 14" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+        <g className="frc-lift-arm">
+          <path d="M40 27l-5 15" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+        </g>
+      </svg>
+    );
+  }
+
+  // ── Tea Garden, the Ridge: on one leg the whole time, the sprig plucked and lifted over the shoulder, the head turning to the basket ──
+  if (motion === 'ridgeTurn') {
+    return (
+      <svg viewBox="0 0 72 72" width="100%" height="100%" fill="none" aria-hidden="true">
+        <path d="M2 62h66" stroke={FAINT} strokeWidth="2.5" strokeLinecap="round" />
+        <path d="M4 46c0-8 4-11 10-11s10 3 10 11v16H4z" stroke={FAINT} strokeWidth="2.5" strokeLinejoin="round" />
+        <path d="M49 21l13 0-2 13h-9z" stroke={FAINT} strokeWidth="2" strokeLinejoin="round" />
+        <g className="frc-ridge-sprig">
+          <path d="M18 35v-6M18 31c-3 0-4-2-4-3 2 0 4 1 4 3zM18 30c3 0 4-2 4-3-2 0-4 1-4 3z" stroke={STROKE} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+        <g className="frc-ridge-head">
+          <circle cx="40" cy="16" r="6.5" stroke={STROKE} strokeWidth="3" />
+        </g>
+        <path d="M40 23v17" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+        <path d="M40 40l-2 22" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+        <g className="frc-ridge-foot">
+          <path d="M40 40l4 11l1 5h3" stroke={STROKE} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+        <path d="M40 27l5 14" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+        <g className="frc-ridge-arm">
+          <path d="M40 27l-5 15" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+        </g>
+      </svg>
+    );
+  }
+
+  // ── Arm Curl: seated side-on, the upper arm still by the side, the forearm curling from the knee up to the shoulder ──
+  if (motion === 'curl') {
+    return (
+      <svg viewBox="0 0 72 72" width="100%" height="100%" fill="none" aria-hidden="true">
+        <path d="M18 14v50M18 46h30v18" stroke={FAINT} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="30" cy="15" r="6.5" stroke={STROKE} strokeWidth="3" />
+        <path d="M28 23v20h22v18" stroke={STROKE} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M29 26l2 16" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+        <g className="frc-curl-fore">
+          <path d="M31 42l1 17" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+        </g>
+      </svg>
+    );
+  }
+
+  // ── Push-up Test: side-on at a wall, the body one straight line, the elbows bending to a right angle and pushing back ──
+  if (motion === 'wallPush') {
+    return (
+      <svg viewBox="0 0 72 72" width="100%" height="100%" fill="none" aria-hidden="true">
+        <path d="M60 6v58M8 64h56" stroke={FAINT} strokeWidth="2.5" strokeLinecap="round" />
+        <g className="frc-wall-body">
+          <circle cx="36" cy="15" r="6" stroke={STROKE} strokeWidth="3" />
+          <path d="M33 21L18 63" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+          <g className="frc-wall-upper">
+            <path d="M32 25l14 3" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+            <g className="frc-wall-fore">
+              <path d="M46 28l13 -1" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+            </g>
+          </g>
+        </g>
+      </svg>
+    );
+  }
+
+  // ── Push-up Test, Level 2: kneeling on a mat, the body one straight line from knee to head, the elbows bending to a right angle and pushing back up ──
+  if (motion === 'kneePush') {
+    return (
+      <svg viewBox="0 0 72 72" width="100%" height="100%" fill="none" aria-hidden="true">
+        <path d="M4 62h64" stroke={FAINT} strokeWidth="2.5" strokeLinecap="round" />
+        <path d="M12 60L4 55" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+        <g className="frc-knee-body">
+          <path d="M12 60L46 34" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+          <circle cx="52" cy="29" r="5.5" stroke={STROKE} strokeWidth="3" />
+          <g className="frc-knee-upper">
+            <path d="M46 34v13" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+            <g className="frc-knee-fore">
+              <path d="M46 47v13" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+            </g>
+          </g>
+        </g>
+      </svg>
+    );
+  }
+
+  // ── Push-up Test, Level 3: a plank on the toes on a mat, one straight line from heel to head, the elbows bending to a right angle and pushing back up ──
+  if (motion === 'fullPush') {
+    return (
+      <svg viewBox="0 0 72 72" width="100%" height="100%" fill="none" aria-hidden="true">
+        <path d="M2 62h68" stroke={FAINT} strokeWidth="2.5" strokeLinecap="round" />
+        <g className="frc-full-body">
+          <path d="M6 60L50 40" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+          <circle cx="56" cy="35" r="5.5" stroke={STROKE} strokeWidth="3" />
+          <g className="frc-full-upper">
+            <path d="M50 40v10" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+            <g className="frc-full-fore">
+              <path d="M50 50v10" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+            </g>
+          </g>
+        </g>
+      </svg>
+    );
+  }
+
+  // ── Walk Speed: seen side-on, a walker passes between two tape lines at an everyday pace, legs and arms swinging ──
+  if (motion === 'walk') {
+    return (
+      <svg viewBox="0 0 72 72" width="100%" height="100%" fill="none" aria-hidden="true">
+        <path d="M4 62h64" stroke={FAINT} strokeWidth="2.5" strokeLinecap="round" />
+        <path d="M17 58v8M55 58v8" stroke={FAINT} strokeWidth="3" strokeLinecap="round" />
+        <g className="frc-walk-body">
+          <circle cx="36" cy="14" r="6" stroke={STROKE} strokeWidth="3" />
+          <path d="M36 20.5v18" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+          <path className="frc-walk-arm-a" d="M36 24l-1 13" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+          <path className="frc-walk-arm-b" d="M36 24l-1 13" stroke={FAINT} strokeWidth="3" strokeLinecap="round" />
+          <path className="frc-walk-leg-a" d="M36 38.5l1 10l-1 11" stroke={STROKE} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          <path className="frc-walk-leg-b" d="M36 38.5l1 10l-1 11" stroke={FAINT} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      </svg>
+    );
+  }
+
+  // ── Boulders of Hampi: hands on hips, on one leg on a rock; a wide step sideways onto the next rock, landing on that foot; the other foot lifts ──
+  if (motion === 'sideStep') {
+    return (
+      <svg viewBox="0 0 72 72" width="100%" height="100%" fill="none" aria-hidden="true">
+        <ellipse cx="20" cy="63" rx="13" ry="4" stroke={FAINT} strokeWidth="2.5" />
+        <ellipse cx="52" cy="63" rx="13" ry="4" stroke={FAINT} strokeWidth="2.5" />
+        <g className="frc-step-body">
+          <circle cx="20" cy="15" r="6.5" stroke={STROKE} strokeWidth="3" />
+          <path d="M20 22v17" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+          <path d="M20 26l-8 6l5 6M20 26l8 6l-5 6" stroke={STROKE} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          <path className="frc-step-a" d="M20 39l-2 22M20 39l6 9l-1 6" stroke={STROKE} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          <path className="frc-step-mid" d="M20 39l-8 22M20 39l10 22" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+          <path className="frc-step-b" d="M20 39l2 22M20 39l-6 9l1 6" stroke={STROKE} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      </svg>
+    );
+  }
+
+  // ── Boulders of Hampi, the Boulder Field: hands on hips, on one leg on a boulder; a small leap over the gap, both feet in the air, landing on the other foot ──
+  if (motion === 'sideLeap') {
+    return (
+      <svg viewBox="0 0 72 72" width="100%" height="100%" fill="none" aria-hidden="true">
+        <path d="M8 66 C 9 60, 14 58, 22 58 C 30 58, 33 61, 33 66" stroke={FAINT} strokeWidth="2.5" strokeLinecap="round" />
+        <path d="M40 66 C 40 61, 43 58, 51 58 C 59 58, 63 60, 64 66" stroke={FAINT} strokeWidth="2.5" strokeLinecap="round" />
+        <path className="frc-leap-arc" d="M22 50 Q 37 26 51 50" stroke={FAINT} strokeWidth="2" strokeLinecap="round" strokeDasharray="2 4" />
+        <g className="frc-leap-body">
+          <circle cx="21" cy="18" r="6" stroke={STROKE} strokeWidth="3" />
+          <path d="M21 24.5v15" stroke={STROKE} strokeWidth="3" strokeLinecap="round" />
+          <path d="M21 28l-7 5.5l4.5 5.5M21 28l7 5.5l-4.5 5.5" stroke={STROKE} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          <path className="frc-leap-a" d="M21 39.5l-1 18M21 39.5l6 8l-1 5" stroke={STROKE} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          <path className="frc-leap-air" d="M21 39.5l-6 8l1 6M21 39.5l6 8l-1 6" stroke={STROKE} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          <path className="frc-leap-b" d="M21 39.5l1 18M21 39.5l-6 8l1 5" stroke={STROKE} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      </svg>
+    );
+  }
+
   // ── Blindfold Leg Stand: the eye closing ──
   if (motion === 'eyes') {
     return (
@@ -280,6 +530,11 @@ export interface InstructionCardsProps {
   onDone: () => void;
   /** Honour the reader's motion setting: no auto-advance, no figure animation. */
   reducedMotion?: boolean;
+  /**
+   * Told which card is up and whether the deck's clock is running, every time
+   * either changes — for a demonstration that plays one card at a time.
+   */
+  onDeckChange?: (deck: { card: number; running: boolean }) => void;
 }
 
 /** The pause/play glyph, drawn, not an emoji (ADR-160). */
@@ -305,6 +560,7 @@ export default function InstructionCards({
   cards,
   onDone,
   reducedMotion = false,
+  onDeckChange,
 }: InstructionCardsProps): React.ReactElement {
   /**
    * `cards.length` through a ref, so the reducer every input shares is stable
@@ -360,12 +616,13 @@ export default function InstructionCards({
    * CSS animation whose play state follows `running` — so the bar and the
    * advance cannot disagree.
    */
-  const remainingRef = useRef(INSTRUCTION_CARD_MS);
+  const msOf = (i: number): number => cards[i]?.ms ?? INSTRUCTION_CARD_MS;
+  const remainingRef = useRef(msOf(at));
   const cardRef = useRef(at);
   useEffect(() => {
     if (cardRef.current !== at) {
       cardRef.current = at;
-      remainingRef.current = INSTRUCTION_CARD_MS;
+      remainingRef.current = msOf(at);
     }
     if (!running) return;
     const started = performance.now();
@@ -374,6 +631,15 @@ export default function InstructionCards({
       window.clearTimeout(timer);
       remainingRef.current -= performance.now() - started;
     };
+    // `msOf` reads `cards`, which does not change for the life of a deck.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [at, running]);
+
+  // The demonstration behind the deck follows the card and the clock.
+  const onDeckChangeRef = useRef(onDeckChange);
+  onDeckChangeRef.current = onDeckChange;
+  useEffect(() => {
+    onDeckChangeRef.current?.({ card: at, running });
   }, [at, running]);
 
   /**
@@ -489,7 +755,7 @@ export default function InstructionCards({
                     transform: isNow ? (reducedMotion ? 'scaleX(1)' : 'scaleX(0)') : 'none',
                     // The class carries the keyframe; the DURATION comes from
                     // the constant, so the bar and the timer cannot drift.
-                    animationDuration: `${INSTRUCTION_CARD_MS}ms`,
+                    animationDuration: `${msOf(i)}ms`,
                     // And it holds when the deck holds — mid-fill, so it also
                     // says how far the card had got. A longhand, which keeps
                     // it out of motion-audit's inline-shorthand trap.

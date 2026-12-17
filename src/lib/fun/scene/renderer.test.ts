@@ -38,7 +38,7 @@ describe('SceneRenderer', () => {
         { kind: 'sky', band: 'top', alpha: 0.99 },
         { kind: 'ridge', band: 'bottom', profile: 'dunes', color: 'ground', alpha: 0.99, heightFrac: 0.05, baseFrac: 0.6, parallax: 0, seed: 1 },
       ],
-      goal: { ...fixtureScene().goal, kind: 'rows', you: undefined, foe: undefined, mid: undefined },
+      goal: { ...fixtureScene().goal!, kind: 'rows', you: undefined, foe: undefined, mid: undefined },
     });
     const r = new SceneRenderer(scene, false);
     const { ctx } = makeFakeCtx();
@@ -120,7 +120,7 @@ describe('SceneRenderer', () => {
   it('every goal kind draws without throwing', () => {
     for (const kind of ['tug', 'lane-race', 'foe-line', 'rows', 'creep'] as const) {
       const base = fixtureScene();
-      const r = new SceneRenderer({ ...base, goal: { ...base.goal, kind, count: 4 } }, true);
+      const r = new SceneRenderer({ ...base, goal: { ...base.goal!, kind, count: 4 } }, true);
       const { ctx } = makeFakeCtx();
       r.resize(ctx, 375, 812);
       r.onClean(0); r.onMiss(10); r.onFoeSurprise(); r.addRipple(0.5, 0.8, 0);

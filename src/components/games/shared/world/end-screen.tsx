@@ -84,7 +84,7 @@ export function WorldEndScreen(p: WorldEndScreenProps) {
           </span>
         ))}
       </div>
-      <p className="end-rise text-[20px] font-semibold text-white" style={{ animationDelay: '0.3s' }} data-testid="end-haul-count">
+      <p className="end-rise text-[20px] font-semibold text-white tabular-nums" style={{ animationDelay: '0.3s' }} data-testid="end-haul-count">
         {p.scene.collectible.label}: {shown} of {p.haul.max}
       </p>
 
@@ -95,7 +95,7 @@ export function WorldEndScreen(p: WorldEndScreenProps) {
         </div>
       )}
 
-      <p className="end-rise text-[18px] text-white/85" style={{ animationDelay: '0.7s' }} data-testid="end-best">
+      <p className="end-rise text-[18px] text-white/85 tabular-nums" style={{ animationDelay: '0.7s' }} data-testid="end-best">
         {p.best.isNewBest ? `A new best: ${p.best.thisScore}` : `Your best so far: ${p.best.bestScore}`}
       </p>
 

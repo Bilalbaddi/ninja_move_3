@@ -1,0 +1,368 @@
+/**
+ * Boulders of Hampi · Level 1, The River Bank (`boulders-hampi-l1`): a wide
+ * sideways step from one flat rock onto the next, landing on one leg and
+ * holding still, as the activity plays it (`src/lib/hampi/hampi-round.ts`,
+ * `LEVEL1_SCRIPT`, mode `step`; `hampi-landing.ts`; "Seven Camera-Ready
+ * Balance Activities", activity 7).
+ *
+ * The brief's Level 1: "The River Bank. Flat rocks close together at the
+ * water's edge. A wide sideways step onto one leg. One foot is always on the
+ * ground." The steps: "The camera checks my position and measures my leg
+ * length, so the gap between boulders is set fairly for my height. I stand on
+ * one leg on the glowing boulder, hands on hips. The next boulder lights up to
+ * my side. I step or leap sideways onto it, landing on the other foot only. I
+ * hold the landing still for 3 seconds, with my free foot off the floor. The
+ * boulder turns gold when I am steady. I then go back the other way. Each
+ * level has five landings on each leg." The game adds a breather after the
+ * fifth. So, on the real rig:
+ *
+ *   camera check  she stands tall on the rock, both feet down, hands on hips
+ *   onto A        the left boulder glows under her left foot ("Step onto the
+ *                 glowing boulder, and stand on your left leg, hands on your
+ *                 hips"): her hips move over the left foot and the right foot
+ *                 lifts; held on one leg, the rock settles under her and the
+ *                 other boulder lights to her right (`LANDING.PLACE_MS`)
+ *   step          after a short beat she steps sideways: the lifted right foot
+ *                 swings out and down to the lit rock, the ball of the foot
+ *                 first, the standing knee softening; the heel lowers as the
+ *                 hips travel across (both feet down: one foot is always on
+ *                 the ground); then the left heel rises, the left foot leaves
+ *                 its rock and comes up beside the right calf
+ *   hold          on the right leg, hands on hips, the free foot off the rock,
+ *                 still; the rock turns gold once she is steady and the hold
+ *                 runs its three seconds (`HOLD_MS`)
+ *   back          a breath, the left rock lights, and the same step back the
+ *                 other way, landing on the left foot. Ten landings alternate
+ *                 legs: right, left, ... five on each
+ *   breather      after the fifth: the free foot down, both feet on the rock,
+ *                 a rest; then onto one leg again and on
+ *   end           after the tenth: the free foot down
+ *
+ * Every landing here is clean: the free foot stays up, no extra hop, hands on
+ * the hips, the standing foot never moves on its rock.
+ *
+ * ── HOW THE BODY IS MOVED ──
+ *
+ * Everything that stands on one leg or both is Stapu Champion's
+ * (`stapu-shared.ts`, solved on the real rig): the two-foot start with hands
+ * on hips, the weight shift, the lift of the free foot (sole 6 cm off the
+ * floor, the foot a little behind), its settle and the heel lowering to put it
+ * down. They are carried sideways whole (`rootShift`) to stand on the rock:
+ * the camera-check origin `HAMPI_LAYOUT.startX` to her left of the frame's
+ * middle puts her left ankle on rock A's centre, and the same distance to her
+ * right puts her right ankle on rock B's.
+ *
+ * The step itself (`HAMPI_STEP_ROWS`) was solved offline on the real rig (a
+ * throwaway solver, not kept; the pose check re-measures the result), written
+ * for the FIRST HALF of a step from A to B: from the hold on her left leg
+ * (Stapu's lifted stance, row 0) to the middle of the wide stance, both feet
+ * flat on their rocks and the hips half-way. The second half is the first,
+ * mirrored and played backward, so the hold it ends in is Stapu's stance on
+ * her right leg; a step from B to A is the whole step mirrored.
+ *
+ *   swing   the free ankle travels 0.31 m out and 3 cm forward, rising 2 cm
+ *           over the first part (clear of the rock by 6 cm and more) and then
+ *           down; the foot turns from relaxed (toes 7 degrees down) to heel up
+ *           22 degrees; the hips move only 6.6 cm toward the new rock and lower
+ *           3.2 cm as the standing knee bends to 150 degrees
+ *   contact the ball of the foot touches the rock 55% of the way, 0.438 m
+ *           from the standing ankle (`HAMPI_LAYOUT.gap`), and never slides
+ *   heel    the heel lowers about the ball while the hips travel on; flat by
+ *           86%, the hips reach the middle at 100%: knees 153 degrees, pelvis
+ *           3.8 cm down, both feet flat
+ *   then    mirrored: the hips travel on over the new foot, the trailing heel
+ *           rises about its ball, the foot leaves the rock and swings up to
+ *           the stance beside the standing calf
+ *
+ * The standing foot stays on its spot to within 0.01 mm at every row. The
+ * trunk, neck and head are never posed (upright and level by construction),
+ * and the hands, solved once onto the hips, stay there.
+ *
+ * Rows are [drop, shift, left hip flex, abduct, twist, knee flex, abduct,
+ * twist, ankle flex, right hip flex, abduct, twist, knee flex, abduct, twist,
+ * ankle flex], evenly spaced in time over the half step, read with
+ * `stapuCurve`. `shift` is the whole body's, fraction of height, + her left.
+ *
+ * ── CHAPTERS (deck order) ──
+ *
+ *   0 stand   the camera check on the rock, hands on hips; the left boulder
+ *             glows; onto the left leg, the right foot lifts; the rock settles
+ *             and the right boulder lights.
+ *   1 step    the first step, onto the right foot (slow motion), to the
+ *             landing.
+ *   2 hold    the hold on the right leg: the rock turns gold; three seconds;
+ *             a breath, the left rock lights and the step back, onto the left
+ *             foot.
+ *   3 slide   the hold on the left leg, the free foot kept up; gold.
+ *   4 length  the fifth step (onto the right) and its hold; the breather
+ *             halfway, both feet down; onto one leg again and the sixth step
+ *             back onto the left.
+ *   5 reads   the ninth landing's hold; the tenth step back onto the left,
+ *             its hold and gold: every rock gold, the sun up, the temple
+ *             bells; the free foot down.
+ */
+
+import type { ClipChapter, InstructionClip, JointPose, Keyframe } from '../clip-types';
+import type { JointId } from '../rig-map';
+import { HAMPI_LAYOUT } from '../hampi-layout';
+import {
+  STAPU_ANKLE_FLAT, STAPU_ANKLE_TWIST, stapuBodyKey, stapuCurve, stapuHandsOnHips, stapuOneLeg, stapuStart, stapuSweep,
+  stapuWeightShift, type StapuBody, type StapuSide,
+} from './stapu-shared';
+
+type Pose = Partial<Record<JointId, JointPose>>;
+
+/** A boulder by its place: `A` on her left, `B` on her right (`hampi-geometry.ts`). */
+export type HampiRock = 'A' | 'B';
+
+/** The leg that lands on a rock: the left foot on the left rock. */
+export const legOn = (rock: HampiRock): StapuSide => (rock === 'A' ? 'L' : 'R');
+
+/** Fraction of height from the frame's middle to the camera-check origin. */
+const START = HAMPI_LAYOUT.startX / 1.7;
+
+/** The first half of a step from A to B (see the header). */
+export const HAMPI_STEP_ROWS: readonly (readonly number[])[] = Object.freeze([
+ROWS_HERE
+]);
+
+/** Timing, ms. */
+export const HAMPI_L1_MS = Object.freeze({
+  /** Both feet on the rock for the camera check. */
+  CHECK: 1300,
+  /** Onto the left leg: the weight shift and the lift (Stapu's). */
+  SHIFT: 600,
+  LIFT: 500,
+  /** On one leg, hands on hips, this long: the first rock settles and the other lights (`LANDING.PLACE_MS`). */
+  PLACE: 600,
+  /** The rock lights; she steps after this. */
+  REACT: 450,
+  /** One step, rock to rock. */
+  STEP: 1300,
+  /** The pause after a filed landing before the next rock lights (`LANDING.BREATH_CLEAN_MS`). */
+  BREATH: 1100,
+  /** Putting the free foot down (Stapu's settle + down). */
+  SETTLE: 400,
+  DOWN: 400,
+  /** The halfway breather, still on both feet, shown shortened. */
+  REST: 1600,
+});
+
+/**
+ * The engine's own moments in a step, measured by running the real landing
+ * machine over this clip (`__tests__/boulders-hampi-l1-physical-rules`), ms
+ * from the end of the step: the landing (the landing foot still on its rock,
+ * the trailing foot up) and the rock turning gold (still).
+ */
+export const HAMPI_L1_ENGINE = Object.freeze({ LANDED: 0, GOLD: 500 });
+
+// ── poses ─────────────────────────────────────────────────────────────
+
+const FLAT: JointPose = Object.freeze({ flex: STAPU_ANKLE_FLAT, twist: STAPU_ANKLE_TWIST });
+
+function leg(side: StapuSide, r: readonly number[]): Pose {
+  return {
+    [`hip${side}`]: { flex: r[0], abduct: r[1], twist: r[2] },
+    [`knee${side}`]: { flex: r[3], abduct: r[4], twist: r[5] },
+    [`ankle${side}`]: r[6] === STAPU_ANKLE_FLAT ? FLAT : { flex: r[6], twist: STAPU_ANKLE_TWIST },
+  } as Pose;
+}
+
+function rowFromBody(b: StapuBody): number[] {
+  const part = (s: StapuSide): number[] => {
+    const h = b.joints[`hip${s}` as JointId] ?? {};
+    const k = b.joints[`knee${s}` as JointId] ?? {};
+    const a = b.joints[`ankle${s}` as JointId] ?? {};
+    return [h.flex ?? 0, h.abduct ?? 0, h.twist ?? 0, k.flex ?? 0, k.abduct ?? 0, k.twist ?? 0, a.flex ?? 0];
+  };
+  return [b.drop, b.shift, ...part('L'), ...part('R')];
+}
+
+/** Row 0 is Stapu's lifted stance exactly, carried onto rock A (the solve reproduces it to within half a degree). */
+const ROWS: readonly (readonly number[])[] = (() => {
+  const s = stapuOneLeg('L', 'lift', 1);
+  return [rowFromBody({ ...s, shift: s.shift + START }), ...HAMPI_STEP_ROWS.slice(1)];
+})();
+
+const mirrorRow = (r: readonly number[]): number[] => [r[0], -r[1], ...r.slice(9, 16), ...r.slice(2, 9)];
+
+const bodyOfRow = (r: readonly number[]): StapuBody => ({
+  joints: { ...leg('L', r.slice(2, 9)), ...leg('R', r.slice(9, 16)), ...stapuHandsOnHips() },
+  drop: r[0],
+  shift: r[1],
+});
+
+/** The step onto `to`, `p` 0 (the hold on the other rock) to 1 (the hold on `to`), evenly in time. */
+export function hampiStep(to: HampiRock, p: number): StapuBody {
+  const u = Math.max(0, Math.min(1, p));
+  const half = u < 0.5 ? stapuCurve(ROWS, u * 2) : mirrorRow(stapuCurve(ROWS, (1 - u) * 2));
+  return bodyOfRow(to === 'B' ? half : mirrorRow(half));
+}
+
+/** Carry a Stapu pose to stand on a rock: on A to her left, on B to her right. */
+const onRock = (rock: HampiRock, b: StapuBody): StapuBody => ({ ...b, shift: b.shift + (rock === 'A' ? START : -START) });
+
+/** On one leg on `rock`, still: the hold. */
+export const hampiHold = (rock: HampiRock): StapuBody => hampiStep(rock, 1);
+/** Both feet on `rock`, the hips `u` of the way over the leg that stands on it (0: the middle of the two feet). */
+export const hampiBothFeet = (rock: HampiRock, u: number): StapuBody => onRock(rock, stapuWeightShift(legOn(rock), u));
+/** On `rock`'s leg, the free foot `p` along Stapu's `lift`, `settle` or `down`. */
+export const hampiFree = (rock: HampiRock, path: 'lift' | 'settle' | 'down', p: number): StapuBody => onRock(rock, stapuOneLeg(legOn(rock), path, p));
+
+// ── the timeline ──────────────────────────────────────────────────────
+
+/** One crossing in the clip. Every time is clip time, ms. */
+export interface HampiCrossing {
+  /** 1-based landing number in the round (1..10). */
+  readonly n: number;
+  /** The rock landed on. */
+  readonly to: HampiRock;
+  /** The rock lights. */
+  readonly lit: number;
+  /** The step starts, and ends in the hold. */
+  readonly from: number;
+  readonly end: number;
+  /** The landing (the engine's), the rock turning gold, and the hold's end. */
+  readonly landed: number;
+  readonly gold: number;
+  readonly holdEnd: number;
+}
+
+export interface HampiL1Timeline {
+  readonly keys: readonly Keyframe[];
+  readonly chapters: readonly ClipChapter[];
+  readonly crossings: readonly HampiCrossing[];
+  /** Rock A glows at the camera check, and settles under her (the place). */
+  readonly glowA: number;
+  readonly placed: number;
+  /** The breather after the fifth landing: from, to. */
+  readonly rest: readonly [number, number];
+  /** Landings already counted when each chapter starts (the cuts skip some). */
+  readonly countAtChapter: readonly number[];
+  readonly durationMs: number;
+}
+
+/** Keys evenly in time over a step (the rows are already evenly spaced in time). */
+function stepKeys(to: HampiRock, from: number, end: number): Keyframe[] {
+  const n = 52;
+  const out: Keyframe[] = [];
+  for (let i = 1; i <= n; i += 1) out.push({ ...stapuBodyKey(from + ((end - from) * i) / n, hampiStep(to, i / n)), ease: 'linear' });
+  return out;
+}
+
+function buildTimeline(): HampiL1Timeline {
+  const M = HAMPI_L1_MS;
+  const E = HAMPI_L1_ENGINE;
+  const keys: Keyframe[] = [];
+  const crossings: HampiCrossing[] = [];
+  const chapters: ClipChapter[] = [];
+  const hold = (t: number, b: StapuBody): void => { keys.push(stapuBodyKey(t, b)); };
+  const sweep = (t0: number, t1: number, at: (p: number) => StapuBody): void => { keys.push(...stapuSweep(t0, t1, at)); };
+
+  /** A crossing onto `to`, its rock lit at `lit`. Its keys run to its hold's end. */
+  const cross = (n: number, to: HampiRock, lit: number): HampiCrossing => {
+    const from = lit + M.REACT;
+    const end = from + M.STEP;
+    const landed = end + E.LANDED;
+    const c: HampiCrossing = { n, to, lit, from, end, landed, gold: landed + E.GOLD, holdEnd: landed + 3000 };
+    hold(from, hampiStep(to, 0));
+    keys.push(...stepKeys(to, from, end));
+    hold(c.holdEnd, hampiStep(to, 1));
+    crossings.push(c);
+    return c;
+  };
+
+  // 0 stand: the camera check, onto the left leg, the rock settles and B lights.
+  const glowA = 500;
+  hold(0, onRock('A', stapuStart()));
+  let t: number = M.CHECK;
+  hold(t, onRock('A', stapuStart()));
+  sweep(t, t + M.SHIFT, (p) => hampiBothFeet('A', p));
+  t += M.SHIFT;
+  sweep(t, t + M.LIFT, (p) => hampiFree('A', 'lift', p));
+  t += M.LIFT;
+  const placed = t + M.PLACE;
+  chapters.push({ fromMs: 0, toMs: placed + 200 });
+
+  // 1 step (slow motion); 2 the hold, gold, and the step back onto A.
+  const c1 = cross(1, 'B', placed);
+  chapters.push({ fromMs: placed, toMs: c1.landed + 200, rate: 0.5 });
+  const c2 = cross(2, 'A', c1.holdEnd + M.BREATH);
+  chapters.push({ fromMs: c1.landed + 200, toMs: c2.landed + 200 });
+
+  // 3 slide: the hold on the left leg, the free foot kept up, gold.
+  chapters.push({ fromMs: c2.landed + 200, toMs: c2.holdEnd });
+
+  // 4 length: cut to the fourth landing's hold (on A, as the second's): the
+  // fifth step onto B and its hold, the breather, onto one leg, the sixth back.
+  const at4 = c2.holdEnd + 400;
+  hold(at4, hampiHold('A'));
+  const c5 = cross(5, 'B', at4 + M.BREATH);
+  t = c5.holdEnd;
+  sweep(t, t + M.SETTLE, (p) => hampiFree('B', 'settle', p));
+  t += M.SETTLE;
+  sweep(t, t + M.DOWN, (p) => hampiFree('B', 'down', p));
+  t += M.DOWN;
+  sweep(t, t + M.SHIFT, (p) => hampiBothFeet('B', 1 - p));
+  t += M.SHIFT;
+  const restFrom = c5.holdEnd;
+  hold(t + M.REST, hampiBothFeet('B', 0));
+  t += M.REST;
+  sweep(t, t + M.SHIFT, (p) => hampiBothFeet('B', p));
+  t += M.SHIFT;
+  sweep(t, t + M.LIFT, (p) => hampiFree('B', 'lift', p));
+  t += M.LIFT;
+  const restTo = t;
+  const c6 = cross(6, 'A', t + M.PLACE);
+  chapters.push({ fromMs: at4, toMs: c6.gold + 800 });
+
+  // 5 reads: cut to the ninth landing's hold (on B): the tenth step back onto
+  // A, its hold and gold, the temple bells; the free foot down.
+  const at9 = c6.holdEnd + 600;
+  hold(at9, hampiHold('B'));
+  const c10 = cross(10, 'A', at9 + 1300);
+  t = c10.holdEnd;
+  sweep(t, t + M.SETTLE, (p) => hampiFree('A', 'settle', p));
+  t += M.SETTLE;
+  sweep(t, t + M.DOWN, (p) => hampiFree('A', 'down', p));
+  t += M.DOWN;
+  sweep(t, t + M.SHIFT, (p) => hampiBothFeet('A', 1 - p));
+  t += M.SHIFT;
+  const durationMs = t + 1500;
+  hold(durationMs, hampiBothFeet('A', 0));
+  chapters.push({ fromMs: at9, toMs: durationMs });
+
+  return {
+    keys, chapters, crossings, glowA, placed, rest: [restFrom, restTo], countAtChapter: [0, 0, 1, 2, 4, 9], durationMs,
+  };
+}
+
+/** The Level 1 timeline: keys, chapters and the moments the props and the room show. */
+export const HAMPI_L1_TIMELINE: HampiL1Timeline = buildTimeline();
+
+/** Clip times the room keys to: each landing turning gold (with the count so far), and the temple bells. */
+export interface HampiMoments {
+  readonly golds: readonly { readonly t: number; readonly count: number }[];
+  readonly bellsAt: number;
+}
+
+export const HAMPI_L1_MOMENTS: HampiMoments = Object.freeze({
+  golds: Object.freeze(HAMPI_L1_TIMELINE.crossings.map((c) => Object.freeze({ t: c.gold, count: c.n }))),
+  bellsAt: HAMPI_L1_TIMELINE.crossings[HAMPI_L1_TIMELINE.crossings.length - 1].gold,
+});
+
+export const BOULDERS_HAMPI_L1_CLIP: InstructionClip = Object.freeze({
+  id: 'boulders-hampi-l1',
+  activityName: 'Boulders of Hampi · The River Bank',
+  durationMs: HAMPI_L1_TIMELINE.durationMs,
+  // The hold on her right leg after the first step, the rock gold.
+  stillAtMs: HAMPI_L1_TIMELINE.crossings[0].gold + 400,
+  keys: HAMPI_L1_TIMELINE.keys,
+  chapters: HAMPI_L1_TIMELINE.chapters,
+  scoredMovement:
+    'hampi-landing.ts (HampiLandingMachine, mode step): a landing is the landing ankle on the lit rock (within LAND_ZONE_LL 0.24 LL of its '
+    + 'centre), down and still (slower than 0.9 LL/s), the other ankle 0.06 LL or more above it (FOOT_UP_LL, held 120 ms), the hips past the '
+    + 'mid-point between the rocks, for 100 ms. The hold is 3 s from the landing; the rock turns gold once the hip and shoulder mid-points move '
+    + 'slower than 0.22 / 0.32 LL/s for 500 ms (hampi-settle.ts). Slides: the free foot down, the standing ankle rising 0.08 LL (a hop) or '
+    + 'shifting 0.15 LL (a stumble), a wrist 0.45 SW off its hands-on-hips spot. Rocks 0.55 LL apart (LEVEL1_SCRIPT), five landings on each leg.',
+});

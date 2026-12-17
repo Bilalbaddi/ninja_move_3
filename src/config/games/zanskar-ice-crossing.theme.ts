@@ -8,6 +8,12 @@
  * streakWindow/maxCollectibles are IMPORTED from activity.ts's exported
  * GAME rather than hand-copied, for the same drift-risk reason established
  * in bhangra-kickback.theme.ts.
+ *
+ * This file keeps the MECHANICAL values only (thresholds, joint map, scene,
+ * audio manifest, `acts[].startMs`). The words — act names/beats, the finale
+ * cards, the miss line, the voice lines, the camera/calibration copy — live
+ * in `zanskar-ice-crossing.narrative.ts`; the colours (the light ramp
+ * included) in `zanskar-ice-crossing.scene.ts`.
  */
 import { GAME } from '@/games/zanskar-ice-crossing/activity';
 import type { BodyRegion } from '@/lib/joint-focus/body-map';
@@ -62,11 +68,12 @@ export const ZANSKAR_ICE_CROSSING_THEME = {
   maxCollectibles: GAME.MAX_CRYSTALS,
 
   /** Cosmetic-only surprise pool, picked between cue windows only, never in
-   *  the Frozen Crossing, never at screen centre, never loud. */
-  cosmeticsPool: [
-    'ibex-on-ledge', 'prayer-flags', 'bearded-vulture', 'frozen-waterfall',
-    'porters-with-sledge', 'thermos-steam',
-  ],
+   *  the Frozen Crossing, never at screen centre, never loud. The frozen
+   *  waterfall, the ibex ledge and the porters are no longer surprises — they
+   *  are the gorge's act-scoped furniture (see the scene's `propKindFor`) —
+   *  and the vulture is gone: nothing crosses overhead, the strip of sky is
+   *  the point. */
+  cosmeticsPool: ['prayer-flags', 'thermos-steam'],
 
   /** The Chadar Scarf — earned in any run with at least 1 ice crystal. */
   chadarScarfThreshold: 1,

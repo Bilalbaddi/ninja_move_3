@@ -35,6 +35,10 @@ import type { GameResult } from '@/lib/game/use-game-store';
 import { CalibrationOverlay } from '@/components/games/shared/calibration-overlay-iso';
 import ActivityHud from '@/components/games/shared/activity-hud';
 import { HUD_BELOW_MESSAGE_PX, HUD_ROW2_TOP_CSS, HUD_SCORE_RIGHT_CSS } from '@/lib/game/hud-regions';
+import { GameMessageSlot } from '@/components/games/shared/game-message-slot';
+import { pickMessage, trackingLostMessage, type GameMessage } from '@/lib/game/game-message';
+import { PlaySafetyLine } from '@/components/games/shared/play-safety-line';
+import { getGamePalette } from '@/config/games/palette';
 import { NAGADA_DUEL_THEME } from '@/config/games/nagada-duel.theme';
 import { isFunLayerEnabled } from '@/lib/fun/kill-switch';
 import { GameEventBus } from '@/lib/fun/event-bus';
@@ -51,6 +55,18 @@ import { WorldOverlay } from '@/components/games/shared/world/world-overlay';
 import { WorldEndScreen } from '@/components/games/shared/world/end-screen';
 import { useWorldUi } from '@/components/games/shared/world/use-world-ui';
 import { BODY_MAP_IDLE, bodyMapStateFor, type BodyMapState } from '@/lib/joint-focus/body-map';
+import { ActCard } from '@/components/games/shared/world/act-card';
+import { ProgressStrip } from '@/components/games/shared/world/diegetic';
+import type { ActId } from '@/lib/fun/narrative/acts';
+import {
+  createVoiceGateState, canSpeakAmbient, canRepeat, noteAmbientSpoken, noteLineSpoken,
+} from '@/lib/fun/narrative/voice-budget';
+import {
+  NAGADA_ACTS, NAGADA_FINALE_CARDS, NAGADA_MISS_LINE, NAGADA_VOICE_LINES, NAGADA_VOICE_BUDGET,
+} from '@/config/games/nagada-duel.narrative';
+
+/** Lower-third act/finale card state — mounted on a transition, self-unmounted by ActCard's own `onDone`. */
+interface CardState { key: string; numeral: string; name: string; beat: string; accent: string; eyebrow?: string }
 
 type Phase = 'init' | 'loading' | 'calib' | 'playing' | 'done';
 
@@ -77,6 +93,7 @@ export interface GameLayerProps {
 }
 
 const GAME_NAME = 'The Nagada Duel';
+const PALETTE = getGamePalette('nagada-duel');
 
 export function GameLayer({ onComplete }: GameLayerProps) {
   const videoRef  = useRef<HTMLVideoElement>(null);
@@ -110,9 +127,11 @@ export function GameLayer({ onComplete }: GameLayerProps) {
   const [actState, setActState] = useState<ActBannerState>({ actIndex: 0, showBanner: false });
   const [streakState, setStreakState] = useState<StreakMeterState>({ progress: 0, collections: 0 });
   const [missMessage, setMissMessage] = useState<string | null>(null);
-  const [reactionMessage, setReactionMessage] = useState<string | null>(null);
-  const [fireToward, setFireToward] = useState(0); // 0..100, how far the fire has pushed toward the champion
+  // The fire tug-of-war is drawn IN THE SCENE by the shared scene renderer
+  // (nagada-duel.scene.ts's `goal: { kind: 'tug', ... }`, champion/drum/fire
+  // sprites) — never a second, separately-tracked number here.
   const [muted, setMuted] = useState(false);
+  const [card, setCard] = useState<CardState | null>(null);
   const [bodyMapState, setBodyMapState] = useState<BodyMapState>(BODY_MAP_IDLE);
   const [endScreenExtra, setEndScreenExtra] = useState<{
     shelf: TrophyShelfRecord; rangaTilakEarned: boolean; embers: number; liveAnswered: number; score: number; isNewBest: boolean;
@@ -230,6 +249,10 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     }
     const spotlight = new SpotlightRenderer();
     let lastCueAtPerf = 0;
+    // Plain closure state (like `lastCueAtPerf` above), never React state —
+    // this whole effect runs once per mount, so reading React state inside
+    // these bus handlers would close over its stale initial value forever.
+    let lastCardActIndex = -1;
     // Every sound this game already fires directly from audio.ts (DHA/TA/
     // decoy cue, correct/wrong answer, ember collected, storm start,
     // complete chime) keeps firing from there unchanged — wiring the same
@@ -237,17 +260,13 @@ export function GameLayer({ onComplete }: GameLayerProps) {
     // every key falls back to the existing speak()/tone helpers.
     const audioManager = new AudioManager({
       assets: {
-        [NAGADA_DUEL_THEME.voiceLineKeys.actChange]: {
-          kind: 'voice',
-          synthFallback: () => { if (!mutedRef.current) speak('The crowd stirs.', 'normal'); },
-        },
         [NAGADA_DUEL_THEME.voiceLineKeys.emberCollected]: {
           kind: 'voice',
-          synthFallback: () => { if (!mutedRef.current) speak('A spark, into the jar!', 'normal'); },
+          synthFallback: () => { if (!mutedRef.current) speak(NAGADA_VOICE_LINES.firstEmber, 'normal'); },
         },
         [NAGADA_DUEL_THEME.voiceLineKeys.stormEnd]: {
           kind: 'voice',
-          synthFallback: () => { if (!mutedRef.current) speak('The storm passes — the champion nods.', 'normal'); },
+          synthFallback: () => { if (!mutedRef.current) speak(NAGADA_VOICE_LINES.stormEnd, 'normal'); },
         },
         collect: {
           kind: 'sfx',
@@ -256,13 +275,42 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       },
     });
 
+    // ── Narration budget (see voice-budget.ts): always redundant to a
+    // visual cue that stands on its own — this run's reaction times feed
+    // the Musculage, so a player reacting to a WORD instead of the cue
+    // would bake audio latency into a clinical number. A new line always
+    // replaces (cancelAllSpeech()) rather than queues. Never narrates a miss.
+    const voiceGate = createVoiceGateState();
+    let firstEmberSpoken = false;
+    function speakAmbient(text: string, lineKey: string, nowS: number, insideStorm: boolean): void {
+      if (mutedRef.current) return;
+      if (!canSpeakAmbient(NAGADA_VOICE_BUDGET, voiceGate, nowS, insideStorm)) return;
+      if (!canRepeat(NAGADA_VOICE_BUDGET, voiceGate, lineKey, nowS)) return;
+      cancelAllSpeech(); // replace, never queue
+      speak(text, 'normal');
+      noteAmbientSpoken(voiceGate, nowS);
+      noteLineSpoken(voiceGate, lineKey, nowS);
+    }
+    function speakAlways(text: string, lineKey: string, nowS: number): void {
+      if (mutedRef.current) return;
+      if (!canRepeat(NAGADA_VOICE_BUDGET, voiceGate, lineKey, nowS)) return;
+      cancelAllSpeech(); // may interrupt — the storm's own beats always speak
+      speak(text, 'normal');
+      noteLineSpoken(voiceGate, lineKey, nowS);
+    }
+
     if (funEnabled) {
       bus.on('phaseChanged', (p) => {
         const next = acts.update(p.phaseIndex * 10000);
         setActState(next);
-        if (next.showBanner) {
-          sfxActChange(); // a distinct sting for the act change, then the voice line
-          audioManager.play(NAGADA_DUEL_THEME.voiceLineKeys.actChange);
+        const meta = NAGADA_ACTS[(next.actIndex + 1) as ActId];
+        if (next.actIndex !== lastCardActIndex && meta) {
+          lastCardActIndex = next.actIndex;
+          sfxActChange(); // a distinct sting for the act change, then (budget permitting) the voice line
+          setCard({ key: `act-${meta.id}`, numeral: meta.numeral, name: meta.name, beat: meta.beat, accent: meta.accent });
+          const elapsedNow = GAME.DURATION_MS - hudRef.current.remainingMs;
+          const insideStorm = elapsedNow >= GAME.STORM_START_MS && elapsedNow < GAME.STORM_END_MS;
+          speakAmbient(meta.beat, `act-${meta.id}`, elapsedNow / 1000, insideStorm);
         }
       });
       bus.on('cue', () => {
@@ -278,27 +326,38 @@ export function GameLayer({ onComplete }: GameLayerProps) {
           return;
         }
         streakMeter.onClean();
-        setFireToward((n) => Math.min(100, n + 8));
         const reactionMs = Math.max(0, performance.now() - lastCueAtPerf);
-        setReactionMessage(reactionLabel(reactionMs));
-        setTimeout(() => { if (alive) setReactionMessage(null); }, 900);
+        // Reuses the world's own encouraging-caption slot rather than a
+        // second bespoke text element — one caption region, same as the
+        // decoy "Steady!" and the cosmetic captions.
+        worldUi.onCaption(reactionLabel(reactionMs));
+        setTimeout(() => { if (alive) worldUi.onCaption(null); }, 900);
       });
-      bus.on('repMissed', (p) => {
-        const isDecoy = p.reason === 'moved-on-decoy';
+      bus.on('repMissed', () => {
+        // Never narrated — see the header comment above.
         streakMeter.onMiss();
-        setMissMessage(isDecoy ? NAGADA_DUEL_THEME.missLine : NAGADA_DUEL_THEME.missLine);
+        setMissMessage(NAGADA_MISS_LINE);
         setTimeout(() => { if (alive) setMissMessage(null); }, 1800);
-        // Soft catch-up — the fire drifts back a little, never runaway.
-        setFireToward((n) => Math.max(0, n - 4));
       });
       streakMeter.onEvent((e) => {
         setStreakState(streakMeter.state);
         if (e.type === 'filled') {
           audioManager.play('collect'); // no-op fallback; sfxEmberCollected already played
-          audioManager.play(NAGADA_DUEL_THEME.voiceLineKeys.emberCollected);
+          if (!firstEmberSpoken) {
+            firstEmberSpoken = true;
+            audioManager.play(NAGADA_DUEL_THEME.voiceLineKeys.emberCollected);
+          }
         }
       });
-      bus.on('specialStart', () => { setBodyMapState(BODY_MAP_IDLE); });
+      bus.on('specialStart', () => {
+        setBodyMapState(BODY_MAP_IDLE);
+        const meta = NAGADA_ACTS[Math.max(1, Math.min(3, lastCardActIndex + 1)) as ActId];
+        setCard({
+          key: 'storm-rush', numeral: meta.numeral, name: NAGADA_FINALE_CARDS.rush.name,
+          beat: NAGADA_FINALE_CARDS.rush.beat, accent: meta.accent, eyebrow: NAGADA_FINALE_CARDS.rush.eyebrow,
+        });
+        speakAlways(NAGADA_FINALE_CARDS.rush.beat, 'storm-rush', GAME.STORM_START_MS / 1000);
+      });
       bus.on('specialEnd', () => {
         setBodyMapState(BODY_MAP_IDLE);
         audioManager.play(NAGADA_DUEL_THEME.voiceLineKeys.stormEnd);
@@ -309,10 +368,22 @@ export function GameLayer({ onComplete }: GameLayerProps) {
       });
     }
 
+    // The fire settles to where it ended and holds — never a runaway drift
+    // after the last exchange. Set once; renderer.freezeGoal() is
+    // idempotent, but the flag keeps this from re-arming the check every
+    // frame for the rest of the run.
+    let goalFreezeArmed = false;
     function funRenderLoop(): void {
       if (!alive || !funEnabled) return;
       const canvas = funCanvasRef.current;
       const lm = lastLandmarksRef.current;
+      if (!goalFreezeArmed && world) {
+        const elapsedNow = GAME.DURATION_MS - hudRef.current.remainingMs;
+        if (elapsedNow >= GAME.DURATION_MS - 2000) {
+          goalFreezeArmed = true;
+          world.renderer.freezeGoal();
+        }
+      }
       if (canvas) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
@@ -517,7 +588,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
           let introSeen = false;
           try { introSeen = window.sessionStorage.getItem(INTRO_SEEN_KEY) === '1'; } catch { introSeen = false; }
           if (!introSeen) {
-            speak('Answer clean and fast, and the fire throws a spark.', 'normal');
+            speak(NAGADA_VOICE_LINES.runStart, 'normal');
             try { window.sessionStorage.setItem(INTRO_SEEN_KEY, '1'); } catch { /* private mode */ }
           }
         }
@@ -641,9 +712,10 @@ export function GameLayer({ onComplete }: GameLayerProps) {
 
   const showCalibOverlay = phase === 'init' || phase === 'loading' || phase === 'calib';
   const showHUD          = phase === 'playing';
-  const currentAct = NAGADA_DUEL_THEME.acts[actState.actIndex];
+  const currentActMeta = NAGADA_ACTS[Math.max(1, Math.min(3, actState.actIndex + 1)) as ActId];
 
   const elapsedMs = GAME.DURATION_MS - hud.remainingMs;
+  const runProgress = Math.max(0, Math.min(1, elapsedMs / GAME.DURATION_MS));
   const bodyMapShown: BodyMapState = hud.activeCueType === 'decoy'
     ? bodyMapStateFor([...NAGADA_DUEL_THEME.decoyBodyMap.bodyRegions], NAGADA_DUEL_THEME.decoyBodyMap.bodyLabel)
     : hud.activeCueType === 'low'
@@ -652,17 +724,24 @@ export function GameLayer({ onComplete }: GameLayerProps) {
         ? bodyMapStateFor([...NAGADA_DUEL_THEME.jointMap.high.bodyRegions], NAGADA_DUEL_THEME.jointMap.high.bodyLabel)
         : bodyMapState;
 
+  // One message slot, arbitrated by tier — see game-message.ts. Tier 1
+  // (tracking lost) beats tier 3 (the encouraging post-miss nudge).
+  const message: GameMessage | null = pickMessage([
+    poseLost && trackingLostMessage(),
+    missMessage ? { tier: 3, key: 'miss', text: missMessage, tone: 'nudge' } : null,
+  ]);
+
   return (
     <div className="relative w-full bg-black overflow-hidden" style={{ height: '100dvh' }}>
 
       {cameraError && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0A0E17] z-50 gap-5 px-6">
-          <p className="text-[#E8B04B] text-[18px] font-semibold text-center max-w-xs leading-relaxed">
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-background z-50 gap-5 px-6">
+          <p className="text-accent-amber text-[18px] font-semibold text-center max-w-xs leading-relaxed">
             <span aria-hidden="true">⚠ </span>{cameraError}
           </p>
           <button type="button"
             onClick={() => { if (typeof window !== 'undefined') window.location.reload(); }}
-            className="px-6 py-2.5 rounded-lg bg-accent-teal text-[#0A0E17] font-bold text-[18px]">
+            className="px-6 py-2.5 rounded-lg bg-accent-teal text-background font-bold text-[18px]">
             Retry
           </button>
         </div>
@@ -701,9 +780,9 @@ export function GameLayer({ onComplete }: GameLayerProps) {
                   key={item.jointLabel}
                   className="rounded-full px-3 py-1 text-[18px] font-semibold"
                   style={{
-                    background: item.pass ? 'rgba(34,197,94,0.25)' : 'rgba(232,176,75,0.25)',
-                    color: item.pass ? '#22C55E' : '#E8B04B',
-                    border: `1px solid ${item.pass ? '#22C55E' : '#E8B04B'}`,
+                    background: item.pass ? 'color-mix(in srgb, var(--color-accent-green) 25%, transparent)' : 'color-mix(in srgb, var(--color-accent-amber) 25%, transparent)',
+                    color: item.pass ? 'var(--color-accent-green)' : 'var(--color-accent-amber)',
+                    border: `1px solid ${item.pass ? 'var(--color-accent-green)' : 'var(--color-accent-amber)'}`,
                   }}
                 >
                   {item.pass ? '✓ ' : '• '}{item.jointLabel}
@@ -731,28 +810,53 @@ export function GameLayer({ onComplete }: GameLayerProps) {
           {hud.stormActive && (
             <p
               className="absolute left-1/2 -translate-x-1/2 z-20 text-[18px] font-black uppercase tracking-widest pointer-events-none"
-              style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 44}px + env(safe-area-inset-top, 0px))`, color: 'var(--gold)' }}
+              style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 44}px + env(safe-area-inset-top, 0px))`, color: PALETTE.secondary }}
             >
               Chingari Toofan
             </p>
           )}
 
+          <PlaySafetyLine elapsedMs={elapsedMs} />
+
           {funEnabled && (
             <>
-              {/* Act banner (visual only; timings are the frozen
-                  0/10000/20000 boundaries — no cue timing changes). */}
-              {actState.showBanner && currentAct && (
-                <p
-                  className="absolute inset-x-0 top-1/3 z-20 text-center text-[20px] font-black uppercase tracking-widest text-white pointer-events-none"
-                  style={{ textShadow: '0 2px 12px rgba(0,0,0,0.8)' }}
-                >
-                  {currentAct.label}
-                </p>
+              {/* Act / finale card — lower third, pointer-events-none, self-
+                  unmounts on its own animationend. Timings are still the
+                  frozen 0/10000/20000 boundaries and the engine's own storm
+                  window — nothing here changes cue timing. */}
+              {card && (
+                <ActCard
+                  key={card.key}
+                  numeral={card.numeral}
+                  name={card.name}
+                  beat={card.beat}
+                  accent={card.accent}
+                  eyebrow={card.eyebrow}
+                  reduced={reducedMotion}
+                  onDone={() => setCard(null)}
+                />
               )}
+
+              {/* The night falling over the duel: ten flame marks that light
+                  as the round goes, in the current act's colour — the
+                  prayer-flag idea in this world's vocabulary. Never a number. */}
+              <div
+                className="absolute z-20 pointer-events-none"
+                style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 70}px + env(safe-area-inset-top, 0px))`, right: '16px' }}
+              >
+                <ProgressStrip
+                  segments={10}
+                  progress={runProgress}
+                  palette={{ lit: currentActMeta.accent, unlit: 'rgba(255,255,255,0.18)' }}
+                  size={12}
+                />
+              </div>
 
               {/* The world's DOM pieces: body map (front + back), the ember meter charging, the
                   ember tally that pops, and the short caption ("Almost!", "Steady!"). The range
-                  arc is drawn on the fun canvas beside the working wrists. */}
+                  arc is drawn on the fun canvas beside the working wrists. The fire tug-of-war
+                  itself is drawn IN THE SCENE by the shared scene renderer (champion, drum and
+                  fire sprites on the fun canvas) — never duplicated here as a second number. */}
               <WorldOverlay
                 scene={NAGADA_DUEL_THEME.scene}
                 bodyMap={bodyMapShown}
@@ -762,32 +866,6 @@ export function GameLayer({ onComplete }: GameLayerProps) {
                 caption={worldUi.caption}
                 reducedMotion={reducedMotion}
               />
-
-              {/* Fire tug-of-war — display only, never a score. Soft
-                  catch-up: every clean answer pushes it toward the
-                  champion; a miss lets it drift back a little. */}
-              <p
-                className="absolute z-20 text-[18px] font-bold text-white bg-black/50 rounded-lg px-3 py-1 pointer-events-none"
-                style={{ top: `calc(${HUD_BELOW_MESSAGE_PX + 70}px + env(safe-area-inset-top, 0px))`, right: '16px' }}
-              >
-                {fireToward === 0 ? 'The fire holds steady' : `Fire pushing toward the champion: ${fireToward}%`}
-              </p>
-
-              {/* A reaction label ("Lightning!"/"Quick!"/"Good") or the
-                  decoy "Steady!" — label only, never points. */}
-              {reactionMessage && (
-                <p className="absolute inset-x-0 top-1/2 z-20 text-center text-[22px] font-black text-[color:var(--gold)] pointer-events-none"
-                  style={{ textShadow: '0 2px 10px rgba(0,0,0,0.85)' }}>
-                  {reactionMessage}
-                </p>
-              )}
-
-              {/* A miss: never "OUT", never red, never a cross. */}
-              {missMessage && (
-                <p className="absolute inset-x-0 bottom-24 z-20 text-center text-[18px] font-semibold text-white bg-black/60 mx-auto max-w-xs rounded-lg py-2 px-3 pointer-events-none">
-                  {missMessage}
-                </p>
-              )}
 
               {/* Mute toggle, always visible — silences everything. */}
               <button
@@ -820,7 +898,7 @@ export function GameLayer({ onComplete }: GameLayerProps) {
           returns the same data plus the full per-rep and calibration logs. */}
       {debugEnabled && (
         <pre
-          className="absolute z-40 rounded bg-black/75 px-2 py-1.5 text-[11px] leading-tight text-[#7CFFB2] pointer-events-none"
+          className="absolute z-40 rounded bg-black/75 px-2 py-1.5 text-[11px] leading-tight text-accent-green pointer-events-none"
           style={{ top: 'calc(56px + env(safe-area-inset-top, 0px))', left: '8px', maxWidth: '62%' }}
         >
 {`phase      ${phase}
@@ -839,11 +917,7 @@ __KRIYA_DIAG() for the full dump`}
         </pre>
       )}
 
-      {poseLost && (
-        <div className="absolute bottom-20 left-1/2 -translate-x-1/2 bg-black/70 backdrop-blur-sm text-white text-[18px] font-semibold px-4 py-2 rounded-lg shadow-lg pointer-events-none">
-          Come back into view
-        </div>
-      )}
+      <GameMessageSlot message={message} />
     </div>
   );
 }

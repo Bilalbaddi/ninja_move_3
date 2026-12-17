@@ -112,7 +112,7 @@ describe('patient-visible text rules (source-level)', () => {
     for (const l of lines) {
       for (const m of Array.from(l.matchAll(/text-\[(\d+)px\]/g))) {
         if (Number(m[1]) < 18) {
-          expect(l.includes('leading-tight text-[#7CFFB2]') || l.includes('aria-hidden')).toBe(true);
+          expect(l.includes('leading-tight text-accent-green') || l.includes('aria-hidden')).toBe(true);
         }
       }
     }
@@ -138,10 +138,17 @@ describe('patient-visible text rules (source-level)', () => {
 });
 
 describe('reduced motion gates every cosmetic animation', () => {
-  it('spotlight glow, act banner and Final Stretch pulse all consult it', () => {
+  it('spotlight glow and Final Stretch pulse consult it; the act banner only drops its glow, never itself', () => {
     const layer = read('components/games/bihu-boat-race/game-layer.tsx');
     expect(layer).toContain('calm ? 0 : 12');
-    expect(layer).toContain('!reducedMotion &&');
+    // FIXED in the five-game house-treatment pass: this used to read
+    // `actState.showBanner && currentAct && !reducedMotion &&`, which
+    // suppressed the whole banner for a reduced-motion session instead of
+    // just dropping its text-shadow — a bug, not a kindness. The banner now
+    // renders unconditionally; only its shadow is reduced-motion-gated.
+    const bannerLine = layer.split('\n').find((l) => l.includes('actState.showBanner'))!;
+    expect(bannerLine).not.toMatch(/!reducedMotion/);
+    expect(layer).toContain('style={reducedMotion ? undefined : { textShadow:');
     expect(layer).toContain('isReducedMotion: () => reducedMotionRef.current');
     expect(read('games/bihu-boat-race/ui.ts')).toContain('reducedMotion ? 0.10');
   });

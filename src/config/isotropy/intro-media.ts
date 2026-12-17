@@ -5,9 +5,13 @@
  * (kriya-v3-main/src/config/isotropy/intro-media.ts), so the ported intro
  * layer and preview host read it unchanged.
  *
- * No films exist yet for these five, so no `video` is set: the screens behind
- * the glass card and the instruction cards show the activity's hero image.
- * When a real film arrives, add `video: '/media/…mp4'` to that activity only.
+ * The twenty balance levels (Stapu, Kathak, Mango, Monsoon, Shikara, Tea
+ * Garden, Hampi) have their own films, kept beside each game's assets as
+ * `/games/<game>/<level-id>.mp4`, with a still of the same name in `.jpg` that
+ * the landing deck shows on the cards behind the top one. The other activities
+ * have no film yet, so no `video` is set: the screens behind the glass card and
+ * the instruction cards show the activity's hero image. When a real film
+ * arrives, add `video` to that activity only.
  */
 
 export interface IntroMedia {
@@ -102,6 +106,156 @@ export const INTRO_MEDIA: Record<string, IntroMedia> = {
   'kandi-bearers-kedarnath': {
     poster: '/games/kandi-bearers-kedarnath/kandi-bearers-kedarnath-hero.png',
     posterAlt: 'Kandi bearers carrying baskets on the mountain trail to Kedarnath.',
+  },
+  'stapu-champion-l1': {
+    video: '/games/stapu-champion/stapu-champion-l1.mp4',
+    poster: '/games/stapu-champion/placeholder-black.svg',
+    posterAlt: 'A plain dark screen while the Stapu Champion film loads.',
+  },
+  'stapu-champion-l2': {
+    video: '/games/stapu-champion/stapu-champion-l2.mp4',
+    poster: '/games/stapu-champion/placeholder-black.svg',
+    posterAlt: 'A plain dark screen while the Stapu Champion film loads.',
+  },
+  'stapu-champion-l3': {
+    video: '/games/stapu-champion/stapu-champion-l3.mp4',
+    poster: '/games/stapu-champion/placeholder-black.svg',
+    posterAlt: 'A plain dark screen while the Stapu Champion film loads.',
+  },
+  'kathak-chakkar-l1': {
+    video: '/games/kathak-chakkar/kathak-chakkar-l1.mp4',
+    poster: '/games/kathak-chakkar/placeholder-black.svg',
+    posterAlt: 'A plain dark screen while the Kathak Chakkar film loads.',
+  },
+  'kathak-chakkar-l2': {
+    video: '/games/kathak-chakkar/kathak-chakkar-l2.mp4',
+    poster: '/games/kathak-chakkar/placeholder-black.svg',
+    posterAlt: 'A plain dark screen while the Kathak Chakkar film loads.',
+  },
+  'kathak-chakkar-l3': {
+    video: '/games/kathak-chakkar/kathak-chakkar-l3.mp4',
+    poster: '/games/kathak-chakkar/placeholder-black.svg',
+    posterAlt: 'A plain dark screen while the Kathak Chakkar film loads.',
+  },
+  'mango-season-l1': {
+    video: '/games/mango-season/mango-season-l1.mp4',
+    poster: '/games/mango-season/placeholder-black.svg',
+    posterAlt: 'A plain dark screen while the Mango Season film loads.',
+  },
+  'mango-season-l2': {
+    video: '/games/mango-season/mango-season-l2.mp4',
+    poster: '/games/mango-season/placeholder-black.svg',
+    posterAlt: 'A plain dark screen while the Mango Season film loads.',
+  },
+  'mango-season-l3': {
+    video: '/games/mango-season/mango-season-l3.mp4',
+    poster: '/games/mango-season/placeholder-black.svg',
+    posterAlt: 'A plain dark screen while the Mango Season film loads.',
+  },
+  'monsoon-lane-l1': {
+    video: '/games/monsoon-lane/monsoon-lane-l1.mp4',
+    poster: '/games/monsoon-lane/placeholder-black.svg',
+    posterAlt: 'A plain dark screen while the Monsoon Lane film loads.',
+  },
+  'monsoon-lane-l2': {
+    video: '/games/monsoon-lane/monsoon-lane-l2.mp4',
+    poster: '/games/monsoon-lane/placeholder-black.svg',
+    posterAlt: 'A plain dark screen while the Monsoon Lane film loads.',
+  },
+  'monsoon-lane-l3': {
+    video: '/games/monsoon-lane/monsoon-lane-l3.mp4',
+    poster: '/games/monsoon-lane/placeholder-black.svg',
+    posterAlt: 'A plain dark screen while the Monsoon Lane film loads.',
+  },
+  'shikara-dal-lake-l1': {
+    video: '/games/shikara-dal-lake/shikara-dal-lake-l1.mp4',
+    poster: '/games/shikara-dal-lake/placeholder-black.svg',
+    posterAlt: 'A plain dark screen while the Shikara on Dal Lake film loads.',
+  },
+  'shikara-dal-lake-l2': {
+    video: '/games/shikara-dal-lake/shikara-dal-lake-l2.mp4',
+    poster: '/games/shikara-dal-lake/placeholder-black.svg',
+    posterAlt: 'A plain dark screen while the Shikara on Dal Lake film loads.',
+  },
+  'shikara-dal-lake-l3': {
+    video: '/games/shikara-dal-lake/shikara-dal-lake-l3.mp4',
+    poster: '/games/shikara-dal-lake/placeholder-black.svg',
+    posterAlt: 'A plain dark screen while the Shikara on Dal Lake film loads.',
+  },
+  'tea-garden-darjeeling-l1': {
+    video: '/games/tea-garden-darjeeling/tea-garden-darjeeling-l1.mp4',
+    poster: '/games/tea-garden-darjeeling/placeholder-black.svg',
+    posterAlt: 'A plain dark screen while the Tea Garden of Darjeeling film loads.',
+  },
+  'tea-garden-darjeeling-l2': {
+    video: '/games/tea-garden-darjeeling/tea-garden-darjeeling-l2.mp4',
+    poster: '/games/tea-garden-darjeeling/placeholder-black.svg',
+    posterAlt: 'A plain dark screen while the Tea Garden of Darjeeling film loads.',
+  },
+  'tea-garden-darjeeling-l3': {
+    video: '/games/tea-garden-darjeeling/tea-garden-darjeeling-l3.mp4',
+    poster: '/games/tea-garden-darjeeling/placeholder-black.svg',
+    posterAlt: 'A plain dark screen while the Tea Garden of Darjeeling film loads.',
+  },
+  'boulders-hampi-l1': {
+    video: '/games/boulders-hampi/boulders-hampi-l1.mp4',
+    poster: '/games/boulders-hampi/placeholder-black.svg',
+    posterAlt: 'A plain dark screen while the Boulders of Hampi film loads.',
+  },
+  'boulders-hampi-l2': {
+    video: '/games/boulders-hampi/boulders-hampi-l2.mp4',
+    poster: '/games/boulders-hampi/placeholder-black.svg',
+    posterAlt: 'A plain dark screen while the Boulders of Hampi film loads.',
+  },
+  // No film yet: a black screen holds its place on the landing card and behind
+  // the instruction cards. When the film arrives, add `video` (and its `.jpg`).
+  'walk-speed-l1': {
+    poster: '/games/walk-speed/placeholder-black.svg',
+    posterAlt: 'A plain dark screen where the Walk Speed film will play.',
+  },
+  'walk-speed-l2': {
+    poster: '/games/walk-speed/placeholder-black.svg',
+    posterAlt: "A plain dark screen where The Lamp Lighter's Walk film will play.",
+  },
+  'walk-speed-l3': {
+    poster: '/games/walk-speed/placeholder-black.svg',
+    posterAlt: 'A plain dark screen where the Before the Bells Ring film will play.',
+  },
+  'four-stage-balance-l1': {
+    poster: '/games/four-stage-balance/placeholder-black.svg',
+    posterAlt: 'A plain dark screen where the Lesson on the Sand film will play.',
+  },
+  'four-stage-balance-l2': {
+    poster: '/games/four-stage-balance/placeholder-black.svg',
+    posterAlt: 'A plain dark screen where the Up on the Low Rope film will play.',
+  },
+  'four-stage-balance-l3': {
+    poster: '/games/four-stage-balance/placeholder-black.svg',
+    posterAlt: 'A plain dark screen where The Night Show film will play.',
+  },
+  'arm-curl-l1': {
+    poster: '/games/arm-curl/placeholder-black.svg',
+    posterAlt: 'A plain dark screen where the Learning the Pour film will play.',
+  },
+  'arm-curl-l2': {
+    poster: '/games/arm-curl/placeholder-black.svg',
+    posterAlt: 'A plain dark screen where The Morning Train film will play.',
+  },
+  'arm-curl-l3': {
+    poster: '/games/arm-curl/placeholder-black.svg',
+    posterAlt: 'A plain dark screen where The Onam Rush film will play.',
+  },
+  'push-up-test-l1': {
+    poster: '/games/push-up-test/placeholder-black.svg',
+    posterAlt: 'A plain dark screen where the Warm-Up at the Akhada Wall film will play.',
+  },
+  'push-up-test-l2': {
+    poster: '/games/push-up-test/placeholder-black.svg',
+    posterAlt: 'A plain dark screen where the Kneeling Dands film will play.',
+  },
+  'push-up-test-l3': {
+    poster: '/games/push-up-test/placeholder-black.svg',
+    posterAlt: 'A plain dark screen where the Full Dands film will play.',
   },
 };
 

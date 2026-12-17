@@ -1,9 +1,8 @@
 /**
  * kabaddi-raiders-haryana.scene.ts — a floodlit mud pitch at night, as pure data.
  *
- * A line of defenders faces you. Each clean tuck, your raider ducks a lunging arm
- * and that defender grabs air; the crowd on the stands roars a little on every slip.
- * The Final Raid brightens the floodlights and the defenders close in.
+ * No defenders, no goal — the pitch, the floodlights and their haze, and the
+ * cosmetic vignettes. The Final Raid brightens the floodlights for the finale.
  */
 import { animal, cart, figure, kite, lamp, tractor } from '@/lib/fun/scene/sprite-kit';
 import type { SceneDescription, SpriteOp, VectorSprite } from '@/lib/fun/scene/types';
@@ -68,7 +67,6 @@ export const KABADDI_SCENE: SceneDescription = {
       points: [{ x: 0.1, y: 0.8, r: 0.32, color: 'glow' }, { x: 0.9, y: 0.8, r: 0.32, color: 'glow' }, { x: 0.5, y: 0.6, r: 0.3, color: 'glow' }],
     },
     { kind: 'crowd', band: 'bottom', rows: 2, count: 18, color: 'ink', alpha: 0.5, heightFrac: 0.032, baseFrac: 0.12, seed: 31 },
-    { kind: 'crowd', band: 'edge', rows: 3, count: 9, color: 'ink', alpha: 0.5, heightFrac: 0.05, baseFrac: 0.5, seed: 32 },
     { kind: 'stripes', band: 'bottom', count: 3, color: 'light', alpha: 0.4, baseFrac: 0.56, heightFrac: 0.2, parallax: 0 },
     { kind: 'ridge', band: 'bottom', profile: 'flat', color: 'ground', alpha: 0.5, heightFrac: 0.09, baseFrac: 1, parallax: 0, seed: 33 },
     {
@@ -77,8 +75,6 @@ export const KABADDI_SCENE: SceneDescription = {
     },
   ],
   sprites: {
-    raider: figure({ body: 'accent', accent: 'light', hat: 'cloth', arms: 'reach', crouch: true, broad: 1.05 }),
-    defender: figure({ body: 'ink', accent: 'accent', hat: 'none', arms: 'reach', strikeArm: 'lunge', crouch: true, broad: 1.1 }),
     point: raidPoint,
     kambal,
     lamp: lamp('ink', 'glow'),
@@ -88,10 +84,6 @@ export const KABADDI_SCENE: SceneDescription = {
     kite: kite('accent', 'light'),
     tin: tinDrummer,
     stall: cart('far', 'accent', 'ink'),
-  },
-  goal: {
-    kind: 'foe-line', band: 'bottom', yFrac: 0.3, you: 'raider', foe: 'defender', count: 5,
-    start: 0, stepClean: 0.2, stepMiss: 0, neutral: 0, driftPerS: 0, heightFrac: 0.085,
   },
   finale: { paletteIndex: 3, ambient: { kind: 'embers', count: 32, edgeOnly: true, color: 'glow' } },
   cosmetics: {
