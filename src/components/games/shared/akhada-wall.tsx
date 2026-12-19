@@ -18,7 +18,7 @@
 
 import React, { useMemo } from 'react';
 import {
-  EARTH, EARTH_DEEP, EARTH_LIGHT, LIME, LIME_SHADE, MAROON, MUD, MUD_DARK, MUD_DEEP, SAFFRON, rgba,
+  EARTH, EARTH_DEEP, EARTH_LIGHT, LIME, MAROON, MUD, MUD_DARK, MUD_DEEP, SAFFRON, rgba,
 } from './akhada-palette';
 
 export interface WallGeometry {

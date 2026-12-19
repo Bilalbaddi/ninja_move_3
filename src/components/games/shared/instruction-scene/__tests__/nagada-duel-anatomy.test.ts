@@ -66,7 +66,6 @@ describe('nagada-duel clip · one arm at a time (the clip\'s own authored data)'
   // numbers does not silently stop testing anything.
   const HANDS_FLEX = poseAt(NAGADA_DUEL_CLIP, 0).joints.elbowL?.flex ?? 0;
   const FOREARMS_FLEX = poseAt(NAGADA_DUEL_CLIP, NAGADA_DUEL_CLIP.stillAtMs).joints.elbowL?.flex ?? 0;
-  const MID = (HANDS_FLEX + FOREARMS_FLEX) / 2;
   const STEP_MS = 10;
 
   it('the two held families are actually distinct (the test below is not vacuous)', () => {

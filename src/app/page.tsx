@@ -1,23 +1,23 @@
 /**
- * Landing page — "Pick an activity".
+ * Home page — Ayu Plus.
  *
- * The deployed kriya-v3 activity deck (src/components/isotropy/screens/deck.tsx
- * there): one card at a time, each wearing its level's film, thrown aside to
- * see the next, with "Pick one for me" and "See all activities" under it.
+ * Two screens that each fit the window: a landing screen, then a paged
+ * catalogue of every registered (Next.js) game, levels folded into one card
+ * each. The levelled programmes below lead the catalogue and have their own
+ * tab. The screen, filter, search and page come from the query string
+ * (`?view=browse&filter=Balance&q=&page=2`), read here so the first paint is
+ * already the right screen. The legacy HTML launcher (`/index.html`) is not
+ * shown here.
  *
- * Only the seven camera-ready balance activities are offered here, one card
- * per level — twenty in all (Boulders of Hampi has no Level 3 yet) — and the
- * five standard tests built so far: Walk Speed Levels 1-3, Four-Stage
- * Balance Levels 1-3 and Arm Curl Levels 1-3 (their films still black
- * placeholders). Every other
- * game stays registered and playable at /app/games/<id>; it is only left off
- * this page.
+ * The old swipe deck (`components/isotropy/screens/deck.tsx`) and its list
+ * screen are kept in the codebase but no longer mounted here.
  */
 import { VISIBLE_GAME_CONFIGS } from '@/config/games';
-import LandingScreen from '@/components/isotropy/screens/landing';
-import { buildDeckCards } from '@/lib/isotropy/deck-model';
-import { buildFiveGamesModel } from '@/lib/isotropy/five-games-model';
+import AyuHomeScreen from '@/components/ayu/home-screen';
+import { buildAyuHome } from '@/lib/ayu/home-model';
+import { ayuStateFrom } from '@/lib/ayu/home-types';
 
+/** The levelled programmes, in the order they lead the page (one id per level). */
 const LANDING_GAMES = [
   'stapu-champion-l1',
   'stapu-champion-l2',
@@ -53,15 +53,14 @@ const LANDING_GAMES = [
   'push-up-test-l3',
 ] as const;
 
-const LANDING_GAME_CONFIGS = VISIBLE_GAME_CONFIGS.filter((game) =>
-  (LANDING_GAMES as readonly string[]).includes(game.id),
-);
+type SearchParams = Record<string, string | string[] | undefined>;
 
-export default function LandingPage() {
+export default function HomePage({ searchParams = {} }: { searchParams?: SearchParams }) {
+  const one = (k: string): string | undefined => {
+    const v = searchParams[k];
+    return Array.isArray(v) ? v[0] : v;
+  };
   return (
-    <LandingScreen
-      cards={buildDeckCards(LANDING_GAME_CONFIGS)}
-      list={buildFiveGamesModel(LANDING_GAME_CONFIGS)}
-    />
+    <AyuHomeScreen model={buildAyuHome(VISIBLE_GAME_CONFIGS, LANDING_GAMES)} initial={ayuStateFrom(one)} />
   );
 }

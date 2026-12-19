@@ -1,49 +1,47 @@
 'use client';
 
 /**
- * FiveReportScreen — the detailed report for the five activities, in the
- * reference's result-screen design
- * (kriya-v3-main/src/components/isotropy/screens/report.tsx).
+ * FiveReportScreen — the detailed report for the levelled activities (Stapu,
+ * Kathak, Mango, Monsoon, Shikara, Tea Garden, Hampi, Walk Speed, Four-Stage
+ * Balance, Arm Curl, Push-up), in the light Ayu theme (src/styles/ayu.css).
  *
- * Same sections, same classes, same order: what did I score → what was
- * actually measured → is one side behind → where did it land → what this
- * reads → my line → what now → one direction of six.
+ * Same sections, same order as the kriya-v3 result screen it was ported
+ * from: what did I score → what was actually measured → where did it land →
+ * is one side behind / what this reads → my line → one direction of six →
+ * what now.
  *
- * Differences from the reference, and why:
- *   · The entry (regions, "what this reads") comes from `five-report-model.ts`,
- *     because the five are not in the reference catalogue.
- *   · No sign-in, share, PDF or server history: this app has none. The history
- *     line is this run alone, which TrendLine shows as a first reading.
- *   · "Do this next" links to the other four activities.
- *   · The reference's block class `iso` is `iso-blk` here, because `.iso` is
- *     the scope class of the ported stylesheet.
+ * Rules kept from the port:
  *   · A run with no reading shows no score and no band — never a 0.
+ *   · Strength and Posture never show a number ("Coming soon").
+ *   · A practice level is recorded, not scored; a "coming soon" activity
+ *     shows its result in plain units instead of a score.
+ *   · No sign-in, share, PDF or server history: the line is this run alone.
  */
 
 import React from 'react';
-import Link from 'next/link';
+import {
+  ArrowLeft, ArrowRight, BarChart3, Compass, Info, LineChart, PersonStanding, RotateCcw, ScanLine, ShieldCheck, Sparkles,
+} from 'lucide-react';
 
-import MuscleAgeCard from '@/components/isotropy/muscle-age-card';
-import ResultCard from '@/components/isotropy/result-card';
-import MiniHeatMap from '@/components/isotropy/mini-heat-map';
-import TrendLine from '@/components/isotropy/trend-line';
-import MotionGlyph, { glyphFor } from '@/components/isotropy/motion-glyph';
-import { HealthDisclaimer } from '@/components/shared/health-disclaimer';
+import { AyuLockup, areaColour } from '@/components/ayu/brand';
+import { ActivityRail, BodyMap, ResultHero, ScoreDial } from '@/components/ayu/report-parts';
 import type { GameConfig } from '@/config/games/types';
-import { PARAM_COLOUR, fiveInOrder, activityParam, type Param } from '@/config/isotropy/five-activities';
-import { humanSecs } from '@/lib/isotropy/human-secs';
+import { fiveInOrder, activityParam, type Param } from '@/config/isotropy/five-activities';
 import {
   FIVE_REPORT_ENTRIES, SIX_DIRECTIONS, type FiveReportEntry, type MeasuredRow, type PracticeVerdict, type ResultVerdict,
 } from '@/lib/isotropy/five-report-model';
 
+/** Parameters with no measurement behind them yet: never a number. */
+const ROADMAP = new Set<string>(['Strength', 'Posture']);
+
 const band = (s: number): [string, string] =>
   s >= 90
-    ? ['Strong', 'var(--lp-good)']
+    ? ['Strong', '#3FE3C2']
     : s >= 75
-      ? ['Good', 'var(--lp-acc)']
+      ? ['Good', '#7CC8FF']
       : s >= 60
-        ? ['Fair', '#F5C542']
-        : ['Needs work', '#FF8A6B'];
+        ? ['Fair', '#FFC978']
+        : ['Needs work', '#FF9F86'];
 
 export interface FiveReportScreenProps {
   config: GameConfig;
@@ -76,14 +74,6 @@ export interface FiveReportScreenProps {
   onNext: () => void;
 }
 
-function Play(): React.ReactElement {
-  return (
-    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M8 5v14l11-7z" />
-    </svg>
-  );
-}
-
 export default function FiveReportScreen({
   config,
   allConfigs,
@@ -99,10 +89,10 @@ export default function FiveReportScreen({
   onNext,
 }: FiveReportScreenProps): React.ReactElement {
   const param: Param = activityParam(config) ?? 'Balance';
-  const c = PARAM_COLOUR[param];
+  const c = areaColour(param);
   const entry: FiveReportEntry = FIVE_REPORT_ENTRIES[config.id] ?? { ht: [], responseOnly: false, reads: '' };
   const hasReading = score !== null;
-  const [bn, bc] = hasReading ? band(score) : ['No reading', 'var(--lp-mute)'];
+  const [bn, bc] = hasReading ? band(score) : ['No reading', 'rgba(214,232,255,.6)'];
 
   const values: Record<string, number> = {};
   if (hasReading) entry.ht.forEach((r) => { values[r] = score; });
@@ -111,228 +101,325 @@ export default function FiveReportScreen({
   // The directions strip: the six, and this activity's own when it reads one
   // beyond them (Endurance, coming soon).
   const directions: readonly Param[] = SIX_DIRECTIONS.includes(param) ? SIX_DIRECTIONS : [...SIX_DIRECTIONS, param];
+  const gap = musculage != null && age != null ? age - musculage : null;
 
   return (
-    <div className="iso" style={{ maxWidth: 'var(--shell, 748px)', margin: '0 auto', paddingBottom: 28 }}>
-      {/* top bar */}
-      <div
-        className="pad"
-        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 'calc(12px + env(safe-area-inset-top))' }}
-      >
-        <button type="button" className="tbtn" onClick={onHome}>
-          ← Home
-        </button>
-        <button type="button" className="tbtn" onClick={onRetake}>
-          Try again
-        </button>
+    <div className="ayu ayu-report">
+      <div className="ayu-aura" aria-hidden="true">
+        <span className="a1" />
+        <span className="a2" />
       </div>
 
-      <div className="pad">
-        <section className="hero2" style={{ paddingTop: 8, paddingBottom: 4 }}>
-          <span className="hero2-lab" style={{ color: c }}>
-            {config.name} · complete
-          </span>
-        </section>
-
-        {/* 1 · the number (or, while the Isotropy is coming soon, the result in plain units) */}
-        {result ? (
-          <ResultCard verdict={result} colour={c} param={param} />
-        ) : (
-        <MuscleAgeCard
-          age={musculage}
-          actualAge={age}
-          score={score}
-          systems={[
-            { name: param, value: score },
-            ...SIX_DIRECTIONS.filter((p) => p !== param).map((p) => ({ name: p, value: null })),
-          ].slice(0, 6)}
-        />
-        )}
-
-        {result ? (
-          <p className="verdict">
-            <b style={{ color: c }}>{result.headline}</b> {result.line}{' '}
-            <span className="verdict-b" style={{ color: 'var(--lp-mute)' }}>
-              {result.band}
-            </span>
-          </p>
-        ) : practice ? (
-          <p className="verdict">
-            <b style={{ color: c }}>{practice.headline}</b> {practice.line}{' '}
-            <span className="verdict-b" style={{ color: 'var(--lp-mute)' }}>
-              {practice.band}
-            </span>
-          </p>
-        ) : (
-        <p className="verdict">
-          {musculage != null && age != null ? (
-            <>
-              Your {param.toLowerCase()} moves like <b style={{ color: c }}>{musculage}</b>. You are {age}.{' '}
-            </>
-          ) : musculage != null ? (
-            <>
-              Your {param.toLowerCase()} moves like <b style={{ color: c }}>{musculage}</b>.{' '}
-            </>
-          ) : (
-            <>This session did not produce a valid reading. </>
-          )}
-          <span className="verdict-b" style={{ color: bc }}>
-            {bn}
-          </span>
-        </p>
-        )}
-
-        {/* 2 · what was actually measured */}
-        <section className="hm2-sec">
-          <div className="hm2-head">
-            <span className="hm2-title">What we measured</span>
-          </div>
-          <div className="meas">
-            {rows.map((r) => (
-              <div className="meas-r" key={r.label}>
-                <span className="meas-k">{r.label}</span>
-                <span className="meas-v">{r.value}</span>
-              </div>
-            ))}
-            {hasReading ? (
-              <div className="meas-r">
-                <span className="meas-k">{param} score</span>
-                <span className="meas-v">{score}</span>
-              </div>
-            ) : null}
-          </div>
-        </section>
-
-        {/* 3 · sides — combined, unless the activity reads each side on its own */}
-        {practice ? null : entry.sidesNote ? (
-          <div className="note">
-            <b>Left and right.</b> {entry.sidesNote}
-          </div>
-        ) : (
-          <div className="note">
-            <b>One combined reading.</b> This activity does not separate sides. To see left against right,
-            try one that does.
-          </div>
-        )}
-
-        {/* 4 · where it landed */}
-        <section className="hm2-sec">
-          <div className="hm2-head">
-            <span className="hm2-title">Where it landed</span>
-            <span className="hm2-all" style={{ pointerEvents: 'none' }}>
-              {entry.ht.length} of 10
-            </span>
-          </div>
-          <MiniHeatMap
-            lit={entry.ht}
-            colour={c}
-            values={hasReading ? values : undefined}
-            variant="reading"
-            note={
-              entry.responseOnly
-                ? 'This reading colours no body region. Reflex measures how fast you answer, not how strong a muscle is.'
-                : undefined
-            }
-          />
-        </section>
-
-        {/* 5 · what this reads */}
-        {entry.reads ? (
-          <div className="note">
-            <b>What this reads.</b> {entry.reads}
-          </div>
-        ) : null}
-
-        {/* 6 · continuity — a practice level adds nothing to the line */}
-        {practice || result ? null : (
-          <section className="hm2-sec">
-            <div className="hm2-head">
-              <span className="hm2-title">Your line</span>
-            </div>
-            <TrendLine history={hasReading ? [score] : []} colour={c} />
-          </section>
-        )}
-
-        {/* 7 · what now */}
-        <section className="hm2-sec">
-          <div className="hm2-head">
-            <span className="hm2-title">Do this next</span>
-          </div>
-          <button
-            type="button"
-            className="act"
-            style={{ ['--lc' as string]: c, color: 'inherit', font: 'inherit' }}
-            onClick={onRetake}
-          >
-            <span className="act-i">↻</span>
-            {practice ? (
-              <span className="act-b">
-                <b>{practice.again?.title ?? 'Walk it again'}</b>
-                <span>{practice.again?.line ?? 'Practise as often as you like. The next level times the same walk.'}</span>
-              </span>
-            ) : (
-              <span className="act-b">
-                <b>Retest in 7 days</b>
-                <span>One reading is a number. Two is a direction — and the direction is the point.</span>
-              </span>
-            )}
+      <div className="ayu-rwrap">
+        {/* top bar */}
+        <div className="ayu-rbar" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+          <button type="button" className="ayu-pillbtn" onClick={onHome}>
+            <ArrowLeft size={16} /> Home
           </button>
-          <div className="railx hm2-rail">
-            {others.map((g) => {
-              const p = activityParam(g) ?? 'Balance';
-              const gc = PARAM_COLOUR[p];
-              return (
-                <Link key={g.id} className="gcard" href={`/app/games/${g.id}`} style={{ ['--gc' as string]: gc }}>
-                  <span className="gcard-tile">
-                    <MotionGlyph kind={glyphFor(p)} colour={gc} />
-                  </span>
-                  <span className="gcard-name">{g.name}</span>
-                  <span className="gcard-param">{p}</span>
-                  <span className="gcard-foot">
-                    <span className="gcard-secs">{humanSecs(g.durationSeconds)}</span>
-                    <span className="gcard-play">
-                      <Play />
-                    </span>
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-
-        <div className="iso-blk">
-          <span className="hero2-lab">One direction of {directions.length === 7 ? 'seven' : 'six'}</span>
-          <div className="iso-d">
-            {directions.map((p) => (
-              <i key={p} className={p === param ? 'on' : ''} style={p === param ? { background: c } : undefined} />
-            ))}
-          </div>
-          <p className="hm2-lede" style={{ margin: 0 }}>
-            Isotropy ranks you on your <b>weakest</b> direction, not your best. One strong reading does not tell you
-            where you stand — only where you are not the problem.
-          </p>
+          <AyuLockup size="sm" />
+          <button type="button" className="ayu-pillbtn" onClick={onRetake}>
+            <RotateCcw size={15} /> Try again
+          </button>
         </div>
 
-        <p className="tiny" style={{ textAlign: 'center', marginTop: 14, color: 'var(--lp-faint)' }}>
+        {/* heading */}
+        <header className="ayu-rhead ayu-fade">
+          <div className="ayu-rhead-top">
+            <span className="ayu-badge" style={{ color: c, borderColor: `${c}33` }}>
+              <i style={{ background: c }} />
+              {param}
+            </span>
+            <span className="ayu-done">
+              <Sparkles size={13} /> {practice ? 'Practice complete' : 'Assessment complete'}
+            </span>
+          </div>
+          <h1>{config.name}</h1>
+          <p>Your movement report · just now</p>
+        </header>
+
+        <div className="ayu-rgrid">
+          {/* 1 · the number (or the result in plain units, or a practice note) */}
+          <section className="ayu-panel ayu-hero-card ayu-span2 ayu-rise" style={{ ['--i' as string]: '1' }}>
+            <div className="ayu-hero-grid">
+              {result ? (
+                <div style={{ minWidth: 0 }}>
+                  <ResultHero verdict={result} colour={c} />
+                </div>
+              ) : (
+                <ScoreDial
+                  score={practice ? 100 : score}
+                  label={musculage != null ? `Muscle Age ${musculage}` : practice ? 'Practice complete' : 'Not measured'}
+                >
+                  {practice ? (
+                    <>
+                      <span className="ayu-dial-k">Practice</span>
+                      <span className="ayu-dial-v" style={{ fontSize: 52 }}>Done</span>
+                      <span className="ayu-dial-u">recorded, not scored</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="ayu-dial-k">Muscle Age</span>
+                      <span className="ayu-dial-v">{musculage ?? '—'}</span>
+                      <span className="ayu-dial-u">{musculage == null ? 'not measured' : 'years'}</span>
+                    </>
+                  )}
+                </ScoreDial>
+              )}
+
+              <div className="ayu-hero-txt">
+                {result ? (
+                  <h2>
+                    <b>{result.headline}</b> {result.line}
+                  </h2>
+                ) : practice ? (
+                  <h2>
+                    <b>{practice.headline}</b> {practice.line}
+                  </h2>
+                ) : musculage != null && age != null ? (
+                  <h2>
+                    Your {param.toLowerCase()} moves like someone aged <b>{musculage}</b>. You are {age}.
+                  </h2>
+                ) : musculage != null ? (
+                  <h2>
+                    Your {param.toLowerCase()} moves like someone aged <b>{musculage}</b>.
+                  </h2>
+                ) : (
+                  <h2>This session did not produce a valid reading.</h2>
+                )}
+                <p>
+                  {result
+                    ? `${param} is coming soon: your result is recorded in plain units, with no ${param.toLowerCase()} score yet.`
+                    : practice
+                      ? 'Practice levels are recorded so you know the movement before the timed level.'
+                      : hasReading
+                        ? 'Muscle Age compares how you moved today with typical readings for your age group.'
+                        : 'Make sure your whole body stays in frame and try again. We never guess a number.'}
+                </p>
+                <span className="ayu-band">
+                  <i style={{ background: result || practice ? '#3FE3C2' : bc }} />
+                  {result ? result.band : practice ? practice.band : bn}
+                </span>
+
+                {!result && !practice && (
+                  <div className="ayu-kpis">
+                    <div className="ayu-kpi">
+                      <b>{hasReading ? score : '—'}</b>
+                      <em>{param} score / 100</em>
+                    </div>
+                    <div className="ayu-kpi">
+                      <b>{age ?? '—'}</b>
+                      <em>Your age</em>
+                    </div>
+                    <div className={`ayu-kpi${gap != null && gap > 0 ? ' up' : gap != null && gap < 0 ? ' down' : ''}`}>
+                      <b>{gap == null ? '—' : gap === 0 ? '0' : `${Math.abs(gap)}`}</b>
+                      <em>
+                        {gap == null ? 'Gap' : gap > 0 ? 'Years younger' : gap < 0 ? 'Years to reclaim' : 'Right at your age'}
+                      </em>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* 2 · what was actually measured */}
+          <section className="ayu-panel ayu-rise" style={{ ['--i' as string]: '2' }}>
+            <div className="ayu-panel-h">
+              <h2>
+                <span className="ayu-panel-ic"><BarChart3 size={17} /></span>
+                What we measured
+              </h2>
+            </div>
+            {rows.length > 0 || hasReading ? (
+              <div className="ayu-meas">
+                {rows.map((r) => (
+                  <div className="ayu-meas-r" key={r.label}>
+                    <span className="ayu-meas-v">{r.value}</span>
+                    <span className="ayu-meas-k">{r.label}</span>
+                  </div>
+                ))}
+                {hasReading ? (
+                  <div className="ayu-meas-r">
+                    <span className="ayu-meas-v" style={{ color: c }}>{score}</span>
+                    <span className="ayu-meas-k">{param} score</span>
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <p className="ayu-body-off">Nothing was measured this time.</p>
+            )}
+          </section>
+
+          {/* 4 · where it landed */}
+          <section className="ayu-panel ayu-rise" style={{ ['--i' as string]: '3' }}>
+            <div className="ayu-panel-h">
+              <h2>
+                <span className="ayu-panel-ic"><PersonStanding size={17} /></span>
+                Where it landed
+              </h2>
+              <span className="ayu-panel-tag">{entry.ht.length} of 10 regions</span>
+            </div>
+            <BodyMap
+              lit={entry.ht}
+              colour={c}
+              values={hasReading ? values : undefined}
+              note={
+                entry.responseOnly
+                  ? 'This reading colours no body region. Reflex measures how fast you answer, not how strong a muscle is.'
+                  : undefined
+              }
+            />
+          </section>
+
+          {/* 3 · sides, and 5 · what this reads */}
+          <section className="ayu-panel ayu-rise" style={{ ['--i' as string]: '4' }}>
+            <div style={{ display: 'grid', gap: 22 }}>
+              {practice ? null : (
+                <div className="ayu-note">
+                  <span className="ayu-note-i"><ScanLine size={18} /></span>
+                  <div>
+                    <b>{entry.sidesNote ? 'Left and right' : 'One combined reading'}</b>
+                    <p>
+                      {entry.sidesNote ??
+                        'This activity does not separate sides. To see left against right, try one that does.'}
+                    </p>
+                  </div>
+                </div>
+              )}
+              {entry.reads ? (
+                <div className="ayu-note">
+                  <span className="ayu-note-i"><Info size={18} /></span>
+                  <div>
+                    <b>What this reads</b>
+                    <p>{entry.reads}</p>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          </section>
+
+          {/* 6 · continuity — a practice level adds nothing to the line */}
+          {practice || result ? null : (
+            <section className="ayu-panel ayu-rise" style={{ ['--i' as string]: '5' }}>
+              <div className="ayu-panel-h">
+                <h2>
+                  <span className="ayu-panel-ic"><LineChart size={17} /></span>
+                  Your progress
+                </h2>
+                <span className="ayu-panel-tag">{hasReading ? '1 reading' : 'No readings yet'}</span>
+              </div>
+              <p className="ayu-lead" style={{ fontWeight: 300 }}>
+                {hasReading ? (
+                  <>
+                    This is your <b style={{ fontWeight: 600 }}>first reading</b> here. One reading is a number; the
+                    second turns it into a direction, and the direction is the whole point.
+                  </>
+                ) : (
+                  <>Your line starts with your first valid reading.</>
+                )}
+              </p>
+              <div className="ayu-trend-dots">
+                {[0, 1, 2, 3].map((i) => (
+                  <i key={i} style={i === 0 && hasReading ? { background: 'var(--ayu-grad)' } : undefined} />
+                ))}
+              </div>
+              <span className="ayu-trend-cap">Retest in 7 days to start the line</span>
+            </section>
+          )}
+
+          {/* one direction of six */}
+          <section className={`ayu-panel ayu-rise${practice || result ? '' : ' ayu-span2'}`} style={{ ['--i' as string]: '6' }}>
+            <div className="ayu-panel-h">
+              <h2>
+                <span className="ayu-panel-ic"><Compass size={17} /></span>
+                One direction of {directions.length === 7 ? 'seven' : 'six'}
+              </h2>
+            </div>
+            <div className="ayu-dirs">
+              {directions.map((p) => {
+                const on = p === param;
+                const col = areaColour(p);
+                const showNum = on && hasReading && !ROADMAP.has(p) && !result && !practice;
+                return (
+                  <div key={p} className={`ayu-dir${on ? ' on' : ''}`} style={on ? { borderColor: `${col}55` } : undefined}>
+                    <span className="ayu-dir-n">
+                      <i style={{ background: on ? col : '#C9D5E6' }} />
+                      {p}
+                    </span>
+                    {showNum ? (
+                      <>
+                        <div className="ayu-dir-v" style={{ color: col }}>{score}</div>
+                        <div className="ayu-track">
+                          <i style={{ width: `${score}%`, background: col }} />
+                        </div>
+                      </>
+                    ) : (
+                      <div className="ayu-dir-v quiet">
+                        {ROADMAP.has(p) ? 'Coming soon' : on ? 'Read today' : 'Not read yet'}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <p className="ayu-body-off" style={{ marginTop: 14, fontSize: 13.5 }}>
+              Isotropy ranks you on your <b>weakest</b> direction, not your best. One strong reading does not tell you
+              where you stand, only where you are not the problem.
+            </p>
+          </section>
+
+          {/* 7 · what now */}
+          <section className="ayu-panel ayu-span2 ayu-rise" style={{ ['--i' as string]: '7' }}>
+            <div className="ayu-panel-h">
+              <h2>
+                <span className="ayu-panel-ic"><Sparkles size={17} /></span>
+                Do this next
+              </h2>
+            </div>
+            <button type="button" className="ayu-act" onClick={onRetake}>
+              <span className="ayu-act-i"><RotateCcw size={18} /></span>
+              {practice ? (
+                <span>
+                  <b>{practice.again?.title ?? 'Walk it again'}</b>
+                  <span>{practice.again?.line ?? 'Practise as often as you like. The next level times the same walk.'}</span>
+                </span>
+              ) : (
+                <span>
+                  <b>Retest in 7 days</b>
+                  <span>One reading is a number. Two is a direction, and the direction is the point.</span>
+                </span>
+              )}
+            </button>
+            {others.length > 0 && <ActivityRail configs={others} />}
+          </section>
+        </div>
+
+        <p className="ayu-fine">
           {practice
             ? 'Practice: recorded, not scored. A wellness reading, not a diagnosis.'
             : result
               ? `${param} is coming soon: your result is recorded and shown in plain units, with no ${param.toLowerCase()} score yet. A wellness reading, not a diagnosis.`
-            : 'Age-normalised against your cohort. A wellness reading, not a diagnosis.'}
+              : 'Age-normalised against your cohort. A wellness reading, not a diagnosis.'}
         </p>
-
-        <div style={{ marginTop: 14 }}>
-          <HealthDisclaimer />
+        <div className="ayu-disclaimer" role="note" aria-label="Health disclaimer">
+          <ShieldCheck size={16} />
+          <span>
+            This is an assessment of movement performance for general wellness awareness only. It is not a medical
+            diagnosis, and it is not a replacement for professional medical advice. Consult a healthcare professional
+            before starting a new exercise programme, or if you have any concerns about your results.
+          </span>
         </div>
       </div>
 
-      <div className="wsc-cta pad">
-        <button type="button" className="ibtn" onClick={next ? onNext : onHome}>
-          {next ? `Next: ${next.name}` : 'All activities'}
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M5 12h14M13 6l6 6-6 6" />
-          </svg>
-        </button>
+      <div className="ayu-cta-bar">
+        <div className="ayu-rwrap ayu-cta-in">
+          <button type="button" className="ayu-btn ayu-btn-ghost" onClick={onRetake}>
+            <RotateCcw size={16} /> Try again
+          </button>
+          <button type="button" className="ayu-btn ayu-btn-grad" onClick={next ? onNext : onHome}>
+            {next ? `Next: ${next.name}` : 'All activities'} <ArrowRight size={17} />
+          </button>
+        </div>
       </div>
     </div>
   );

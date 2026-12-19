@@ -1,6 +1,5 @@
 // @vitest-environment node
 import { it } from 'vitest';
-import * as THREE from 'three';
 import { Model, DEG } from './rig';
 import { measure } from './body';
 import { Clear } from './clear';

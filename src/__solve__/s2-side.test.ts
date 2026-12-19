@@ -3,7 +3,7 @@ import { it } from 'vitest';
 import * as THREE from 'three';
 import { Model } from './rig';
 import { build, apply, seatToe, measure, yawDir, STAPU_ANKLE_FLAT, type Target } from './body';
-import { STAPU_FREE_PATHS, STAPU_STANDING_DIP, STAPU_SHIFT, stapuCurve, stapuOneLeg } from '../components/games/shared/instruction-scene/clips/stapu-shared';
+import { STAPU_FREE_PATHS, STAPU_SHIFT, stapuOneLeg } from '../components/games/shared/instruction-scene/clips/stapu-shared';
 
 const f = (v: number, d = 3): string => v.toFixed(d);
 

@@ -267,10 +267,7 @@ export function buildKabaddiPitchRoom(
     return { mesh, pole, material, phase: i * 3.1 + 0.6, side, baseX: 0, baseY: 0 };
   });
 
-  let boxW = 1; let boxH = 1;
-
   const fit = (width: number, height: number): void => {
-    boxW = width; boxH = height;
     const floorY = -height * floorFraction;
 
     const skyZ = -height * 1.5;

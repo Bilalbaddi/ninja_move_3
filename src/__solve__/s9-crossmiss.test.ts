@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { Model } from './rig';
 import { seatToe, type Target } from './body';
 import { Clear } from './clear';
-import { solvePath, checkPath, smooth, lerp, fmtRows, poseRows, type Channels, type Rows } from './paths';
+import { solvePath, checkPath, smooth, lerp, poseRows, type Channels, type Rows } from './paths';
 import { simAttempt } from './enginesim';
 import { STAPU_FREE_PATHS, STAPU_SHIFT, stapuOneLeg, stapuStart } from '../components/games/shared/instruction-scene/clips/stapu-shared';
 

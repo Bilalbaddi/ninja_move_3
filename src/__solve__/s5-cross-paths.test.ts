@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Model } from './rig';
 import { build, apply, seatToe, measure, type Target } from './body';
 import { Clear } from './clear';
-import { solvePath, checkPath, smooth, lerp, HOME_DROP, HOME_FREE, type Channels } from './paths';
+import { solvePath, checkPath, smooth, lerp, type Channels } from './paths';
 import { STAPU_FREE_PATHS, STAPU_SHIFT, stapuOneLeg } from '../components/games/shared/instruction-scene/clips/stapu-shared';
 import fs from 'node:fs';
 

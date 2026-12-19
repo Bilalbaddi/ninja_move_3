@@ -15,28 +15,30 @@
 // ────────────────────────────────────────────
 
 export const V6 = {
-  bg: '#020617',
-  surface: 'rgba(255,255,255,0.05)',
-  surface2: 'rgba(255,255,255,0.03)',
-  border: 'rgba(255,255,255,0.08)',
-  borderBright: 'rgba(255,255,255,0.14)',
-  glow: 'inset 0 1px 0 rgba(255,255,255,0.10)',
-  text: '#f8fafc',
-  textSec: '#94a3b8',
-  muted: '#64748b',
-  micro: '#475569',
-  blue: '#3b82f6',
-  blueDim: 'rgba(59,130,246,0.12)',
-  green: '#22c55e',
-  greenDim: 'rgba(34,197,94,0.12)',
-  amber: '#f59e0b',
-  amberDim: 'rgba(245,158,11,0.13)',
-  red: '#ef4444',
-  redDim: 'rgba(239,68,68,0.10)',
-  purple: '#a855f7',
+  // Light Ayu theme (2026-12): the report now sits on a white page, so every
+  // token is a shade that reads on white.
+  bg: '#F5F8FC',
+  surface: '#FFFFFF',
+  surface2: '#F6F9FD',
+  border: '#E2E9F3',
+  borderBright: '#C9D8EC',
+  glow: '0 1px 2px rgba(16,42,90,.05), 0 4px 14px rgba(16,42,90,.05)',
+  text: '#0E1B3D',
+  textSec: '#5A6A87',
+  muted: '#8795AE',
+  micro: '#A3AFC2',
+  blue: '#1E78E4',
+  blueDim: 'rgba(30,120,228,0.10)',
+  green: '#0E9F7E',
+  greenDim: 'rgba(14,159,126,0.10)',
+  amber: '#D98A00',
+  amberDim: 'rgba(217,138,0,0.11)',
+  red: '#E2553A',
+  redDim: 'rgba(226,85,58,0.08)',
+  purple: '#7B5CF0',
 } as const;
 
-export const V6_FONT = "-apple-system, 'Segoe UI', Inter, system-ui, sans-serif";
+export const V6_FONT = "var(--font-lexend), 'Lexend', -apple-system, 'Segoe UI', system-ui, sans-serif";
 
 /** Score ring colour bands, straight from the mockup. */
 export function scoreColor(score: number): string {

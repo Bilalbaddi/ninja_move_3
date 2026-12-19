@@ -65,7 +65,7 @@ it('step', async () => {
 
   const rows: number[][] = [];
   const report: string[] = [];
-  let worst = { standKnee: 999, freeReach: 0, standReach: 0, toeMin: 9, slide: 0 };
+  const worst = { standKnee: 999, freeReach: 0, standReach: 0, toeMin: 9, slide: 0 };
   for (let i = 0; i <= P.N; i += 1) {
     const u = i / P.N;
     // Pelvis.
