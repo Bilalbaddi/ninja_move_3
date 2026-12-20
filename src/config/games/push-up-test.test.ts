@@ -62,7 +62,8 @@ describe('Push-up Test · Level 1 wiring', () => {
     expect(getGamePalette(ID).accent).toBe('#F07A1A');
     expect(read('src/components/games/registry.ts')).toContain(`'${ID}'`);
     expect(read('src/app/page.tsx')).toContain(`'${ID}'`);
-    expect(read('src/components/games/isotropy-flow/isotropy-flow-shell.tsx')).toContain('push-up-test');
+    // Every activity now opens on the Ayu setup (no poster screen).
+    expect(read('src/components/games/isotropy-flow/isotropy-flow-shell.tsx')).toContain("useState<IsotropyFlowStep>('setup')");
   });
 
   it('Endurance is coming soon: no score card, no number; the result in plain units with its band', () => {

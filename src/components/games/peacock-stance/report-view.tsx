@@ -7,11 +7,13 @@
  */
 
 import React, { useState, useMemo } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { Footprints, ListChecks, SlidersHorizontal } from 'lucide-react';
 import { computeCDE, AGE_COHORTS } from '@/games/peacock-stance/scoring';
 import type { RawGameData } from '@/games/peacock-stance/types';
+import {
+  AgeHero, Callout, ClassicReport, Ledger, Panel, Panels, ScoreBreakdown, Tiles,
+} from '@/components/ayu/classic-report';
 
-const RING_C = 2 * Math.PI * 35;
 const BAND_PCT_LABELS = ['61%', '71%', '81%', '91%', '100%'];
 
 interface ReportViewProps {
@@ -37,11 +39,11 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
     ageDiff <= 12 ? `${ageDiff} yrs older` :
                     `${ageDiff} yrs older — needs attention`;
 
-  const verdictColor =
-    verdict === 'younger'    ? 'text-emerald-400' :
-    verdict === 'same'       ? 'text-accent-teal' :
-    verdict === 'older'      ? 'text-yellow-400'  :
-                               'text-red-400';
+  const verdictTone =
+    verdict === 'younger'    ? 'good' as const :
+    verdict === 'same'       ? 'teal' as const :
+    verdict === 'older'      ? 'warn' as const :
+                               'bad' as const;
 
   // Reduction reasons — verbatim from report.js
   const reductions: string[] = [];
@@ -53,173 +55,82 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
   if (cde.conditionedPct > 100) reductions.push(`Conditioned score (${cde.conditionedPct.toFixed(1)}) exceeded 100 — displayed as 100; uncapped value used for musculage`);
   if (reductions.length === 0) reductions.push('No reductions — excellent performance!');
 
-  const ringFrac = Math.min(1, Math.max(0, cde.preCondPct / 100));
 
   return (
-    <div className="min-h-full bg-[#0A0E17] text-slate-50 overflow-y-auto">
-      <div className="max-w-[520px] mx-auto px-4 py-8 space-y-5">
+    <ClassicReport
+      gameId="peacock-stance"
+      kicker="Peacock Stance · BB6"
+      meta={[profile.gender]}
+      score={Math.round(cde.displayScore)}
+      onPlayAgain={onPlayAgain}
+      disclaimer="This assessment is for informational purposes only and does not constitute medical advice. Avoid if you have active pain or ankle/knee injury. Consult a physician before starting any exercise programme."
+    >
+      <AgeHero
+        label="Muscle Age"
+        age={cde.musculage}
+        userAge={sliderAge}
+        score={cde.displayScore}
+        scoreLabel="Display score"
+        interpretation={<>{verdictLabel}. Pre-conditioned score {cde.preCondPct.toFixed(1)}%.</>}
+      />
 
-        {/* ── Header ── */}
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-purple-400 font-heading">
-            Peacock Stance · BB6
-          </p>
-          <h1 className="text-[22px] font-bold font-heading mt-1">Your Results</h1>
-          <p className="text-[12px] text-slate-400 mt-0.5">
-            {new Date().toLocaleDateString()} · {profile.gender}
-          </p>
-        </div>
+      <Panels>
+        <Panel icon={Footprints} title="Per-leg breakdown">
+          <Tiles
+            min={130}
+            items={[
+              { title: 'Leg 1', g: rawData.leg1Green, r: rawData.leg1Red, sway: rawData.leg1MaxSway },
+              { title: 'Leg 2', g: rawData.leg2Green, r: rawData.leg2Red, sway: rawData.leg2MaxSway },
+            ].map((leg) => ({
+              value: <>{leg.g}<small> green</small></>,
+              label: leg.title,
+              tone: 'good',
+              sub: `Foot drops ${leg.r} · Max sway ${leg.sway}°`,
+            }))}
+          />
+        </Panel>
 
-        {/* ── Musculage hero ── */}
-        <div className="bg-white/[0.04] border border-white/[0.07] rounded-2xl p-5">
-          <div className="flex items-center gap-4">
-            <div className="flex-shrink-0">
-              <svg viewBox="0 0 80 80" className="w-16 h-16">
-                <circle cx="40" cy="40" r="35" fill="none" stroke="#1E2A45" strokeWidth="5" />
-                <circle
-                  cx="40" cy="40" r="35"
-                  fill="none"
-                  stroke="#a855f7"
-                  strokeWidth="5"
-                  strokeLinecap="round"
-                  strokeDasharray={RING_C}
-                  strokeDashoffset={RING_C * (1 - ringFrac)}
-                  transform="rotate(-90 40 40)"
-                />
-              </svg>
-            </div>
-            <div className="flex-1 space-y-1">
-              <p className="text-[10px] text-slate-400 uppercase tracking-widest font-heading">Muscle Age</p>
-              <p className="text-4xl font-black text-purple-400 font-heading tabular-nums leading-none">
-                {cde.musculage}
-              </p>
-              <p className={`text-[12px] font-medium ${verdictColor}`}>{verdictLabel}</p>
-            </div>
-          </div>
-          <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between">
-            <p className="text-[12px] text-slate-500">Display Score</p>
-            <p className="text-[22px] font-bold tabular-nums">
-              {Math.round(cde.displayScore)}
-              <span className="text-[14px] text-slate-400 font-normal"> / 100</span>
-            </p>
-          </div>
-          {/* Score bar */}
-          <div className="mt-2 h-1.5 bg-white/5 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-purple-400 rounded-full transition-all"
-              style={{ width: `${Math.round(cde.displayScore)}%` }}
-            />
-          </div>
-        </div>
-
-        {/* ── Per-leg cards ── */}
-        <div className="grid grid-cols-2 gap-3">
-          {[
-            { title: 'Leg 1', g: rawData.leg1Green, r: rawData.leg1Red, sway: rawData.leg1MaxSway },
-            { title: 'Leg 2', g: rawData.leg2Green, r: rawData.leg2Red, sway: rawData.leg2MaxSway },
-          ].map(leg => (
-            <div key={leg.title} className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-2">
-              <p className="text-[11px] font-semibold text-slate-400">{leg.title}</p>
-              <div className="space-y-1.5 text-[13px]">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Green busts</span>
-                  <span className="text-emerald-400 font-bold">{leg.g}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Foot drops</span>
-                  <span className="text-red-400 font-bold">{leg.r}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Max sway</span>
-                  <span className="text-white font-medium">{leg.sway}°</span>
-                </div>
-              </div>
-            </div>
+        <Panel icon={ListChecks} title="Reasons for score reduction">
+          {reductions.map((r, i) => (
+            <Callout key={i} tone={r.startsWith('No reductions') ? 'good' : 'warn'}>{r}</Callout>
           ))}
-        </div>
+        </Panel>
 
-        {/* ── Scoring pipeline ── */}
-        <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-2">
-          <p className="text-[11px] font-semibold text-slate-400">How Your Score Was Calculated (Scoring Pipeline · CDE)</p>
-          <div className="space-y-1.5 text-[12px]">
-            {([
-              { label: 'Green targets hit (Green busts, X-axis, 70%)', value: `${rawData.greenBusts} / 18 → Band ${cde.xb} (${BAND_PCT_LABELS[cde.xb]})`, colour: 'text-emerald-400' },
-              { label: 'Red targets hit by mistake (Red busts, Y-axis, 30%)',   value: `${rawData.redBusts} → Band ${cde.yb} (${BAND_PCT_LABELS[cde.yb]})`,        colour: 'text-red-400' },
-              { label: 'Score before age adjustment (Pre-conditioned score)',     value: `${cde.preCondPct.toFixed(1)}%`,                                            colour: 'text-white' },
-              { label: 'Your age group (Age cohort)',                value: `${AGE_COHORTS[cde.cohort]}`,                                               colour: 'text-white' },
-              { label: 'Adjustment made for your age (Age-norm factor)',           value: `× ${cde.factor.toFixed(2)}`,                                              colour: 'text-purple-300' },
-              { label: 'Score after age adjustment (Conditioned score)',         value: `${cde.conditionedPct.toFixed(1)}%${cde.conditionedPct > 100 ? ' (capped)' : ''}`, colour: 'text-white' },
-              { label: 'Points lost for form mistakes (Penal deductions)',          value: (rawData.penalL3Points ?? 0) > 0 ? `−${rawData.penalL3Points} pts` : 'None', colour: 'text-red-400' },
-              { label: 'Score after penalties (Effective score)',           value: `${cde.effectivePct.toFixed(1)}%`,                                         colour: 'text-white' },
-              { label: 'Your final score, out of 100 (Display score)',     value: `${Math.round(cde.displayScore)}`,                                         colour: 'text-purple-400' },
-            ] as const).map(({ label, value, colour }) => (
-              <div key={label} className="flex justify-between">
-                <span className="text-slate-500">{label}</span>
-                <span className={`font-medium ${colour}`}>{value}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* ── Reduction reasons ── */}
-        <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-2">
-          <p className="text-[11px] font-semibold text-slate-400">Reasons for Score Reduction</p>
-          <div className="space-y-1.5">
-            {reductions.map((r, i) => (
-              <p key={i} className="text-[12px] text-slate-300 leading-relaxed">{r}</p>
-            ))}
-          </div>
-        </div>
-
-        {/* ── Age slider ── */}
-        <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-3">
-          <div className="flex justify-between items-center">
-            <p className="text-[12px] font-semibold text-slate-400">Recalculate for age</p>
-            <p className="text-purple-400 font-bold tabular-nums">{sliderAge}</p>
-          </div>
+        <Panel icon={SlidersHorizontal} title="Recalculate for age" tag={<b style={{ color: 'var(--ayu-blue)', fontSize: 16 }}>{sliderAge}</b>} wide>
           <input
             type="range"
             min={18}
             max={85}
             value={sliderAge}
             onChange={e => setSliderAge(parseInt(e.target.value, 10))}
-            className="w-full accent-teal-slider"
+            className="ayu-range"
+            aria-label="Age to recalculate for"
           />
-          <div className="flex justify-between text-[10px] text-slate-600">
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--ayu-mute)' }}>
             <span>18</span><span>85</span>
           </div>
-          <p className="text-[12px] text-slate-400">
-            Muscle age: <span className="text-purple-400 font-bold">{cde.musculage}</span>
-            {' · '}Display score: <span className="text-white font-bold">{Math.round(cde.displayScore)}</span>
-          </p>
-        </div>
+          <Ledger
+            rows={[
+              { label: 'Muscle age', value: cde.musculage, tone: verdictTone },
+              { label: 'Display score', value: Math.round(cde.displayScore) },
+            ]}
+          />
+        </Panel>
+      </Panels>
 
-        {/* ── Disclaimer ── */}
-        <p className="text-[11px] text-slate-600 leading-relaxed">
-          This assessment is for informational purposes only and does not constitute medical advice.
-          Avoid if you have active pain or ankle/knee injury.
-          Consult a physician before starting any exercise programme.
-        </p>
-
-        {/* ── Play again ── */}
-        <button
-          type="button"
-          onClick={onPlayAgain}
-          className="
-            w-full py-3.5 rounded-[10px] font-bold text-[15px]
-            bg-accent-teal text-[#0A0E17]
-            hover:bg-accent-teal-hover active:scale-[0.97]
-            transition-all duration-200
-            flex items-center justify-center gap-2
-            shadow-[0_6px_24px_var(--color-accent-teal-glow)]
-            mb-6
-          "
-        >
-          <RotateCcw size={18} />
-          Play Again
-        </button>
-
-      </div>
-    </div>
+      <ScoreBreakdown
+        rows={[
+          { label: 'Green targets hit (Green busts, X-axis, 70%)', value: `${rawData.greenBusts} / 18 → Band ${cde.xb} (${BAND_PCT_LABELS[cde.xb]})`, tone: 'good' },
+          { label: 'Red targets hit by mistake (Red busts, Y-axis, 30%)', value: `${rawData.redBusts} → Band ${cde.yb} (${BAND_PCT_LABELS[cde.yb]})`, tone: 'bad' },
+          { label: 'Score before age adjustment (Pre-conditioned score)', value: `${cde.preCondPct.toFixed(1)}%` },
+          { label: 'Your age group (Age cohort)', value: `${AGE_COHORTS[cde.cohort]}` },
+          { label: 'Adjustment made for your age (Age-norm factor)', value: `× ${cde.factor.toFixed(2)}`, tone: 'violet' },
+          { label: 'Score after age adjustment (Conditioned score)', value: `${cde.conditionedPct.toFixed(1)}%${cde.conditionedPct > 100 ? ' (capped)' : ''}` },
+          { label: 'Points lost for form mistakes (Penal deductions)', value: (rawData.penalL3Points ?? 0) > 0 ? `−${rawData.penalL3Points} pts` : 'None', tone: 'bad' },
+          { label: 'Score after penalties (Effective score)', value: `${cde.effectivePct.toFixed(1)}%` },
+          { label: 'Your final score, out of 100 (Display score)', value: `${Math.round(cde.displayScore)}`, tone: 'violet', strong: true },
+        ]}
+      />
+    </ClassicReport>
   );
 }

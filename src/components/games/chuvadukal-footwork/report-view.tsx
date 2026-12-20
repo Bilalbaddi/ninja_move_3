@@ -6,24 +6,13 @@
  */
 
 import React, { useMemo } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { Footprints, Gauge } from 'lucide-react';
 import { computeCDE, AGE_COHORTS } from '@/games/chuvadukal-footwork/scoring';
 import type { RawGameData } from '@/games/chuvadukal-footwork/types';
 import type { ReportViewProps } from '@/components/games/registry';
-
-function heroColor(ageDiff: number): string {
-  if (ageDiff <= 0)   return 'text-emerald-400';
-  if (ageDiff <= 8)   return 'text-accent-teal';
-  if (ageDiff <= 15)  return 'text-yellow-400';
-  return 'text-red-400';
-}
-
-function heroHex(ageDiff: number): string {
-  if (ageDiff <= 0)   return '#22C55E';
-  if (ageDiff <= 8)   return '#00E5CC';
-  if (ageDiff <= 15)  return '#FFB547';
-  return '#FF4D6A';
-}
+import {
+  AgeHero, ClassicReport, CoachNote, Ledger, Panel, Panels, ScoreBreakdown, Tiles, ageTone,
+} from '@/components/ayu/classic-report';
 
 function interpretation(ageDiff: number): string {
   if (ageDiff < -5)  return 'Your lower-limb reflex is tracking younger than your age — excellent foot reaction speed!';
@@ -60,8 +49,7 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
   }, [rawData.greenBusts, rawData.targetsPresented, rawData.redBusts, rawData.bonusPoints, rawData.bonusCeiling, profile.age]);
 
   const ageDiff    = scores.musculage - profile.age;
-  const hColor     = heroColor(ageDiff);
-  const hHex       = heroHex(ageDiff);
+  const hero       = ageTone(ageDiff, 8, 15);
 
   const rxDisplay    = rawData.avgReactionMs != null ? rawData.avgReactionMs + ' ms' : '—';
   const firstHalf    = rawData.hitsFirstHalf  ?? 0;
@@ -79,152 +67,79 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
   const capped = scores.conditionedPct > 100 ? ' (capped to 100 for display)' : '';
 
   return (
-    <div className="min-h-full bg-[#0A0E17] text-slate-50 overflow-y-auto">
-      <div className="max-w-[520px] mx-auto px-4 py-8 space-y-5">
+    <ClassicReport
+      gameId="chuvadukal-footwork"
+      kicker="Boots on Ground · Level 3 · Kon Chuvadu"
+      meta={[profile.gender, rawData.elapsed ? `${rawData.elapsed.toFixed(0)}s` : null]}
+      score={Math.round(scores.displayScore)}
+      onPlayAgain={onPlayAgain}
+      disclaimer="Chuvadukal Footwork is a wellness assessment, not a diagnostic tool. Reflex Age is a tracking metric, not a medical result. Ensure a clear, non-slip floor with space to step in all directions. Skip if you have balance impairment, dizziness, or lower-limb injury. Consult a physician before starting."
+    >
+      <AgeHero
+        label="Reflex Age"
+        age={scores.musculage}
+        userAge={profile.age}
+        score={scores.displayScore}
+        scoreLabel="Display score"
+        interpretation={interpretation(ageDiff)}
+      />
+      <CoachNote title={recTitle(scores.displayScore)} tone={hero}>{recText(scores.displayScore)}</CoachNote>
 
-        {/* Header */}
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#00E5CC] font-heading">
-            Boots on Ground · Level 3 · Kon Chuvadu
-          </p>
-          <h1 className="text-[22px] font-bold font-heading mt-1">Your Results</h1>
-          <p className="text-[12px] text-slate-400 mt-0.5">
-            {new Date().toLocaleDateString()} · {profile.gender}
-            {rawData.elapsed ? ` · ${rawData.elapsed.toFixed(0)}s` : ''}
-          </p>
-        </div>
+      <Panels>
+        <Panel icon={Footprints} title="Key metrics" wide>
+          <Tiles
+            min={200}
+            items={[
+              { label: 'Steps hit', value: <>{rawData.greenBusts}<small>/{rawData.targetsPresented}</small></>, tone: 'good', meter: (rawData.greenBusts / (rawData.targetsPresented || 1)) * 100 },
+              { label: 'Trap steps', value: <>{trapCount}<small>/{rawData.redsPresented}</small></>, tone: 'bad' },
+              { label: 'Misses', value: missCount, tone: 'mute' },
+              { label: 'Avg reaction', value: rxDisplay, tone: 'warn' },
+              { label: 'Left foot', value: leftFoot, tone: 'teal' },
+              { label: 'Right foot', value: rightFoot, tone: 'teal' },
+              { label: 'Titanium orbs', value: rawData.orbsCollected ?? 0, tone: 'gold' },
+              { label: 'Best streak', value: rawData.bestStreak ?? 0, tone: 'teal' },
+            ]}
+          />
+        </Panel>
 
-        {/* Reflex age hero */}
-        <div className="bg-white/[0.04] border border-white/[0.07] rounded-2xl p-5">
-          <div className="flex items-center gap-4">
-            <div className="flex-1 space-y-1">
-              <p className="text-[10px] text-slate-400 uppercase tracking-widest font-heading">Reflex Age</p>
-              <p className={`text-4xl font-black font-heading tabular-nums leading-none ${hColor}`}>
-                {scores.musculage}
-              </p>
-              <p className="text-[12px] text-slate-300">{interpretation(ageDiff)}</p>
-            </div>
-            <div className="text-right">
-              <p className="text-[10px] text-slate-500 uppercase tracking-wider">Your age</p>
-              <p className="text-2xl font-bold text-slate-300 tabular-nums">{profile.age}</p>
-            </div>
-          </div>
-          <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between">
-            <p className="text-[12px] text-slate-500">Display Score</p>
-            <p className="text-[22px] font-bold tabular-nums">
-              {Math.round(scores.displayScore)}
-              <span className="text-[14px] text-slate-400 font-normal"> / 100</span>
-            </p>
-          </div>
-        </div>
+        <Panel icon={Gauge} title="Reflex readouts">
+          <Ledger
+            rows={[
+              { label: 'Average reaction time', value: rxDisplay, tone: 'warn' },
+              { label: 'First-half hits (1–30)', value: firstHalf },
+              { label: <>Second-half hits (31–60){fatigue && <small style={{ color: 'var(--ayu-warn)' }}>{fatigue}</small>}</>, value: secondHalf },
+              { label: 'Foot balance', value: footBal, tone: 'teal' },
+              { label: 'Left / right-foot hits', value: `${leftFoot} / ${rightFoot}` },
+              { label: 'Misses', value: missCount },
+              { label: <>Traps stepped <small style={{ color: 'var(--ayu-mute)' }}>(no point penalty — breaks streak only)</small></>, value: `${trapCount}/${rawData.redsPresented}`, tone: 'bad' },
+              { label: 'Titanium orbs collected', value: `${rawData.orbsCollected ?? 0}/${rawData.orbsSpawned ?? 0}`, tone: 'gold' },
+              { label: 'Best streak', value: rawData.bestStreak ?? 0 },
+              { label: 'Base points', value: `${rawData.basePoints ?? 0}/${rawData.baseCeiling ?? 120}` },
+              { label: 'Bonus points', value: `${rawData.bonusPoints ?? 0}/${rawData.bonusCeiling ?? 60}`, tone: 'gold' },
+            ]}
+          />
+        </Panel>
+      </Panels>
 
-        {/* Key metrics */}
-        <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 grid grid-cols-3 gap-3 text-center">
-          {([
-            { label: 'Steps Hit', value: `${rawData.greenBusts}/${rawData.targetsPresented}`, color: 'text-emerald-400' },
-            { label: 'Trap Steps', value: `${trapCount}/${rawData.redsPresented}`, color: 'text-red-400' },
-            { label: 'Misses', value: String(missCount), color: 'text-slate-400' },
-            { label: 'Avg Reaction', value: rxDisplay, color: 'text-yellow-400' },
-            { label: 'Left Foot', value: String(leftFoot), color: 'text-[#00E5CC]' },
-            { label: 'Right Foot', value: String(rightFoot), color: 'text-[#00E5CC]' },
-            { label: 'Titanium Orbs', value: String(rawData.orbsCollected ?? 0), color: 'text-slate-200' },
-            { label: 'Best Streak', value: String(rawData.bestStreak ?? 0), color: 'text-[#00E5CC]' },
-          ] as const).map(({ label, value, color }) => (
-            <div key={label}>
-              <p className={`text-[18px] font-bold ${color}`}>{value}</p>
-              <p className="text-[10px] text-slate-500 mt-0.5">{label}</p>
-            </div>
-          ))}
-        </div>
-
-        {/* Reflex readouts */}
-        <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-2">
-          <p className="text-[11px] font-semibold text-slate-400">Reflex Readouts</p>
-          <div className="space-y-1 text-[12px] text-slate-300 leading-relaxed">
-            <div><span className="text-slate-500">Avg reaction time: </span>{rxDisplay}</div>
-            <div>
-              <span className="text-slate-500">First-half hits (1–30): </span>{firstHalf}
-              <span className="text-slate-600 mx-2">|</span>
-              <span className="text-slate-500">Second-half hits (31–60): </span>{secondHalf}{fatigue}
-            </div>
-            <div>
-              <span className="text-slate-500">Left-foot hits: </span>{leftFoot}
-              <span className="text-slate-600 mx-2">|</span>
-              <span className="text-slate-500">Right-foot hits: </span>{rightFoot}
-              <span className="text-slate-600 mx-2">|</span>
-              <span className="text-slate-500">Foot balance: </span>{footBal}
-            </div>
-            <div>
-              <span className="text-slate-500">Misses: </span>{missCount}
-              <span className="text-slate-600 mx-2">|</span>
-              <span className="text-slate-500">Traps stepped: </span>{trapCount}/{rawData.redsPresented}
-              <span className="text-[11px] text-slate-600"> (no point penalty — breaks streak only)</span>
-            </div>
-            <div>
-              <span className="text-slate-500">Titanium orbs collected: </span>{rawData.orbsCollected ?? 0}/{rawData.orbsSpawned ?? 0}
-              <span className="text-slate-600 mx-2">|</span>
-              <span className="text-slate-500">Best streak: </span>{rawData.bestStreak ?? 0}
-            </div>
-            <div>
-              <span className="text-slate-500">Base points: </span>{rawData.basePoints ?? 0}/{rawData.baseCeiling ?? 120}
-              <span className="text-slate-600 mx-2">|</span>
-              <span className="text-slate-500">Bonus points: </span>{rawData.bonusPoints ?? 0}/{rawData.bonusCeiling ?? 60}
-            </div>
-          </div>
-        </div>
-
-        {/* Scoring pipeline */}
-        <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-2">
-          <p className="text-[11px] font-semibold text-slate-400">How Your Score Was Calculated (Scoring Pipeline)</p>
-          <div className="space-y-1.5 text-[12px]">
-            {([
-              { label: 'Correct steps landed (Steps hit, X-axis)',                    value: `${rawData.greenBusts}/${rawData.targetsPresented} → Green band: ${scores.xb}`,   colour: 'text-emerald-400' },
-              { label: 'Steps on red traps (Trap steps, Y-axis)',                   value: `${rawData.redBusts}/${rawData.redsPresented} → Red band: ${scores.yb}`,          colour: 'text-red-400' },
-              { label: 'Score before age adjustment (Pre-conditioned: 70% green / 30% red)', value: `${scores.preCondPct.toFixed(1)}%`,                 colour: 'text-white' },
-              { label: 'Your age group (Age cohort)',                       value: AGE_COHORTS[scores.cohort],                              colour: 'text-white' },
-              { label: 'Adjustment made for your age (Age-norm factor)',                  value: `× ${scores.factor}`,                                    colour: 'text-[#00E5CC]' },
-              { label: 'Score after age adjustment (Conditioned)',                      value: `${scores.conditionedPct.toFixed(1)}%${capped}`,         colour: 'text-white' },
-              { label: 'Score before bonus (base, out of 100)', value: `${scores.baseScore?.toFixed(1)}`, colour: 'text-white' },
-              { label: 'Bonus points earned', value: `+${scores.bonusScore?.toFixed(1)}`, colour: 'text-yellow-400' },
-              { label: 'Score after bonus (base + bonus)', value: `${scores.totalScore?.toFixed(1)}`, colour: 'text-white' },
-              { label: 'Age-adjusted score WITHOUT bonus', value: `${scores.conditionedNoBonus?.toFixed(1)}`, colour: 'text-slate-400' },
-              { label: 'Age-adjusted score WITH bonus', value: `${scores.conditionedWithBonus?.toFixed(1)}`, colour: 'text-[#00E5CC]' },
-              { label: 'Age WITHOUT bonus', value: `${scores.musculageNoBonus} yrs`, colour: 'text-slate-400' },
-              { label: 'Your final score (Display score)',                    value: `${Math.round(scores.displayScore)}/100`,                colour: 'text-white' },
-              { label: 'Reflex Age',                       value: `${scores.musculage} yrs`,                               colour: hColor },
-            ] as const).map(({ label, value, colour }) => (
-              <div key={label} className="flex justify-between">
-                <span className="text-slate-500">{label}</span>
-                <span className={`font-medium ${colour}`}>{value}</span>
-              </div>
-            ))}
-            <div className="text-[11px] text-slate-600 pt-1">
-              Trap steps are priced into the red band — not deducted twice (penal = 0)
-            </div>
-          </div>
-        </div>
-
-        {/* Recommendation */}
-        <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-2">
-          <div className={`text-[15px] font-bold`} style={{ color: hHex }}>{recTitle(scores.displayScore)}</div>
-          <p className="text-[13px] text-slate-300 leading-relaxed">{recText(scores.displayScore)}</p>
-        </div>
-
-        {/* Safety disclaimer */}
-        <p className="text-[11px] text-slate-600 leading-relaxed">
-          Chuvadukal Footwork is a wellness assessment, not a diagnostic tool. Reflex Age is a tracking metric,
-          not a medical result. Ensure a clear, non-slip floor with space to step in all directions.
-          Skip if you have balance impairment, dizziness, or lower-limb injury. Consult a physician before starting.
-        </p>
-
-        {/* Play again */}
-        <button type="button" onClick={onPlayAgain}
-          className="w-full py-3.5 rounded-[10px] font-bold text-[15px] bg-accent-teal text-[#0A0E17] hover:bg-accent-teal-hover active:scale-[0.97] transition-all duration-200 flex items-center justify-center gap-2 shadow-[0_6px_24px_var(--color-accent-teal-glow)] mb-6">
-          <RotateCcw size={18} />
-          Play Again
-        </button>
-
-      </div>
-    </div>
+      <ScoreBreakdown
+        note="Trap steps are priced into the red band — not deducted twice (penal = 0)"
+        rows={[
+          { label: 'Correct steps landed (Steps hit, X-axis)', value: `${rawData.greenBusts}/${rawData.targetsPresented} → Green band: ${scores.xb}`, tone: 'good' },
+          { label: 'Steps on red traps (Trap steps, Y-axis)', value: `${rawData.redBusts}/${rawData.redsPresented} → Red band: ${scores.yb}`, tone: 'bad' },
+          { label: 'Score before age adjustment (Pre-conditioned: 70% green / 30% red)', value: `${scores.preCondPct.toFixed(1)}%` },
+          { label: 'Your age group (Age cohort)', value: AGE_COHORTS[scores.cohort] },
+          { label: 'Adjustment made for your age (Age-norm factor)', value: `× ${scores.factor}`, tone: 'teal' },
+          { label: 'Score after age adjustment (Conditioned)', value: `${scores.conditionedPct.toFixed(1)}%${capped}` },
+          { label: 'Score before bonus (base, out of 100)', value: `${scores.baseScore?.toFixed(1)}` },
+          { label: 'Bonus points earned', value: `+${scores.bonusScore?.toFixed(1)}`, tone: 'warn' },
+          { label: 'Score after bonus (base + bonus)', value: `${scores.totalScore?.toFixed(1)}` },
+          { label: 'Age-adjusted score WITHOUT bonus', value: `${scores.conditionedNoBonus?.toFixed(1)}`, tone: 'mute' },
+          { label: 'Age-adjusted score WITH bonus', value: `${scores.conditionedWithBonus?.toFixed(1)}`, tone: 'teal' },
+          { label: 'Age WITHOUT bonus', value: `${scores.musculageNoBonus} yrs`, tone: 'mute' },
+          { label: 'Your final score (Display score)', value: `${Math.round(scores.displayScore)}/100` },
+          { label: 'Reflex Age', value: `${scores.musculage} yrs`, tone: hero, strong: true },
+        ]}
+      />
+    </ClassicReport>
   );
 }

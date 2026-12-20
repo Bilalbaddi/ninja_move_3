@@ -53,8 +53,24 @@ export function ScoreDial({
             <stop offset="1" stopColor="#7FA8FF" />
           </linearGradient>
         </defs>
+        <circle cx="118" cy="118" r={R + 13} fill="none" stroke="rgba(255,255,255,.07)" strokeWidth="1" />
+        <g stroke="rgba(214,232,255,.28)" strokeWidth="1.4" strokeLinecap="round">
+          {Array.from({ length: 48 }, (_, i) => {
+            const a = (i / 48) * Math.PI * 2;
+            const r0 = i % 4 === 0 ? R - 22 : R - 19;
+            return (
+              <line
+                key={i}
+                x1={(118 + Math.cos(a) * r0).toFixed(2)}
+                y1={(118 + Math.sin(a) * r0).toFixed(2)}
+                x2={(118 + Math.cos(a) * (R - 15)).toFixed(2)}
+                y2={(118 + Math.sin(a) * (R - 15)).toFixed(2)}
+                opacity={i % 4 === 0 ? 1 : 0.5}
+              />
+            );
+          })}
+        </g>
         <circle cx="118" cy="118" r={R} fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="14" />
-        <circle cx="118" cy="118" r={R - 18} fill="none" stroke="rgba(255,255,255,.06)" strokeWidth="1" strokeDasharray="2 6" />
         {score !== null && (
           <circle
             className="ayu-dial-arc"
@@ -263,7 +279,7 @@ export function ResultHero({ verdict, colour }: { verdict: ResultVerdict; colour
 }
 
 /** The best known picture for an activity, without touching the disk. */
-function pictureFor(config: GameConfig): string | null {
+export function pictureFor(config: GameConfig): string | null {
   const media = introMediaFor(config.id);
   if (media?.video) return media.video.replace(/\.mp4$/, '.jpg');
   const candidates = [

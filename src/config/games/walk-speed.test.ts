@@ -52,7 +52,8 @@ describe('Walk Speed · Level 1 wiring', () => {
   it('is in the registry and on the landing page, and skips the poster like the other levels', () => {
     expect(read('src/components/games/registry.ts')).toContain(`'${ID}'`);
     expect(read('src/app/page.tsx')).toContain(`'${ID}'`);
-    expect(read('src/components/games/isotropy-flow/isotropy-flow-shell.tsx')).toContain('walk-speed');
+    // Every activity now opens on the Ayu setup (no poster screen).
+    expect(read('src/components/games/isotropy-flow/isotropy-flow-shell.tsx')).toContain("useState<IsotropyFlowStep>('setup')");
   });
 
   it('is practice: no score card, no score; the report says "Practice done."', () => {

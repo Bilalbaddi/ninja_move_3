@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import FiveReportScreen from '@/components/isotropy/screens/five-report';
 import ActivityScoreCard from '@/components/games/shared/activity-score-card';
 import { GameReportV6 } from '@/components/reports/v6/GameReportV6';
+import { GAME_COMPONENTS } from '@/components/games/registry';
 import { VISIBLE_GAME_CONFIGS, getGameConfig } from '@/config/games';
 import { V6, buildTrajectory, deltaPill } from '@/lib/report/v6-metrics';
 
@@ -16,6 +17,25 @@ export function ReportPreviewClient(): React.ReactElement {
   const mode = q?.get('mode') ?? 'score';
   const config = getGameConfig(q?.get('game') ?? 'stapu-champion-l1') ?? VISIBLE_GAME_CONFIGS[0];
   const noop = () => {};
+
+  if (kind === 'classic') {
+    // An older per-game report with made-up numbers: every field the report
+    // asks for that `raw` (JSON) does not give reads as `n` (default 3).
+    const id = q?.get('game') ?? 'fish-tap';
+    const View = GAME_COMPONENTS[id]?.ReportView;
+    if (!View) return <p style={{ padding: 40 }}>No report for {id}.</p>;
+    let given: Record<string, unknown> = {};
+    try {
+      given = JSON.parse(q?.get('raw') ?? '{}') as Record<string, unknown>;
+    } catch {
+      given = {};
+    }
+    const n = Number(q?.get('n') ?? '3');
+    const raw = new Proxy(given, {
+      get: (t, k) => (typeof k === 'symbol' ? undefined : k in t ? t[k] : n),
+    });
+    return <View rawData={raw} profile={{ age: Number(q?.get('age') ?? '41'), gender: 'female' }} onPlayAgain={noop} />;
+  }
 
   if (kind === 'card') {
     return (

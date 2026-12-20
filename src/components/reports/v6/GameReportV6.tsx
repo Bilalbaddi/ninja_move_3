@@ -26,10 +26,11 @@ import {
   LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid,
 } from 'recharts';
 import {
-  ArrowLeft, ChevronRight, Sparkles, Target, RotateCcw, TrendingUp, TrendingDown, Minus, Flag, Zap, Activity, Lightbulb, ShieldAlert,
+  ChevronRight, Sparkles, Target, RotateCcw, TrendingUp, TrendingDown, Minus, Flag, Zap, Activity, Lightbulb, ShieldAlert,
 } from 'lucide-react';
-import { AyuLockup } from '@/components/ayu/brand';
 import { ScoreDial } from '@/components/ayu/report-parts';
+import { CountUp, HeroBackdrop, ReportCover, ReportTopBar } from '@/components/ayu/report-frame';
+import { VISIBLE_GAME_CONFIGS } from '@/config/games';
 import type { LucideIcon } from 'lucide-react';
 import {
   V6, V6_FONT, type DeltaPill, type TrajectoryRead, type CurvePoint, type PerfVariant,
@@ -164,7 +165,7 @@ function PerfChart({ perf }: { perf: V6Performance }) {
         <ResponsiveContainer>
           <BarChart data={data} margin={{ top: 8, right: 6, bottom: 0, left: -26 }}>
             <CartesianGrid stroke="#EDF2F8" vertical={false} />
-            <XAxis dataKey="label" tick={{ fill: V6.muted, fontSize: 10 }} axisLine={false} tickLine={false} />
+            <XAxis dataKey="label" interval={0} padding={{ left: 14, right: 14 }} tick={{ fill: V6.muted, fontSize: 10 }} axisLine={false} tickLine={false} />
             <YAxis allowDecimals={false} tick={{ fill: V6.muted, fontSize: 10 }} axisLine={false} tickLine={false} width={30} />
             <Tooltip contentStyle={CHART_TOOLTIP_STYLE} labelStyle={{ color: V6.textSec }} />
             <Bar dataKey="v" name={perf.curveLabel ?? 'Value'} radius={[6, 6, 0, 0]}>
@@ -184,7 +185,7 @@ function PerfChart({ perf }: { perf: V6Performance }) {
       <ResponsiveContainer>
         <LineChart data={data} margin={{ top: 8, right: 6, bottom: 0, left: -26 }}>
           <CartesianGrid stroke="#EDF2F8" vertical={false} />
-          <XAxis dataKey="label" tick={{ fill: V6.muted, fontSize: 10 }} axisLine={false} tickLine={false} />
+          <XAxis dataKey="label" interval={0} padding={{ left: 14, right: 14 }} tick={{ fill: V6.muted, fontSize: 10 }} axisLine={false} tickLine={false} />
           <YAxis allowDecimals={false} tick={{ fill: V6.muted, fontSize: 10 }} axisLine={false} tickLine={false} width={30} />
           <Tooltip contentStyle={CHART_TOOLTIP_STYLE} labelStyle={{ color: V6.textSec }} />
           <Line
@@ -232,6 +233,9 @@ export function GameReportV6(props: GameReportV6Props) {
   const stats = performance.stats.slice(0, 3);
   const [area, gameName] = testLabel.includes(' · ') ? testLabel.split(' · ') : [null, testLabel];
   const gap = Math.round(userAge) - Math.round(musculage);
+  // The adapters pass names, not ids: find this game's config by its name
+  // for the cover picture (the cover draws a plain mark when none matches).
+  const config = VISIBLE_GAME_CONFIGS.find((g) => g.name === gameName) ?? null;
 
   return (
     <div className="ayu ayu-report" style={{ fontFamily: V6_FONT }}>
@@ -240,39 +244,22 @@ export function GameReportV6(props: GameReportV6Props) {
         <span className="a2" />
       </div>
       <div className="ayu-rwrap">
-        <div className="ayu-rbar">
-          <button type="button" className="ayu-pillbtn" onClick={() => router.push(secondaryCta.href)}>
-            <ArrowLeft size={16} /> {secondaryCta.label}
-          </button>
-          <AyuLockup size="sm" />
-          <button type="button" className="ayu-pillbtn" onClick={onRetake}>
-            <RotateCcw size={15} /> Perform again
-          </button>
-        </div>
-
-        <header className="ayu-rhead ayu-fade">
-          <div className="ayu-rhead-top">
-            {area && (
-              <span className="ayu-badge" style={{ color: V6.blue, borderColor: `${V6.blue}33` }}>
-                <i style={{ background: V6.blue }} />
-                {area}
-              </span>
-            )}
-            <span className="ayu-done">
-              <Sparkles size={13} /> Assessment complete
-            </span>
-          </div>
-          <h1>{gameName}</h1>
-          <p>{testSubLabel}</p>
-        </header>
+        <ReportTopBar
+          onHome={() => router.push(secondaryCta.href)}
+          homeLabel={secondaryCta.label}
+          onRetake={onRetake}
+          retakeLabel="Perform again"
+        />
+        <ReportCover config={config} area={area} title={gameName} meta={[testSubLabel]} score={score} />
 
         <div className="ayu-rgrid">
           {/* 1 — REVEAL */}
           <section className="ayu-panel ayu-hero-card ayu-span2 ayu-rise" style={{ ['--i' as string]: '1' }}>
+            <HeroBackdrop />
             <div className="ayu-hero-grid">
               <ScoreDial score={score} label={`Muscle Age ${Math.round(musculage)}`}>
                 <span className="ayu-dial-k">Muscle Age</span>
-                <span className="ayu-dial-v">{Math.round(musculage)}</span>
+                <span className="ayu-dial-v"><CountUp value={Math.round(musculage)} /></span>
                 <span className="ayu-dial-u">years</span>
               </ScoreDial>
               <div className="ayu-hero-txt">

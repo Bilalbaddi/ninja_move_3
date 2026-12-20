@@ -8,12 +8,9 @@
  * (kriya-v3-main/src/components/games/game-shell.tsx, the `isTwelveIntake`
  * branches), with the workspace's existing poster + briefing in front:
  *
- *   poster (PosterBriefingLayer's first screen only — the mission-brief
- *           screen and the intro film screen are not part of this flow)
- *   → intake       glass card over the film: age + gender (once per device),
- *                  pain yes/no (once per day). Skipped when both are known.
- *   → instructions swipeable deck over the dimmed film
- *   → camera       permission gate (asking / blocked screens)
+ *   setup        the Ayu activity setup (components/ayu/launch-setup):
+ *                About you (age + gender once per device, pain yes/no once
+ *                per day) → How to play → Camera setup → 3-2-1
  *   → playing      the activity's own GameLayer (it calibrates itself),
  *                  pause menu, read-instructions detour + frame check,
  *                  auto-pause after 5 s with nobody in frame
@@ -32,17 +29,14 @@ import { X } from 'lucide-react';
 
 import type { GameConfig } from '@/config/games/types';
 import { VISIBLE_GAME_CONFIGS } from '@/config/games';
-import { getGamePalette } from '@/config/games/palette';
 import type { GameResult, PlayerProfile } from '@/lib/game/use-game-store';
 import { GAME_COMPONENTS } from '@/components/games/registry';
-import { PosterBriefingLayer } from '@/components/games/isotropy-setup/poster-briefing-layer';
+import { LaunchSetup } from '@/components/ayu/launch-setup';
 
 import ActivityPreview from '@/components/games/shared/activity-preview';
 import DemonstrationBackdrop from '@/components/games/shared/instruction-scene/demonstration-backdrop';
 import { showsDemonstration } from '@/components/games/shared/instruction-scene/settings';
-import IntakeCard, { type IntakeAnswer } from '@/components/games/shared/intake-card';
 import InstructionCards from '@/components/games/shared/instruction-cards';
-import { CameraAskingScreen, CameraBlockedScreen } from '@/components/games/camera-permission-screens';
 import PauseControls from '@/components/games/shared/pause-controls';
 import FrameCheckOverlay from '@/components/games/shared/frame-check-overlay';
 import ActivityScoreCard from '@/components/games/shared/activity-score-card';
@@ -52,9 +46,6 @@ import { buildActivityDeck } from '@/config/isotropy/instruction-deck';
 import { nextActivity } from '@/config/isotropy/five-activities';
 import { AUTO_FLOW_ADVANCE_SECONDS } from '@/lib/isotropy/auto-flow';
 import { scoreCardInputsFor } from '@/lib/isotropy/five-score-card';
-import { useDemographicsStore } from '@/stores/demographics-store';
-import { getPainGateRecord, setPainGateRecord } from '@/lib/game/pain-gate';
-import { useCameraPermission } from '@/lib/game/use-camera-permission';
 import {
   activeActivityFraming,
   getPausableActivity,
@@ -77,10 +68,7 @@ import { measuredRowsFor, practiceVerdictFor, resultVerdictFor } from '@/lib/iso
 
 /** The steps of this flow, in order. */
 export type IsotropyFlowStep =
-  | 'poster'
-  | 'intake'
-  | 'instructions'
-  | 'camera'
+  | 'setup'
   | 'playing'
   | 'score'
   | 'report';
@@ -103,14 +91,6 @@ function ExitButton({ onExit, label = 'Exit' }: { onExit: () => void; label?: st
   );
 }
 
-/**
- * The seven balance activities, every level: the landing deck card already
- * shows the film, the name and what to do, so the poster screen (story,
- * "Start …" button, share row) is skipped and the flow opens on the intake.
- */
-const SKIPS_POSTER =
-  /^(stapu-champion|kathak-chakkar|mango-season|monsoon-lane|shikara-dal-lake|tea-garden-darjeeling|boulders-hampi|walk-speed|four-stage-balance|arm-curl|push-up-test)-l\d$/;
-
 /** The root every step renders inside, so the scoped Isotropy styles apply. */
 function Frame({ children }: { children: React.ReactNode }): React.ReactElement {
   return (
@@ -127,9 +107,8 @@ export function IsotropyFlowShell({ config }: IsotropyFlowShellProps): React.Rea
   const next = nextActivity(VISIBLE_GAME_CONFIGS, config.id);
 
   // ── state ──────────────────────────────────────────────────────────────
-  const [step, setStep] = useState<IsotropyFlowStep>('poster');
+  const [step, setStep] = useState<IsotropyFlowStep>('setup');
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
-  const [askPain, setAskPain] = useState(true);
   const [result, setResult] = useState<GameResult | null>(null);
   const [paused, setPaused] = useState(false);
   const [detour, setDetour] = useState<DetourState>(DETOUR_IDLE);
@@ -142,10 +121,7 @@ export function IsotropyFlowShell({ config }: IsotropyFlowShellProps): React.Rea
 
   const pauseButtonRef = useRef<HTMLButtonElement>(null);
   const absenceRef = useRef<AbsenceState>(ABSENCE_IDLE);
-  const cameraAskedRef = useRef(false);
 
-  const { status: cameraStatus, request: requestCamera } = useCameraPermission();
-  const setDemographics = useDemographicsStore((s) => s.setDemographics);
 
   const canPause = useSyncExternalStore(
     subscribeToPausableActivity,
@@ -159,50 +135,18 @@ export function IsotropyFlowShell({ config }: IsotropyFlowShellProps): React.Rea
     router.push('/');
   }, [router]);
 
-  // ── poster → intake, or straight to instructions when nothing needs asking ──
-  const handleEnter = useCallback(() => {
-    const known = useDemographicsStore.getState().demographics;
-    const painFresh = getPainGateRecord()?.severity === 'none';
-    if (known) setProfile({ age: known.age, gender: known.gender });
-    setAskPain(!painFresh);
-    setStep(known && painFresh ? 'instructions' : 'intake');
+  // ── setup finished: age + gender are known, the camera was allowed ──────
+  const handleSetupDone = useCallback((p: PlayerProfile) => {
+    setProfile(p);
+    setStep('playing');
   }, []);
 
-  // ── intake ─────────────────────────────────────────────────────────────
-  const handleIntake = useCallback(
-    (answer: IntakeAnswer) => {
-      if (askPain) setPainGateRecord('none', []);
-      setDemographics(answer.age, answer.gender);
-      setProfile({ age: answer.age, gender: answer.gender });
-      setStep('instructions');
-    },
-    [askPain, setDemographics],
-  );
-
-  /** "Yes, something hurts": nothing is measured and no pain record is written. */
-  const handleIntakeStop = useCallback(() => {
-    router.push('/');
-  }, [router]);
-
-  // ── camera gate ────────────────────────────────────────────────────────
-  useEffect(() => {
-    if (step !== 'camera') return;
-    if (cameraStatus === 'granted') {
-      setStep('playing');
-      return;
-    }
-    if (cameraStatus !== 'unknown' || cameraAskedRef.current) return;
-    cameraAskedRef.current = true;
-    void requestCamera();
-  }, [step, cameraStatus, requestCamera]);
-
   // ── warm the 3D demonstration's body, off the critical path ───────────
-  // Only for an activity that actually shows one, and only while the poster
-  // or intake screen is up — well before the instructions deck needs it, and
-  // idle so it never competes with the camera/MediaPipe screens right after.
+  // Only for an activity that actually shows one (the pause menu's "read the
+  // instructions" detour uses it), and only while the setup screens are up.
   useEffect(() => {
     if (!showsDemonstration(config.id)) return;
-    if (step !== 'poster' && step !== 'intake') return;
+    if (step !== 'setup') return;
     const win = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
       cancelIdleCallback?: (h: number) => void;
@@ -326,76 +270,8 @@ export function IsotropyFlowShell({ config }: IsotropyFlowShellProps): React.Rea
   }, []);
 
   // ── render ─────────────────────────────────────────────────────────────
-  if (step === 'poster') {
-    // The intake decision reads localStorage, so it is made after mount; the
-    // film holds the screen for that one frame instead of the poster.
-    if (SKIPS_POSTER.test(config.id)) {
-      return (
-        <Frame>
-          <ActivityPreview gameId={config.id} video={media?.video} poster={media?.poster} />
-          <AdvanceOnMount onAdvance={handleEnter} />
-        </Frame>
-      );
-    }
-    return (
-      <div className="min-h-screen bg-[#0A0E17]">
-        <PosterBriefingLayer
-          config={config}
-          palette={getGamePalette(config.id)}
-          onContinue={handleEnter}
-          skipBriefing
-        />
-      </div>
-    );
-  }
-
-  if (step === 'intake') {
-    return (
-      <Frame>
-        <ActivityPreview gameId={config.id} video={media?.video} poster={media?.poster} />
-        <IntakeCard
-          knownAge={profile?.age ?? null}
-          knownGender={profile?.gender ?? null}
-          knownLifestyles={null}
-          asksLifestyle={false}
-          asksPain={askPain}
-          onSubmit={handleIntake}
-          onStop={handleIntakeStop}
-          onClose={handleExit}
-        />
-      </Frame>
-    );
-  }
-
-  if (step === 'instructions') {
-    const deck = buildActivityDeck(config.id);
-    return (
-      <Frame>
-        {showsDemonstration(config.id) ? (
-          <DemonstrationBackdrop gameId={config.id} film={media?.video} poster={media?.poster} deck={deckState} />
-        ) : (
-          <ActivityPreview gameId={config.id} video={media?.video} poster={media?.poster} dim={0.42} />
-        )}
-        <ExitButton onExit={handleExit} />
-        {deck ? (
-          <InstructionCards cards={deck} onDone={() => setStep('camera')} onDeckChange={setDeckState} />
-        ) : (
-          <AdvanceOnMount onAdvance={() => setStep('camera')} />
-        )}
-      </Frame>
-    );
-  }
-
-  if (step === 'camera') {
-    return (
-      <Frame>
-        {cameraStatus === 'denied' ? (
-          <CameraBlockedScreen onAllow={requestCamera} onExit={handleExit} />
-        ) : (
-          <CameraAskingScreen revealAfterMs={250} />
-        )}
-      </Frame>
-    );
+  if (step === 'setup') {
+    return <LaunchSetup key={config.id} config={config} onDone={handleSetupDone} />;
   }
 
   if (step === 'playing') {

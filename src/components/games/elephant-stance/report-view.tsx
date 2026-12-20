@@ -7,24 +7,13 @@
  */
 
 import React, { useMemo } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { Activity, ShieldAlert, Target } from 'lucide-react';
 import { computeCDE, AGE_COHORTS } from '@/games/elephant-stance/scoring';
 import type { RawGameData } from '@/games/elephant-stance/types';
 import type { ReportViewProps } from '@/components/games/registry';
-
-function ageDiffColor(ageDiff: number): string {
-  if (ageDiff <= 0)  return 'text-emerald-400';
-  if (ageDiff <= 8)  return 'text-[#00E5CC]';
-  if (ageDiff <= 20) return 'text-yellow-400';
-  return 'text-red-400';
-}
-
-function ageDiffHex(ageDiff: number): string {
-  if (ageDiff <= 0)  return '#22C55E';
-  if (ageDiff <= 8)  return '#00E5CC';
-  if (ageDiff <= 20) return '#FFB547';
-  return '#FF4D6A';
-}
+import {
+  AgeHero, ClassicReport, CoachNote, Ledger, Panel, Panels, ScoreBreakdown, Tiles, ageTone,
+} from '@/components/ayu/classic-report';
 
 function interpretation(ageDiff: number): string {
   if (ageDiff < -5)  return 'Your compound mobility is tracking younger than your age — excellent squat depth and knee tracking!';
@@ -64,8 +53,7 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
   );
 
   const ageDiff   = scores.musculage - profile.age;
-  const heroColor = ageDiffColor(ageDiff);
-  const heroHex   = ageDiffHex(ageDiff);
+  const hero      = ageTone(ageDiff, 8, 20);
 
   const minAge     = Math.floor(profile.age * 0.5);
   const maxAge     = Math.ceil(profile.age * 2.5);
@@ -81,158 +69,91 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
   const cappedNote = scores.conditionedPct > 100 ? ' (capped to 100 for display)' : '';
 
   return (
-    <div className="min-h-full bg-[#0A0E17] text-slate-50 overflow-y-auto">
-      <div className="max-w-[520px] mx-auto px-4 py-8 space-y-5">
+    <ClassicReport
+      gameId="elephant-stance"
+      kicker="Elephant Stance · KS4"
+      meta={[`Age ${profile.age}`, profile.gender]}
+      score={Math.round(scores.displayScore)}
+      onPlayAgain={onPlayAgain}
+      disclaimer="Elephant Stance is a wellness assessment, not a diagnostic tool. Mobility Age is a tracking metric, not a medical result. Skip if you have active knee, hip, or ankle pain. Warm up first. Consult a physician before starting."
+    >
+      <AgeHero
+        label="Mobility Age"
+        age={scores.musculage}
+        userAge={profile.age}
+        score={scores.displayScore}
+        scoreLabel="Display score"
+        interpretation={interpretation(ageDiff)}
+      />
+      <CoachNote title={recTitle(scores.displayScore)} tone={hero}>{recText(scores.displayScore, rawData)}</CoachNote>
 
-        {/* ── Header ── */}
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-400 font-heading">
-            Elephant Stance · KS4
-          </p>
-          <h1 className="text-[22px] font-bold font-heading mt-1">Your Results</h1>
-          <p className="text-[12px] text-slate-400 mt-0.5">
-            {new Date().toLocaleDateString()} · Age {profile.age} · {profile.gender}
-          </p>
-        </div>
+      <Panels>
+        <Panel icon={Target} title="Key metrics" wide>
+          <Tiles
+            min={260}
+            items={[
+              { label: 'Green busts', value: <>{rawData.greenBusts ?? 0}<small>/9</small></>, tone: 'good', sub: '3 balls × 3 cycles', meter: ((rawData.greenBusts ?? 0) / 9) * 100 },
+              { label: 'Form faults', value: rawData.redBusts ?? 0, tone: 'bad', sub: 'Cave, heel, lean' },
+              { label: 'Mobility age', value: scores.musculage, tone: hero, sub: 'Lower = better' },
+              { label: 'Best hold', value: `${holdSec}s`, sub: 'Continuous depth hold' },
+              { label: 'Peak depth', value: depthPct, sub: '% of parallel squat' },
+              { label: 'Active time', value: `${Math.round(rawData.elapsed ?? 0)}s`, tone: 'mute', sub: 'Total session time' },
+            ]}
+          />
+        </Panel>
 
-        {/* ── Mobility Age hero ── */}
-        <div className="bg-white/[0.04] border border-white/[0.07] rounded-2xl p-5">
-          <div className="flex items-center gap-4">
-            <div className="flex-1 space-y-1">
-              <p className="text-[10px] text-slate-400 uppercase tracking-widest font-heading">Mobility Age</p>
-              <p className={`text-4xl font-black font-heading tabular-nums leading-none ${heroColor}`}>
-                {scores.musculage}
-              </p>
-              <p className="text-[12px] text-slate-300 leading-snug">{interpretation(ageDiff)}</p>
-            </div>
-            <div className="text-right">
-              <p className="text-[10px] text-slate-500 uppercase tracking-wider">Your age</p>
-              <p className="text-2xl font-bold text-slate-300 tabular-nums">{profile.age}</p>
-            </div>
-          </div>
-
-          {/* Gantt bar */}
-          <div className="mt-4 relative h-6">
-            {/* Zone bar */}
-            <div className="absolute inset-0 rounded-md overflow-hidden flex">
-              <div className="flex-1 bg-emerald-500/30" />
-              <div className="flex-1 bg-teal-400/20" />
-              <div className="flex-1 bg-yellow-400/20" />
-              <div className="flex-1 bg-red-500/20" />
-            </div>
-            {/* Your age marker */}
-            <div
-              className="absolute top-0 bottom-0 w-0.5 bg-white/60"
-              style={{ left: `${userAgePos}%` }}
-            />
-            {/* Mobility age marker */}
-            <div
-              className="absolute top-0 bottom-0 w-1 rounded"
-              style={{ left: `${musAgePos}%`, background: heroHex }}
-            />
-          </div>
-          <div className="flex justify-between text-[9px] text-slate-500 mt-0.5">
-            <span>{minAge}</span>
-            <span>{Math.round(minAge + range * 0.5)}</span>
-            <span>{maxAge}</span>
-          </div>
-
-          <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between">
-            <p className="text-[12px] text-slate-500">Display Score</p>
-            <p className="text-[22px] font-bold tabular-nums">
-              {Math.round(scores.displayScore)}
-              <span className="text-[14px] text-slate-400 font-normal"> / 100</span>
-            </p>
-          </div>
-        </div>
-
-        {/* ── Key metrics ── */}
-        <div className="grid grid-cols-3 gap-3">
-          {[
-            { label: 'Green Busts', value: `${rawData.greenBusts ?? 0}/9`, color: 'text-emerald-400', sub: '3 balls × 3 cycles' },
-            { label: 'Form Faults', value: String(rawData.redBusts ?? 0), color: 'text-red-400', sub: 'Cave, heel, lean' },
-            { label: 'Mobility Age', value: `${scores.musculage}`, color: heroColor, sub: 'Lower = better' },
-            { label: 'Best Hold', value: `${holdSec}s`, color: 'text-white', sub: 'Continuous depth hold' },
-            { label: 'Peak Depth', value: depthPct, color: 'text-white', sub: '% of parallel squat' },
-            { label: 'Active Time', value: `${Math.round(rawData.elapsed ?? 0)}s`, color: 'text-slate-300', sub: 'Total session time' },
-          ].map(m => (
-            <div key={m.label} className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-3 text-center">
-              <p className={`text-[20px] font-bold tabular-nums ${m.color}`}>{m.value}</p>
-              <p className="text-[10px] text-slate-500 mt-0.5">{m.label}</p>
-              <p className="text-[10px] text-slate-600">{m.sub}</p>
-            </div>
-          ))}
-        </div>
-
-        {/* ── Fault breakdown ── */}
-        <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-2">
-          <p className="text-[11px] font-semibold text-slate-400">Form Fault Breakdown</p>
-          <div className="grid grid-cols-2 gap-2 text-[12px]">
-            {[
-              { label: 'Cave-in Left',    value: rawData.caveFaultL ?? 0 },
-              { label: 'Cave-in Right',   value: rawData.caveFaultR ?? 0 },
-              { label: 'Heel-rise Left',  value: rawData.heelFaultL ?? 0 },
-              { label: 'Heel-rise Right', value: rawData.heelFaultR ?? 0 },
-              { label: 'Lean collapse',   value: rawData.leanFaults  ?? 0 },
-            ].map(f => (
-              <div key={f.label} className="flex justify-between">
-                <span className="text-slate-500">{f.label}</span>
-                <span className={f.value > 0 ? 'text-red-400 font-medium' : 'text-slate-400'}>
-                  ×{f.value}
-                </span>
+        <Panel icon={Activity} title="Where your mobility age sits">
+          <div aria-label={`Mobility age ${scores.musculage}, your age ${profile.age}`}>
+            <div style={{ position: 'relative', height: 30, marginTop: 6 }}>
+              <div style={{ position: 'absolute', inset: '8px 0', borderRadius: 99, overflow: 'hidden', display: 'flex' }}>
+                <span style={{ flex: 1, background: 'rgba(14,159,126,.28)' }} />
+                <span style={{ flex: 1, background: 'rgba(15,163,177,.22)' }} />
+                <span style={{ flex: 1, background: 'rgba(217,138,0,.22)' }} />
+                <span style={{ flex: 1, background: 'rgba(226,85,58,.22)' }} />
               </div>
-            ))}
+              <span title="Your age" style={{ position: 'absolute', top: 2, bottom: 2, width: 2, marginLeft: -1, left: `${userAgePos}%`, background: 'var(--ayu-ink)', borderRadius: 2 }} />
+              <span title="Mobility age" style={{ position: 'absolute', top: 0, width: 16, height: 30, marginLeft: -8, left: `${musAgePos}%`, borderRadius: 8, background: '#fff', boxShadow: '0 0 0 4px var(--ayu-blue), 0 6px 14px rgba(16,42,90,.25)' }} />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--ayu-mute)', marginTop: 4 }}>
+              <span>{minAge}</span>
+              <span>{Math.round(minAge + range * 0.5)}</span>
+              <span>{maxAge}</span>
+            </div>
           </div>
-          <p className="text-[10px] text-slate-600 pt-1">
-            Faults priced into red band — not deducted twice from display score.
-          </p>
-        </div>
+          <Ledger
+            rows={[
+              { label: 'Your age (line)', value: profile.age },
+              { label: 'Mobility age (marker)', value: scores.musculage, tone: hero },
+            ]}
+          />
+        </Panel>
 
-        {/* ── Scoring pipeline ── */}
-        <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-2">
-          <p className="text-[11px] font-semibold text-slate-400">How Your Score Was Calculated (Scoring Pipeline)</p>
-          <div className="space-y-1.5 text-[12px]">
-            {[
-              { label: 'Green targets hit (Green busts)',                value: `${rawData.greenBusts ?? 0}/9 → Green band: ${scores.xb}`,    colour: 'text-emerald-400' },
-              { label: 'Form mistakes (Form faults)',                value: `${rawData.redBusts ?? 0} → Red band: ${scores.yb}`,          colour: 'text-red-400' },
-              { label: 'Score before age adjustment (Pre-conditioned, 70/30)',     value: `${scores.preCondPct.toFixed(1)}%`,                            colour: 'text-white' },
-              { label: 'Your age group (Age cohort)',                 value: AGE_COHORTS[scores.cohort],                                    colour: 'text-white' },
-              { label: 'Adjustment made for your age (Age-norm factor)',            value: `× ${scores.factor}`,                                          colour: 'text-[#00E5CC]' },
-              { label: `Score after age adjustment (Conditioned)${cappedNote}`,   value: `${scores.conditionedPct.toFixed(1)}%`,                        colour: 'text-white' },
-              { label: 'Your final score (Display score)',              value: `${Math.round(scores.displayScore)}/100`,                      colour: 'text-white' },
-              { label: 'Mobility Age',               value: `${scores.musculage} yrs`,                                    colour: heroColor },
-            ].map(({ label, value, colour }) => (
-              <div key={label} className="flex justify-between">
-                <span className="text-slate-500">{label}</span>
-                <span className={`font-medium ${colour}`}>{value}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+        <Panel icon={ShieldAlert} title="Form fault breakdown">
+          <Ledger
+            rows={[
+              { label: 'Cave-in left', value: rawData.caveFaultL ?? 0 },
+              { label: 'Cave-in right', value: rawData.caveFaultR ?? 0 },
+              { label: 'Heel-rise left', value: rawData.heelFaultL ?? 0 },
+              { label: 'Heel-rise right', value: rawData.heelFaultR ?? 0 },
+              { label: 'Lean collapse', value: rawData.leanFaults ?? 0 },
+            ].map((f) => ({ label: f.label, value: `×${f.value}`, tone: f.value > 0 ? 'bad' as const : 'mute' as const }))}
+          />
+          <p className="ayu-body-off">Faults priced into red band — not deducted twice from display score.</p>
+        </Panel>
+      </Panels>
 
-        {/* ── Recommendation ── */}
-        <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-2">
-          <div className={`text-[15px] font-bold ${heroColor}`}>{recTitle(scores.displayScore)}</div>
-          <p className="text-[13px] text-slate-300 leading-relaxed">
-            {recText(scores.displayScore, rawData)}
-          </p>
-        </div>
-
-        {/* ── Disclaimer ── */}
-        <p className="text-[11px] text-slate-600 leading-relaxed">
-          Elephant Stance is a <strong>wellness assessment</strong>, not a diagnostic tool.
-          Mobility Age is a tracking metric, not a medical result. Skip if you have active knee,
-          hip, or ankle pain. Warm up first. Consult a physician before starting.
-        </p>
-
-        {/* ── Play again ── */}
-        <button type="button" onClick={onPlayAgain}
-          className="w-full py-3.5 rounded-[10px] font-bold text-[15px] bg-accent-teal text-[#0A0E17] hover:bg-accent-teal-hover active:scale-[0.97] transition-all duration-200 flex items-center justify-center gap-2 shadow-[0_6px_24px_var(--color-accent-teal-glow)] mb-6">
-          <RotateCcw size={18} />
-          Try Again
-        </button>
-
-      </div>
-    </div>
+      <ScoreBreakdown
+        rows={[
+          { label: 'Green targets hit (Green busts)', value: `${rawData.greenBusts ?? 0}/9 → Green band: ${scores.xb}`, tone: 'good' },
+          { label: 'Form mistakes (Form faults)', value: `${rawData.redBusts ?? 0} → Red band: ${scores.yb}`, tone: 'bad' },
+          { label: 'Score before age adjustment (Pre-conditioned, 70/30)', value: `${scores.preCondPct.toFixed(1)}%` },
+          { label: 'Your age group (Age cohort)', value: AGE_COHORTS[scores.cohort] },
+          { label: 'Adjustment made for your age (Age-norm factor)', value: `× ${scores.factor}`, tone: 'teal' },
+          { label: `Score after age adjustment (Conditioned)${cappedNote}`, value: `${scores.conditionedPct.toFixed(1)}%` },
+          { label: 'Your final score (Display score)', value: `${Math.round(scores.displayScore)}/100` },
+          { label: 'Mobility Age', value: `${scores.musculage} yrs`, tone: hero, strong: true },
+        ]}
+      />
+    </ClassicReport>
   );
 }

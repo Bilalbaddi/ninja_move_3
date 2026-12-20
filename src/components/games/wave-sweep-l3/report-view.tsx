@@ -8,31 +8,13 @@
  */
 
 import React, { useMemo } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { Activity, Waves } from 'lucide-react';
 import { computeCDE, AGE_COHORTS } from '@/games/wave-sweep-l3/scoring';
 import type { RawGameData } from '@/games/wave-sweep-l3/types';
 import type { ReportViewProps } from '@/components/games/registry';
-
-function heroColorClass(ageDiff: number): string {
-  if (ageDiff <= 0)  return 'text-emerald-400';
-  if (ageDiff <= 8)  return 'text-accent-teal';
-  if (ageDiff <= 15) return 'text-yellow-400';
-  return 'text-red-400';
-}
-
-function heroColorHex(ageDiff: number): string {
-  if (ageDiff <= 0)  return '#22C55E';
-  if (ageDiff <= 8)  return '#00E5CC';
-  if (ageDiff <= 15) return '#FFB547';
-  return '#FF4D6A';
-}
-
-function pctColor(pct: number): string {
-  if (pct >= 76) return 'text-emerald-400';
-  if (pct >= 51) return 'text-blue-400';
-  if (pct >= 26) return 'text-yellow-400';
-  return 'text-red-400';
-}
+import {
+  AgeHero, ClassicReport, CoachNote, Ledger, Panel, Panels, ScoreBreakdown, Tiles, ageTone, pctTone,
+} from '@/components/ayu/classic-report';
 
 function interpretation(ageDiff: number): string {
   if (ageDiff < -5)  return 'Your movement sequencing is tracking younger than your age — excellent bidirectional coordination!';
@@ -66,8 +48,8 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
   );
 
   const ageDiff     = scores.musculage - profile.age;
-  const colorClass  = heroColorClass(ageDiff);
-  const colorHex    = heroColorHex(ageDiff);
+  const hero        = ageTone(ageDiff, 8, 15);
+  const display     = Math.min(100, Math.round(scores.displayScore));
   const avgSmPct    = Math.round((rawData.avgSmoothness || 0) * 100);
   const byw         = rawData.smoothnessByWave || [];
   const smWave      = (i: number): string =>
@@ -77,167 +59,68 @@ export function ReportView({ rawData: rawDataRec, profile, onPlayAgain }: Report
   const capped = scores.conditionedPct > 100 ? ' (capped to 100 for display)' : '';
 
   return (
-    <div className="min-h-full bg-[#0A0E17] text-slate-50 overflow-y-auto">
-      <div className="max-w-[520px] mx-auto px-4 py-8 space-y-5">
+    <ClassicReport
+      gameId="wave-sweep-l3"
+      kicker="Wave Sweep · KS5-L3"
+      meta={[profile.gender, rawData.elapsed ? `${Math.round(rawData.elapsed)}s` : null]}
+      score={display}
+      onPlayAgain={onPlayAgain}
+      disclaimer="Wave Sweep · Level 3 is a wellness assessment, not a diagnostic tool. Mobility Age is a tracking metric, not a medical result. Move within a comfortable range; do not force the overhead reach or spinal motion. Skip if you have shoulder, neck, or back pain. Consult a physician before starting."
+    >
+      <AgeHero
+        label="Mobility Age"
+        age={scores.musculage}
+        userAge={profile.age}
+        score={display}
+        scoreLabel="Display score"
+        interpretation={interpretation(ageDiff)}
+      />
+      <CoachNote title={recTitle(scores.displayScore)} tone={hero}>{recText(scores.displayScore)}</CoachNote>
 
-        {/* ── Header ── */}
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#00E5CC] font-heading">
-            Wave Sweep · KS5-L3
-          </p>
-          <h1 className="text-[22px] font-bold font-heading mt-1">Your Results</h1>
-          <p className="text-[12px] text-slate-400 mt-0.5">
-            {new Date().toLocaleDateString()} · {profile.gender}
-            {rawData.elapsed ? ` · ${Math.round(rawData.elapsed)}s` : ''}
-          </p>
-        </div>
+      <Panels>
+        <Panel icon={Activity} title="Key metrics">
+          <Tiles
+            min={120}
+            items={[
+              { label: 'Zones (X)', value: <>{rawData.greenBusts ?? 0}<small>/15</small></>, tone: 'good', sub: 'In-order activations', meter: ((rawData.greenBusts ?? 0) / 15) * 100 },
+              { label: 'Breaks (Y)', value: rawData.redBusts ?? 0, tone: 'bad', sub: 'Out-of-order events' },
+              { label: 'Sweeps', value: <>{sweepsCompleted}<small>/3</small></>, tone: 'teal', sub: 'Sweeps completed' },
+            ]}
+          />
+        </Panel>
 
-        {/* ── Mobility age hero ── */}
-        <div className="bg-white/[0.04] border border-white/[0.07] rounded-2xl p-5">
-          <div className="flex items-center gap-4">
-            <div className="flex-1 space-y-1">
-              <p className="text-[10px] text-slate-400 uppercase tracking-widest font-heading">
-                Mobility Age
-              </p>
-              <p className={`text-4xl font-black font-heading tabular-nums leading-none ${colorClass}`}>
-                {scores.musculage}
-              </p>
-              <p className="text-[12px] text-slate-300">{interpretation(ageDiff)}</p>
-            </div>
-            <div className="text-right">
-              <p className="text-[10px] text-slate-500 uppercase tracking-wider">Your age</p>
-              <p className="text-2xl font-bold text-slate-300 tabular-nums">{profile.age}</p>
-            </div>
-          </div>
-          <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between">
-            <p className="text-[12px] text-slate-500">Display Score</p>
-            <p className="text-[22px] font-bold tabular-nums">
-              {Math.min(100, Math.round(scores.displayScore))}
-              <span className="text-[14px] text-slate-400 font-normal"> / 100</span>
-            </p>
-          </div>
-        </div>
+        <Panel icon={Waves} title="Wave smoothness" tag="flow evenness">
+          <Tiles
+            min={88}
+            items={[0, 1, 2].map((i) => ({
+              value: smWave(i),
+              label: `Wave ${i + 1}`,
+              tone: pctTone(byw[i] !== undefined ? byw[i] * 100 : 0),
+              meter: byw[i] !== undefined ? byw[i] * 100 : 0,
+            }))}
+          />
+          <Ledger
+            rows={[
+              { label: 'Average smoothness', value: `${avgSmPct}%`, tone: pctTone(avgSmPct) },
+              { label: 'Misses', value: `${rawData.misses ?? 0} zone(s)` },
+            ]}
+          />
+        </Panel>
+      </Panels>
 
-        {/* ── Key metrics grid ── */}
-        <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 grid grid-cols-3 gap-3 text-center">
-          {([
-            { label: 'Zones (X)', value: `${rawData.greenBusts ?? 0}/15`, color: 'text-emerald-400', sub: 'In-order activations' },
-            { label: 'Breaks (Y)', value: String(rawData.redBusts ?? 0), color: 'text-red-400', sub: 'Out-of-order events' },
-            { label: 'Sweeps', value: `${sweepsCompleted}/3`, color: 'text-[#00E5CC]', sub: 'Sweeps completed' },
-          ] as const).map(({ label, value, color, sub }) => (
-            <div key={label} className="space-y-0.5">
-              <p className={`text-[20px] font-bold ${color}`}>{value}</p>
-              <p className="text-[10px] text-slate-500">{label}</p>
-              <p className="text-[10px] text-slate-600">{sub}</p>
-            </div>
-          ))}
-        </div>
-
-        {/* ── Per-wave smoothness ── */}
-        <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-3">
-          <p className="text-[11px] font-semibold text-slate-400">Wave Smoothness</p>
-          <div className="grid grid-cols-3 gap-3">
-            {[0, 1, 2].map(i => (
-              <div key={i} className="bg-black/30 rounded-xl p-3 text-center">
-                <p className={`text-[20px] font-bold tabular-nums ${pctColor(byw[i] !== undefined ? byw[i] * 100 : 0)}`}>
-                  {smWave(i)}
-                </p>
-                <p className="text-[10px] text-slate-500 mt-0.5">Wave {i + 1}</p>
-                <p className="text-[10px] text-slate-600">flow evenness</p>
-              </div>
-            ))}
-          </div>
-          <p className="text-[11px] text-slate-500">
-            <span className="text-white font-semibold">Avg Smoothness:</span>{' '}
-            {avgSmPct}% &nbsp;|&nbsp;{' '}
-            <span className="text-white font-semibold">Misses:</span>{' '}
-            {rawData.misses ?? 0} zone(s)
-          </p>
-        </div>
-
-        {/* ── Scoring pipeline ── */}
-        <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-2">
-          <p className="text-[11px] font-semibold text-slate-400">How Your Score Was Calculated (Scoring Pipeline)</p>
-          <div className="space-y-1.5 text-[12px]">
-            {([
-              {
-                label: 'Zones reached in order (Zone activations)',
-                value: `${rawData.greenBusts ?? 0}/15 → Green band: ${scores.xb}`,
-                colour: 'text-emerald-400',
-              },
-              {
-                label: 'Times the order was broken (Sequence breaks)',
-                value: `${rawData.redBusts ?? 0} → Red band: ${scores.yb}`,
-                colour: 'text-red-400',
-              },
-              {
-                label: 'Score before age adjustment (Pre-conditioned, 70/30)',
-                value: `${scores.preCondPct.toFixed(1)}%`,
-                colour: 'text-white',
-              },
-              {
-                label: 'Your age group (Age cohort)',
-                value: AGE_COHORTS[scores.cohort],
-                colour: 'text-white',
-              },
-              {
-                label: 'Adjustment made for your age (Age-norm factor)',
-                value: `× ${scores.factor}`,
-                colour: 'text-[#00E5CC]',
-              },
-              {
-                label: 'Score after age adjustment (Conditioned)',
-                value: `${scores.conditionedPct.toFixed(1)}%${capped}`,
-                colour: 'text-white',
-              },
-              {
-                label: 'Your final score (Display score)',
-                value: `${Math.round(scores.displayScore)} / 100`,
-                colour: colorClass,
-              },
-              {
-                label: 'Mobility Age',
-                value: `${scores.musculage} yrs`,
-                colour: colorClass,
-              },
-            ] as const).map(({ label, value, colour }) => (
-              <div key={label} className="flex justify-between">
-                <span className="text-slate-500">{label}</span>
-                <span className={`font-medium ${colour}`}>{value}</span>
-              </div>
-            ))}
-          </div>
-          <p className="text-[11px] text-slate-600 pt-1">
-            Sequence breaks are priced into the red band — not deducted twice (penal = 0).
-          </p>
-        </div>
-
-        {/* ── Recommendation ── */}
-        <div className="bg-white/[0.04] border border-white/[0.07] rounded-xl p-4 space-y-2">
-          <div className={`text-[15px] font-bold`} style={{ color: colorHex }}>
-            {recTitle(scores.displayScore)}
-          </div>
-          <p className="text-[13px] text-slate-300 leading-relaxed">
-            {recText(scores.displayScore)}
-          </p>
-        </div>
-
-        {/* ── Disclaimer ── */}
-        <p className="text-[11px] text-slate-600 leading-relaxed">
-          Wave Sweep · Level 3 is a wellness assessment, not a diagnostic tool. Mobility Age is a
-          tracking metric, not a medical result. Move within a comfortable range; do not force the
-          overhead reach or spinal motion. Skip if you have shoulder, neck, or back pain. Consult a
-          physician before starting.
-        </p>
-
-        {/* ── Play again ── */}
-        <button type="button" onClick={onPlayAgain}
-          className="w-full py-3.5 rounded-[10px] font-bold text-[15px] bg-accent-teal text-[#0A0E17] hover:bg-accent-teal-hover active:scale-[0.97] transition-all duration-200 flex items-center justify-center gap-2 shadow-[0_6px_24px_var(--color-accent-teal-glow)] mb-6">
-          <RotateCcw size={18} />
-          Play Again
-        </button>
-
-      </div>
-    </div>
+      <ScoreBreakdown
+        note="Sequence breaks are priced into the red band — not deducted twice (penal = 0)."
+        rows={[
+          { label: 'Zones reached in order (Zone activations)', value: `${rawData.greenBusts ?? 0}/15 → Green band: ${scores.xb}`, tone: 'good' },
+          { label: 'Times the order was broken (Sequence breaks)', value: `${rawData.redBusts ?? 0} → Red band: ${scores.yb}`, tone: 'bad' },
+          { label: 'Score before age adjustment (Pre-conditioned, 70/30)', value: `${scores.preCondPct.toFixed(1)}%` },
+          { label: 'Your age group (Age cohort)', value: AGE_COHORTS[scores.cohort] },
+          { label: 'Adjustment made for your age (Age-norm factor)', value: `× ${scores.factor}`, tone: 'teal' },
+          { label: 'Score after age adjustment (Conditioned)', value: `${scores.conditionedPct.toFixed(1)}%${capped}` },
+          { label: 'Your final score (Display score)', value: `${Math.round(scores.displayScore)} / 100`, tone: hero },
+          { label: 'Mobility Age', value: `${scores.musculage} yrs`, tone: hero, strong: true },
+        ]}
+      />
+    </ClassicReport>
   );
 }

@@ -20,11 +20,12 @@
 
 import React from 'react';
 import {
-  ArrowLeft, ArrowRight, BarChart3, Compass, Info, LineChart, PersonStanding, RotateCcw, ScanLine, ShieldCheck, Sparkles,
+  ArrowRight, BarChart3, Compass, Info, LineChart, PersonStanding, RotateCcw, ScanLine, Sparkles,
 } from 'lucide-react';
 
-import { AyuLockup, areaColour } from '@/components/ayu/brand';
+import { areaColour } from '@/components/ayu/brand';
 import { ActivityRail, BodyMap, ResultHero, ScoreDial } from '@/components/ayu/report-parts';
+import { CountUp, HeroBackdrop, ReportCover, ReportDisclaimer, ReportTopBar } from '@/components/ayu/report-frame';
 import type { GameConfig } from '@/config/games/types';
 import { fiveInOrder, activityParam, type Param } from '@/config/isotropy/five-activities';
 import {
@@ -111,35 +112,19 @@ export default function FiveReportScreen({
       </div>
 
       <div className="ayu-rwrap">
-        {/* top bar */}
-        <div className="ayu-rbar" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-          <button type="button" className="ayu-pillbtn" onClick={onHome}>
-            <ArrowLeft size={16} /> Home
-          </button>
-          <AyuLockup size="sm" />
-          <button type="button" className="ayu-pillbtn" onClick={onRetake}>
-            <RotateCcw size={15} /> Try again
-          </button>
-        </div>
-
-        {/* heading */}
-        <header className="ayu-rhead ayu-fade">
-          <div className="ayu-rhead-top">
-            <span className="ayu-badge" style={{ color: c, borderColor: `${c}33` }}>
-              <i style={{ background: c }} />
-              {param}
-            </span>
-            <span className="ayu-done">
-              <Sparkles size={13} /> {practice ? 'Practice complete' : 'Assessment complete'}
-            </span>
-          </div>
-          <h1>{config.name}</h1>
-          <p>Your movement report · just now</p>
-        </header>
+        <ReportTopBar onHome={onHome} onRetake={onRetake} />
+        <ReportCover
+          config={config}
+          area={param}
+          title={config.name}
+          status={practice ? 'Practice complete' : 'Assessment complete'}
+          score={!practice && !result && hasReading ? score : null}
+        />
 
         <div className="ayu-rgrid">
           {/* 1 · the number (or the result in plain units, or a practice note) */}
           <section className="ayu-panel ayu-hero-card ayu-span2 ayu-rise" style={{ ['--i' as string]: '1' }}>
+            <HeroBackdrop />
             <div className="ayu-hero-grid">
               {result ? (
                 <div style={{ minWidth: 0 }}>
@@ -159,7 +144,7 @@ export default function FiveReportScreen({
                   ) : (
                     <>
                       <span className="ayu-dial-k">Muscle Age</span>
-                      <span className="ayu-dial-v">{musculage ?? '—'}</span>
+                      <span className="ayu-dial-v">{musculage == null ? '—' : <CountUp value={musculage} />}</span>
                       <span className="ayu-dial-u">{musculage == null ? 'not measured' : 'years'}</span>
                     </>
                   )}
@@ -401,14 +386,7 @@ export default function FiveReportScreen({
               ? `${param} is coming soon: your result is recorded and shown in plain units, with no ${param.toLowerCase()} score yet. A wellness reading, not a diagnosis.`
               : 'Age-normalised against your cohort. A wellness reading, not a diagnosis.'}
         </p>
-        <div className="ayu-disclaimer" role="note" aria-label="Health disclaimer">
-          <ShieldCheck size={16} />
-          <span>
-            This is an assessment of movement performance for general wellness awareness only. It is not a medical
-            diagnosis, and it is not a replacement for professional medical advice. Consult a healthcare professional
-            before starting a new exercise programme, or if you have any concerns about your results.
-          </span>
-        </div>
+        <ReportDisclaimer />
       </div>
 
       <div className="ayu-cta-bar">
