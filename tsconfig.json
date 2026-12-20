@@ -16,5 +16,5 @@
     "paths": { "@/*": ["./src/*"] }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules", "cat_stance", "fish_tap", "flamingo_shoulder_sunrise", "high_kick", "horse_stance_sidebend", "elephant_stance", "chuvadukal_footwork", "snake_strike", "meipayattu_bodywave", "snake_coil", "peacock_stance"]
+  "exclude": ["node_modules", "src/__solve__", "cat_stance", "fish_tap", "flamingo_shoulder_sunrise", "high_kick", "horse_stance_sidebend", "elephant_stance", "chuvadukal_footwork", "snake_strike", "meipayattu_bodywave", "snake_coil", "peacock_stance"]
 }
