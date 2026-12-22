@@ -128,6 +128,18 @@ export function speak(text: string, priority: 'normal' | 'high' = 'normal'): voi
   }
 }
 
+/**
+ * Form-coach cue: spoken only when nothing else is being said or queued, so a
+ * correction is never read out late, after the user has already fixed it.
+ * Returns false when it stayed silent, so the caller can try again later.
+ */
+export function speakCue(text: string): boolean {
+  if (!hasSpeech) return false;
+  if (isSpeaking || speechQueue.length > 0 || window.speechSynthesis.speaking) return false;
+  _speakNext(text);
+  return true;
+}
+
 export function cancelAllSpeech(): void {
   if (hasSpeech) window.speechSynthesis.cancel();
   if (safetyTimeoutId) clearTimeout(safetyTimeoutId);

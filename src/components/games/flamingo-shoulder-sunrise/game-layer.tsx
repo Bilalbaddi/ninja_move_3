@@ -17,6 +17,8 @@ import type {
 } from '@/games/flamingo-shoulder-sunrise/types';
 import type { GameLayerProps } from '@/components/games/registry';
 import { CalibrationOverlay } from '@/components/games/calibration-overlay';
+import type { CoachSnapshot } from '@/games/flamingo-shoulder-sunrise/form-coach';
+import { FormPanel } from './form-panel';
 
 type UIPhase = 'init' | 'loading' | 'calib' | 'playing' | 'switch_prompt' | 'lift_leg2' | 'done';
 
@@ -55,6 +57,7 @@ export function GameLayer({ age, onComplete }: GameLayerProps) {
   });
 
   const [poseLost, setPoseLost] = useState(false);
+  const [coach, setCoach] = useState<CoachSnapshot | null>(null);
   const [switchSecsLeft, setSwitchSecsLeft] = useState(4);
 
   const [liftLeg2UI, setLiftLeg2UI] = useState<LiftLeg2UIState>({
@@ -178,6 +181,7 @@ export function GameLayer({ age, onComplete }: GameLayerProps) {
       onLiftLeg2Progress:  frac     => { if (alive) setLiftLeg2UI(p => ({ ...p, progress: frac })); },
       onLiftLeg2Message:   msg      => { if (alive) setLiftLeg2UI(p => ({ ...p, message: msg })); },
       onComplete: rawData  => { if (alive) finishGame(rawData); },
+      onCoachUpdate: snap  => { if (alive) setCoach(snap); },
     });
 
     async function init() {
@@ -245,114 +249,84 @@ export function GameLayer({ age, onComplete }: GameLayerProps) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const showCalibOverlay = uiPhase === 'init' || uiPhase === 'loading' || uiPhase === 'calib';
-  const showHUD          = uiPhase === 'playing';
   const showSwitch       = uiPhase === 'switch_prompt';
   const showLiftLeg2     = uiPhase === 'lift_leg2';
+  // On a phone the camera gets the whole screen while the user sets up;
+  // the form panel joins below it once the reps start (see flamingo-coach.css).
+  const isSetup          = showCalibOverlay || showLiftLeg2;
+  const panelStage       = isSetup && !coach ? 'setup' : showSwitch || showLiftLeg2 ? 'switch' : 'playing';
 
   const liftProgress = showLiftLeg2 ? liftLeg2UI.progress : calibUI.progress;
 
   return (
-    <div className="relative w-full bg-black flex justify-center" style={{ height: '100dvh' }}>
-    <div className="relative bg-black overflow-hidden"
-         style={{ height: '100dvh', width: 'min(100vw, calc(100dvh * 3 / 4))' }}>
-
-      {cameraError && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0A0E17] z-50 gap-5 px-6">
-          <p className="text-red-400 text-[14px] text-center max-w-xs leading-relaxed">{cameraError}</p>
-          <button type="button"
-            onClick={() => { if (typeof window !== 'undefined') window.location.reload(); }}
-            className="px-6 py-2.5 rounded-lg bg-accent-teal text-[#0A0E17] font-bold text-[14px]">
-            Retry
-          </button>
-        </div>
-      )}
-
-      {/* Video + canvas with CSS scaleX(-1) mirror */}
-      <video ref={videoRef} autoPlay playsInline muted
-        className="absolute inset-0 w-full h-full object-cover"
-        style={{ transform: 'scaleX(-1)' }} />
-      <canvas ref={canvasRef}
-        className="absolute inset-0 w-full h-full pointer-events-none"
-        style={{ transform: 'scaleX(-1)' }} />
-
-      {/* ── Calibration overlay ── */}
-      {showCalibOverlay && !cameraError && (
-        <CalibrationOverlay
-          gameName={GAME_NAME}
-          message={calibUI.message}
-          checklist={calibUI.checklist}
-          progress={calibUI.progress}
-          showTimeout={calibUI.showTimeout}
-          onRetry={() => { if (typeof window !== 'undefined') window.location.reload(); }}
-        />
-      )}
-
-      {/* ── Lift-leg-2 overlay ── */}
-      {showLiftLeg2 && !cameraError && (
-        <CalibrationOverlay
-          gameName={GAME_NAME}
-          message={liftLeg2UI.message}
-          checklist={liftLeg2UI.checklist}
-          progress={liftProgress}
-        />
-      )}
-
-      {/* ── Switch-prompt overlay ── */}
-      {showSwitch && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/70 z-10 gap-4 px-6">
-          <p className="text-[#00E5CC] font-bold text-[20px] text-center">Switch legs!</p>
-          <p className="text-white text-[15px] text-center max-w-xs">
-            Balance on your other leg, then hold still to continue.
-          </p>
-          <div className="text-white font-black text-[72px] tabular-nums leading-none">
-            {switchSecsLeft > 0 ? switchSecsLeft : ''}
+    <div className={`fsc${isSetup ? ' is-setup' : ''}`}>
+      <div className="fsc-stage">
+        {cameraError && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0A0E17] z-50 gap-5 px-6">
+            <p className="text-red-400 text-[14px] text-center max-w-xs leading-relaxed">{cameraError}</p>
+            <button type="button"
+              onClick={() => { if (typeof window !== 'undefined') window.location.reload(); }}
+              className="px-6 py-2.5 rounded-lg bg-accent-teal text-[#0A0E17] font-bold text-[14px]">
+              Retry
+            </button>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* ── HUD ── */}
-      {showHUD && (
-        <>
-          {/* Leg indicator */}
-          <div className="absolute top-4 left-4 pointer-events-none">
-            <p className="text-[#00E5CC] text-[13px] font-bold drop-shadow">Leg {hud.legNum}</p>
-          </div>
-          {/* Reps */}
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 pointer-events-none">
-            <p className="text-white font-bold text-[18px] tabular-nums drop-shadow-lg">
-              {hud.reps}/5 reps
+        {/* Video + canvas, mirrored in CSS (flamingo-coach.css); same object-fit so the drawing stays on the body */}
+        <video ref={videoRef} autoPlay playsInline muted />
+        <canvas ref={canvasRef} />
+
+        {/* ── Calibration overlay ── */}
+        {showCalibOverlay && !cameraError && (
+          <CalibrationOverlay
+            gameName={GAME_NAME}
+            message={calibUI.message}
+            checklist={calibUI.checklist}
+            progress={calibUI.progress}
+            showTimeout={calibUI.showTimeout}
+            onRetry={() => { if (typeof window !== 'undefined') window.location.reload(); }}
+          />
+        )}
+
+        {/* ── Lift-leg-2 overlay ── */}
+        {showLiftLeg2 && !cameraError && (
+          <CalibrationOverlay
+            gameName={GAME_NAME}
+            message={liftLeg2UI.message}
+            checklist={liftLeg2UI.checklist}
+            progress={liftProgress}
+          />
+        )}
+
+        {/* ── Switch-prompt overlay ── */}
+        {showSwitch && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/70 z-10 gap-4 px-6">
+            <p className="text-[#00E5CC] font-bold text-[20px] text-center">Switch legs!</p>
+            <p className="text-white text-[15px] text-center max-w-xs">
+              Balance on your other leg, then hold still to continue.
             </p>
-          </div>
-          {/* Total score */}
-          <div className="absolute top-3 right-4 text-right pointer-events-none">
-            <p className="text-[9px] text-slate-400 uppercase tracking-wider">TOTAL</p>
-            <p className="text-white font-bold text-[17px] tabular-nums">{hud.total}</p>
-          </div>
-          {/* Bottom bar */}
-          <div className="absolute bottom-5 left-4 right-4 pointer-events-none flex gap-3">
-            <div className="flex items-center gap-2 bg-black/50 backdrop-blur-sm rounded-lg px-2.5 py-1.5">
-              <span className="text-[9px] text-slate-400 uppercase tracking-wider">HITS</span>
-              <span className="text-emerald-400 font-bold text-[14px] tabular-nums">{hud.greenHits}</span>
-            </div>
-            <div className="flex items-center gap-2 bg-black/50 backdrop-blur-sm rounded-lg px-2.5 py-1.5">
-              <span className="text-[9px] text-slate-400 uppercase tracking-wider">DROPS</span>
-              <span className="text-red-400 font-bold text-[14px] tabular-nums">{hud.redPops}</span>
-            </div>
-            <div className="flex items-center gap-2 bg-black/50 backdrop-blur-sm rounded-lg px-2.5 py-1.5 ml-auto">
-              <span className="text-[9px] text-slate-400 uppercase tracking-wider">L1 NET</span>
-              <span className="text-white font-bold text-[14px] tabular-nums">{hud.leg1Net}</span>
+            <div className="text-white font-black text-[72px] tabular-nums leading-none">
+              {switchSecsLeft > 0 ? switchSecsLeft : ''}
             </div>
           </div>
-        </>
-      )}
+        )}
 
-      {/* ── Pose-lost overlay ── */}
-      {poseLost && (
-        <div className="absolute bottom-20 left-1/2 -translate-x-1/2 bg-red-600/90 backdrop-blur-sm text-white text-[14px] font-bold px-4 py-2 rounded-lg shadow-lg pointer-events-none z-20">
-          Get back in frame!
-        </div>
-      )}
-    </div>
+        {/* ── Small on-camera tag: leg and reps (details live in the panel) ── */}
+        {uiPhase === 'playing' && (
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 pointer-events-none px-3 py-1.5 rounded-full bg-white/90 shadow-lg text-[#0E1B3D] text-[13px] font-semibold tabular-nums whitespace-nowrap">
+            Leg {hud.legNum} · {hud.reps}/5 reps
+          </div>
+        )}
+
+        {/* ── Pose-lost overlay ── */}
+        {poseLost && (
+          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 bg-[#E2553A] text-white text-[14px] font-bold px-4 py-2 rounded-full shadow-lg pointer-events-none z-20 whitespace-nowrap">
+            Get back in frame!
+          </div>
+        )}
+      </div>
+
+      {!cameraError && <FormPanel snap={coach} total={hud.total} stage={panelStage} />}
     </div>
   );
 }

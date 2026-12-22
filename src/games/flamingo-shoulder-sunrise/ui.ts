@@ -317,12 +317,18 @@ export function drawCalibrationInstruction(ctx: CanvasRenderingContext2D, w: num
   ctx.scale(-1, 1);
   ctx.translate(-w, 0);
 
-  const fontSize = Math.max(18, Math.round(w * 0.028));
+  // The canvas is shown with object-fit: cover, so on a narrow frame the sides
+  // are cropped. Fit the label to the part of the canvas that is on screen.
+  const cw = ctx.canvas.clientWidth, ch = ctx.canvas.clientHeight;
+  const cover = cw > 0 && ch > 0 ? Math.max(cw / w, ch / h) : 1;
+  const visW  = Math.min(w, cw > 0 ? cw / cover : w);
+
+  const fontSize = Math.max(18, Math.round(visW * 0.042));
   ctx.font = `700 ${fontSize}px "Space Grotesk", sans-serif`;
 
   const padding  = Math.round(fontSize * 0.55);
   const measured = ctx.measureText(text);
-  const boxW     = Math.min(measured.width + padding * 2, w * 0.90);
+  const boxW     = Math.min(measured.width + padding * 2, visW * 0.90);
   const boxH     = fontSize + padding * 2;
   const boxX     = (w - boxW) / 2;
   const boxY     = Math.max(16, h * 0.025);

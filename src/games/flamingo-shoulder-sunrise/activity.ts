@@ -32,6 +32,7 @@ import {
   playLegSwitch, playCompleteChime, playCalibrationBeep,
   playRisingTone, playCountdownTick, speak, cancelAllSpeech,
 } from './audio';
+import { createFormCoach, type CoachSnapshot } from './form-coach';
 
 // ============================================================
 // Constants
@@ -74,6 +75,8 @@ export interface ActivityCallbacks {
   onLiftLeg2Progress: (frac: number) => void;
   onLiftLeg2Message:  (msg: string) => void;
   onComplete:         (rawData: RawGameData) => void;
+  /** Live form analysis for the side panel (about 10 times a second). Watch-only: never changes the score. */
+  onCoachUpdate?:     (snapshot: CoachSnapshot) => void;
 }
 
 export interface ActivityEngine {
@@ -144,6 +147,9 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
   // Pose lost
   let isPoseLost   = false;
   let lastPoseTime = 0;
+
+  // Form coach (side panel + spoken corrections) — observes, never scores.
+  const coach = createFormCoach(s => callbacks.onCoachUpdate?.(s), { repsPerLeg: MAX_REPS_PER_LEG });
 
   // ──────────────────────────────────────────────────────────────
   // Helpers
@@ -279,6 +285,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
           armsState    = 'up';
           leftBallHit  = false;
           rightBallHit = false;
+          coach.armsUp(now);
         }
       } else if (armsState === 'up') {
         // Check ball hits while arms up
@@ -297,6 +304,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
               if (Math.sqrt(dx * dx + dy * dy) < touchRadius) {
                 leftBallHit = true;
                 addGreenHit();
+                coach.hit('left', now);
                 popEffects.push({ x: greenBallL.x, y: greenBallL.y, startTime: now, color: '#22C55E', label: '+5' });
                 playGreenBallPop();
                 break;
@@ -313,6 +321,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
               if (Math.sqrt(dx * dx + dy * dy) < touchRadius) {
                 rightBallHit = true;
                 addGreenHit();
+                coach.hit('right', now);
                 popEffects.push({ x: greenBallR.x, y: greenBallR.y, startTime: now, color: '#22C55E', label: '+5' });
                 playGreenBallPop();
                 break;
@@ -324,6 +333,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
         // Exit 'up' when BOTH wrists drop below down threshold (hysteresis)
         const downThresh = shoulderY + ARMS_UP_EXIT_OFFSET;
         if (smLWristY / h > downThresh && smRWristY / h > downThresh) {
+          coach.armsDown(now, leftBallHit && rightBallHit);
           if (leftBallHit && rightBallHit) {
             addRep();
             const reps = currentReps();
@@ -362,6 +372,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
         redBallDropped     = true;
         lastRedPenaltyTime = now;
         addRedPop();
+        coach.drop(now);
         popEffects.push({ x: redBallX, y: redBallY, startTime: now, color: '#FF4D6A', label: '-5' });
         playRedBallPenalty();
       } else if (!isInDropZone && smLiftedAnkleY < exitZoneY) {
@@ -376,6 +387,22 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     if (greenBallR) drawGreenBall(ctx, greenBallR.x, greenBallR.y, GREEN_BALL_RADIUS, rightBallHit);
     drawRedBall(ctx, redBallX, redBallY, RED_BALL_RADIUS, redBallDropped);
     _renderPopEffects(ctx, now);
+
+    {
+      coach.frame({
+        now, leg: legNum === 2 ? 2 : 1, landmarks, w, h,
+        poseLost: isPoseLost,
+        armsUp: armsState === 'up',
+        footDown: redBallDropped,
+        liftedAnkleYNorm: smLiftedAnkleY,
+        standingAnkleYNorm,
+        shoulderMidYpx: smLShoulder && smRShoulder ? (smLShoulder.y + smRShoulder.y) / 2 : null,
+        targetYpx: greenBallL && greenBallR ? (greenBallL.y + greenBallR.y) / 2 : null,
+        reachPx,
+        wristLYpx: smLWristY,
+        wristRYpx: smRWristY,
+      });
+    }
 
     _updateHUD();
   }
@@ -556,6 +583,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
     lastRedPenaltyTime = 0;
     smLiftedAnkleY = null;
 
+    coach.startLeg(2, leg2LiftedSide, performance.now());
     callbacks.onPhaseChange('leg2_play');
     _updateHUD();
     speak('Leg 2 — go! Raise both arms to touch the green balls!', 'high');
@@ -699,6 +727,7 @@ export function createActivityEngine(callbacks: ActivityCallbacks): ActivityEngi
       leg2SmoothedAnkleYL   = null;
       leg2SmoothedAnkleYR   = null;
 
+      coach.startLeg(1, calData.liftedSide, performance.now());
       callbacks.onPhaseChange('leg1_play');
       _updateHUD();
       speak('Go! Raise both arms to touch the green balls. Keep your leg lifted!', 'high');

@@ -5,6 +5,7 @@ import '@/styles/isotropy-flow.css';
 import '@/styles/isotropy-flow-base.css';
 import '@/styles/ayu.css';
 import '@/styles/ayu-launch.css';
+import '@/styles/flamingo-coach.css';
 
 const inter = Inter({
   subsets: ['latin'],
